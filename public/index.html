@@ -1,0 +1,3063 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Affiliate Video Editor — Studio</title>
+<meta name="description" content="Aplikasi produksi video affiliate vertikal 9:16 (TikTok, Reels, Shorts) dengan manajemen project, bank bahan bebas duplikasi, dan antrean batch otomatis.">
+<meta property="og:title" content="AI Affiliate Video Editor — Studio">
+<meta property="og:description" content="Aplikasi produksi video affiliate vertikal 9:16 (TikTok, Reels, Shorts) dengan manajemen project, bank bahan bebas duplikasi, dan antrean batch otomatis.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F4F5F7;
+    --bg-subtle: #F8FAFC;
+    --panel: #FFFFFF;
+    --card: #FFFFFF;
+    --card-hover: #F9FAFB;
+    --border: #E4E7EC;
+    --border-strong: #D0D5DD;
+    --text: #111827;
+    --text-secondary: #4B5563;
+    --text-muted: #6B7280;
+    --text-on-accent: #FFFFFF;
+
+    --accent: #4F46E5;
+    --accent-hover: #4338CA;
+    --accent-soft: rgba(79, 70, 229, 0.1);
+    --accent-border: rgba(79, 70, 229, 0.28);
+
+    --success: #059669;
+    --success-soft: rgba(5, 150, 105, 0.1);
+    --success-border: rgba(5, 150, 105, 0.28);
+
+    --warning: #D97706;
+    --warning-soft: rgba(217, 119, 6, 0.1);
+    --warning-border: rgba(217, 119, 6, 0.28);
+
+    --danger: #DC2626;
+    --danger-soft: rgba(220, 38, 38, 0.1);
+    --danger-border: rgba(220, 38, 38, 0.28);
+
+    --role-hook: #DC2626;
+    --role-hook-bg: rgba(220, 38, 38, 0.1);
+    --role-masalah: #D97706;
+    --role-masalah-bg: rgba(217, 119, 6, 0.1);
+    --role-solusi: #059669;
+    --role-solusi-bg: rgba(5, 150, 105, 0.1);
+    --role-bukti: #2563EB;
+    --role-bukti-bg: rgba(37, 99, 235, 0.1);
+    --role-keinginan: #7C3AED;
+    --role-keinginan-bg: rgba(124, 58, 237, 0.1);
+    --role-cta: #BE185D;
+    --role-cta-bg: rgba(190, 24, 93, 0.1);
+
+    --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.05);
+    --shadow-md: 0 8px 24px rgba(16, 24, 40, 0.12);
+    --radius-sm: 6px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+    --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace;
+  }
+
+  [data-theme="dark"] {
+    --bg: #0B0E14;
+    --bg-subtle: #111622;
+    --panel: #131926;
+    --card: #182030;
+    --card-hover: #1D273A;
+    --border: #253045;
+    --border-strong: #33415C;
+    --text: #F1F5F9;
+    --text-secondary: #CBD5E1;
+    --text-muted: #94A3B8;
+    --text-on-accent: #FFFFFF;
+
+    --accent: #6366F1;
+    --accent-hover: #818CF8;
+    --accent-soft: rgba(99, 102, 241, 0.14);
+    --accent-border: rgba(99, 102, 241, 0.35);
+
+    --success: #34D399;
+    --success-soft: rgba(16, 185, 129, 0.14);
+    --success-border: rgba(52, 211, 153, 0.3);
+
+    --warning: #FBBF24;
+    --warning-soft: rgba(245, 158, 11, 0.14);
+    --warning-border: rgba(251, 191, 36, 0.3);
+
+    --danger: #F87171;
+    --danger-soft: rgba(239, 68, 68, 0.14);
+    --danger-border: rgba(248, 113, 113, 0.32);
+
+    --role-hook: #FCA5A5;
+    --role-hook-bg: rgba(239, 68, 68, 0.16);
+    --role-masalah: #FCD34D;
+    --role-masalah-bg: rgba(245, 158, 11, 0.16);
+    --role-solusi: #6EE7B7;
+    --role-solusi-bg: rgba(16, 185, 129, 0.16);
+    --role-bukti: #93C5FD;
+    --role-bukti-bg: rgba(59, 130, 246, 0.16);
+    --role-keinginan: #C4B5FD;
+    --role-keinginan-bg: rgba(139, 92, 246, 0.16);
+    --role-cta: #F9A8D4;
+    --role-cta-bg: rgba(236, 72, 153, 0.16);
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+    --shadow-md: 0 14px 36px rgba(0, 0, 0, 0.45);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html, body {
+    height: 100%;
+    margin: 0;
+    font-family: var(--font-sans);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 13px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    width: 100%;
+    overflow: hidden;
+  }
+
+  .mono, .tabular {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .muted { color: var(--text-muted); }
+
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; }
+
+  /* Top Bar (3 clean zones) */
+  header.topbar {
+    height: 56px;
+    flex: 0 0 56px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 0 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    z-index: 40;
+  }
+  .h-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+  .brand {
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: -0.015em;
+    color: var(--text);
+    white-space: nowrap;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+  .divider-v {
+    width: 1px;
+    height: 20px;
+    background: var(--border);
+    flex-shrink: 0;
+  }
+  .crumb-context {
+    font-size: 12px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 280px;
+  }
+
+  .h-nav {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .nav-tab-btn {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text-secondary);
+    padding: 6px 12px;
+    height: 34px;
+    border-radius: var(--radius-md);
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .nav-tab-btn:hover { background: var(--bg-subtle); color: var(--text); }
+  .nav-tab-btn.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: var(--accent-border);
+    font-weight: 600;
+  }
+
+  .h-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  /* Controls & Forms */
+  select, input[type="text"], input[type="number"], textarea {
+    background: var(--bg-subtle);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 7px 10px;
+    font-size: 13px;
+    font-family: inherit;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  select, input[type="text"], input[type="number"] { height: 34px; }
+  select:focus, input:focus, textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    background: var(--panel);
+  }
+  textarea { resize: none; line-height: 1.55; }
+
+  .field-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    margin-bottom: 5px;
+  }
+  .field-hint { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+  .inline-row { display: flex; align-items: center; gap: 8px; }
+
+  .checkbox-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-subtle);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    cursor: pointer;
+    white-space: nowrap;
+    user-select: none;
+  }
+  input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+    accent-color: var(--accent);
+    margin: 0;
+  }
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 14px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    background: var(--bg-subtle);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    font-family: inherit;
+    white-space: nowrap;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+  }
+  button:hover:not(:disabled) { background: var(--card-hover); border-color: var(--border-strong); }
+  button:disabled { opacity: 0.48; cursor: not-allowed; }
+  button svg { width: 15px; height: 15px; flex-shrink: 0; }
+  button.primary { background: var(--accent); color: var(--text-on-accent); border-color: var(--accent); }
+  button.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+  button.secondary-accent { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-border); }
+  button.secondary-accent:hover:not(:disabled) { background: var(--accent); color: var(--text-on-accent); border-color: var(--accent); }
+  button.ghost { background: transparent; border-color: transparent; color: var(--text-secondary); }
+  button.ghost:hover:not(:disabled) { background: var(--bg-subtle); color: var(--text); border-color: var(--border); }
+  button.danger-ghost { background: transparent; border-color: transparent; color: var(--text-muted); }
+  button.danger-ghost:hover:not(:disabled) { background: var(--danger-soft); color: var(--danger); border-color: var(--danger-border); }
+  button.danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+  button.mini { height: 28px; padding: 0 10px; font-size: 12px; border-radius: var(--radius-sm); }
+  button.mini svg { width: 14px; height: 14px; }
+  button.icon-btn { width: 34px; height: 34px; padding: 0; }
+  button.icon-btn.mini { width: 28px; height: 28px; padding: 0; }
+
+  .seg-group {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    gap: 2px;
+  }
+  .seg-btn {
+    height: 26px;
+    padding: 0 10px;
+    font-size: 12px;
+    font-weight: 500;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    border-radius: var(--radius-sm);
+  }
+  .seg-btn:hover:not(:disabled) { background: transparent; border: none; color: var(--text); }
+  .seg-btn.active { background: var(--panel); color: var(--text); font-weight: 600; box-shadow: var(--shadow-sm); }
+
+  /* Views Container */
+  .view-page {
+    display: none;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    flex-direction: column;
+  }
+  .view-page.active { display: flex; }
+
+  .scroll-view {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 20px 24px 80px;
+  }
+  .page-container {
+    width: min(1240px, 100%);
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  /* Resume Banner */
+  .resume-bar {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 16px;
+    background: var(--panel);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-lg);
+  }
+  .resume-bar.visible { display: flex; }
+
+  .toolbar-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  /* Hub Grid */
+  .campaign-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+    gap: 14px;
+  }
+  .campaign-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .campaign-card:hover { border-color: var(--border-strong); }
+  .campaign-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .campaign-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+    margin: 0;
+  }
+  .meta-line {
+    font-size: 12px;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .stock-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    padding: 10px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+  }
+  .stock-cell-lbl { font-size: 11px; color: var(--text-muted); }
+  .stock-cell-val { font-size: 14px; font-weight: 700; font-family: var(--font-mono); margin-top: 2px; }
+
+  .progress-slim {
+    width: 100%;
+    height: 6px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .progress-slim-fill {
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.2s ease;
+  }
+  .campaign-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 4px;
+    border-top: 1px solid var(--border);
+  }
+
+  /* Campaign Workspace (Bank Bahan + Daftar Video) */
+  .camp-header-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .camp-header-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .camp-subtabs {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .bank-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .bucket-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 290px;
+    max-height: 440px;
+  }
+  .bucket-dropzone {
+    border: 1.5px dashed var(--border-strong);
+    border-radius: var(--radius-md);
+    padding: 12px;
+    text-align: center;
+    background: var(--bg-subtle);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .bucket-dropzone:hover, .bucket-dropzone.drag-over {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .bucket-list {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .asset-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+  }
+  .asset-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+  }
+  .pairing-banner {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  /* Video Table Rows */
+  .video-table {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+  }
+  .video-row {
+    display: grid;
+    grid-template-columns: 74px minmax(180px, 1.3fr) minmax(210px, 1.2fr) 150px auto;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .video-row:last-child { border-bottom: none; }
+  .video-row:hover { background: var(--card-hover); }
+  .status-txt { font-size: 12px; font-weight: 600; }
+  .status-txt.ok { color: var(--success); }
+  .status-txt.warn { color: var(--warning); }
+  .status-txt.err { color: var(--danger); }
+  .status-txt.accent { color: var(--accent); }
+
+  /* Editor Studio View (Preserved Layout) */
+  .editor-context-strip {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 16px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .editor-context-strip.visible { display: flex; }
+
+  .studio-grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(310px, 27vw, 390px);
+    gap: 16px;
+    padding: 14px 16px;
+  }
+  .left-column {
+    display: grid;
+    grid-template-rows: minmax(240px, 1fr) clamp(228px, 31vh, 270px);
+    gap: 14px;
+    min-height: 0;
+    min-width: 0;
+  }
+  .top-row {
+    display: grid;
+    grid-template-columns: minmax(260px, 0.85fr) minmax(320px, 1.15fr);
+    gap: 14px;
+    min-height: 0;
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+    box-shadow: var(--shadow-sm);
+  }
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+    flex-shrink: 0;
+  }
+  .panel-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+  }
+  .panel-meta { font-size: 12px; color: var(--text-muted); font-weight: 400; }
+
+  .media-box {
+    flex: 1 1 auto;
+    min-height: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-subtle);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .media-empty {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 14px;
+    gap: 8px;
+    cursor: pointer;
+  }
+  .upload-glyph {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .upload-glyph svg { width: 18px; height: 18px; }
+  .media-empty-title { font-size: 13px; font-weight: 600; color: var(--text); }
+  .media-empty-sub { font-size: 12px; color: var(--text-muted); max-width: 260px; line-height: 1.4; }
+  .import-actions { display: flex; gap: 8px; margin-top: 2px; }
+
+  .media-explorer {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: none;
+    flex-direction: column;
+    padding: 8px;
+    gap: 8px;
+  }
+  .media-filter-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-shrink: 0; }
+  .media-list { flex: 1 1 auto; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-right: 2px; }
+  .media-item {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: var(--radius-sm);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .media-type { font-size: 11px; font-weight: 600; color: var(--accent); text-align: center; font-family: var(--font-mono); }
+  .media-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 500; }
+  .media-dur { font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+  .tab-pane { display: none; flex: 1 1 auto; min-height: 0; flex-direction: column; }
+  .tab-pane.active { display: flex; }
+  .skrip-area { flex: 1 1 auto; min-height: 100px; width: 100%; padding: 10px 12px; }
+  .pane-footer {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); flex-shrink: 0;
+  }
+  .overlay-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+    align-content: start; overflow-y: auto; flex: 1 1 auto; padding-right: 2px;
+  }
+  .full-span { grid-column: 1 / -1; }
+
+  /* Timeline */
+  .p-timeline { padding: 12px 16px 10px; }
+  .sync-warning {
+    display: none; align-items: center; gap: 8px;
+    background: var(--warning-soft); border: 1px solid var(--warning-border); color: var(--warning);
+    border-radius: var(--radius-md); padding: 6px 12px; font-size: 12px; font-weight: 500;
+    margin-bottom: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0;
+  }
+  .timeline-track {
+    flex: 1 1 auto; min-height: 0; display: flex; flex-direction: row; gap: 12px;
+    overflow-x: auto; overflow-y: hidden; align-items: stretch; padding-bottom: 6px;
+  }
+  .timeline-empty {
+    flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 16px;
+    border: 1px dashed var(--border); border-radius: var(--radius-md); background: var(--bg-subtle);
+    padding: 16px 24px; color: var(--text-secondary);
+  }
+  .timeline-steps { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 12px; }
+  .t-step { display: inline-flex; align-items: center; gap: 6px; }
+  .t-step-num {
+    width: 20px; height: 20px; border-radius: 6px; background: var(--accent-soft); color: var(--accent);
+    font-weight: 700; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-mono);
+  }
+
+  .slot-card {
+    flex: 0 0 264px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+    padding: 10px; background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    cursor: grab; user-select: none;
+  }
+  .slot-card:hover { border-color: var(--accent-border); background: var(--card-hover); }
+  .slot-card.is-locked { border-color: var(--warning-border); }
+  .slot-card.drag-over { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .slot-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }
+  .slot-title-group { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .slot-index { font-size: 12px; font-weight: 700; color: var(--text); font-family: var(--font-mono); }
+  .slot-role {
+    display: inline-flex; align-items: center; font-size: 11px; font-weight: 600;
+    padding: 1px 7px; border-radius: 5px; background: var(--bg-subtle); color: var(--text-secondary);
+  }
+  .slot-role.hook { background: var(--role-hook-bg); color: var(--role-hook); }
+  .slot-role.masalah { background: var(--role-masalah-bg); color: var(--role-masalah); }
+  .slot-role.solusi { background: var(--role-solusi-bg); color: var(--role-solusi); }
+  .slot-role.bukti { background: var(--role-bukti-bg); color: var(--role-bukti); }
+  .slot-role.keinginan { background: var(--role-keinginan-bg); color: var(--role-keinginan); }
+  .slot-role.cta { background: var(--role-cta-bg); color: var(--role-cta); }
+  .slot-cat-tag { font-size: 10px; font-weight: 600; font-family: var(--font-mono); color: var(--text-muted); }
+  .slot-duration { font-size: 12px; font-weight: 600; color: var(--text-secondary); font-family: var(--font-mono); }
+  .slot-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; align-items: stretch; }
+  .slot-thumbnail {
+    width: 64px; height: 100%; min-height: 94px; max-height: 110px; position: relative;
+    border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-subtle); border: 1px solid var(--border); cursor: pointer; align-self: center;
+  }
+  .slot-thumbnail img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .slot-thumbnail-scrim {
+    position: absolute; inset: auto 0 0 0; padding: 14px 4px 3px;
+    background: linear-gradient(to top, rgba(0,0,0,0.82), transparent);
+    font-size: 11px; color: #fff; font-family: var(--font-mono); text-align: center; line-height: 1;
+  }
+  .slot-info { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; padding: 2px 0; }
+  .slot-narasi {
+    font-size: 12px; line-height: 1.4; color: var(--text);
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .slot-meta-line { font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-mono); }
+  .slot-controls { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding-top: 6px; border-top: 1px solid var(--border); flex-shrink: 0; }
+  .slot-controls-left { display: flex; align-items: center; gap: 4px; }
+  .slot-btn { height: 28px; padding: 0 8px; font-size: 11px; font-weight: 500; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-subtle); color: var(--text-secondary); }
+  .slot-btn:hover:not(:disabled) { border-color: var(--accent-border); color: var(--text); background: var(--panel); }
+  .slot-btn.locked { background: var(--warning-soft); border-color: var(--warning-border); color: var(--warning); }
+  .slot-btn.danger-btn:hover:not(:disabled) { background: var(--danger-soft); border-color: var(--danger-border); color: var(--danger); }
+  .slot-btn svg { width: 13px; height: 13px; }
+
+  /* Preview */
+  .p-preview { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+  .preview-top-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }
+  .preview-stage {
+    flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center;
+    background: var(--bg-subtle); border: 1px solid var(--border); border-radius: var(--radius-md);
+    padding: 10px; position: relative; overflow: hidden; container-type: size;
+  }
+  .preview-status-badge {
+    position: absolute; top: 10px; left: 10px; z-index: 10; font-size: 11px; font-weight: 600;
+    padding: 3px 8px; border-radius: var(--radius-sm); background: rgba(15, 23, 42, 0.72); color: #F8FAFC;
+  }
+  .video-container {
+    position: relative; width: min(100%, calc(100cqh * 9 / 16)); max-height: 100%; aspect-ratio: 9 / 16;
+    background: #05070B; border: 1px solid var(--border-strong); border-radius: 14px; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+  }
+  video#player { width: 100%; height: 100%; display: block; object-fit: cover; background: #000; }
+  .safezone-guide { position: absolute; inset: 0; pointer-events: none; display: none; z-index: 8; }
+  .safezone-guide.visible { display: block; }
+  .sz-top { position: absolute; top: 0; left: 0; right: 0; height: 11%; background: rgba(239,68,68,0.14); border-bottom: 1px dashed rgba(248,113,113,0.65); }
+  .sz-right { position: absolute; top: 42%; right: 0; width: 16%; bottom: 20%; background: rgba(239,68,68,0.14); border-left: 1px dashed rgba(248,113,113,0.65); }
+  .sz-bottom { position: absolute; left: 0; right: 0; bottom: 0; height: 22%; background: rgba(239,68,68,0.14); border-top: 1px dashed rgba(248,113,113,0.65); }
+  .preview-bottom-bar { display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
+  .preview-action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .progress-bar-track { width: 100%; height: 3px; border-radius: 999px; background: var(--border); overflow: hidden; display: none; }
+  .progress-bar-track.active { display: block; }
+  .progress-bar-fill { width: 40%; height: 100%; background: var(--accent); border-radius: 999px; animation: indeterminate 1.2s infinite ease-in-out; }
+  @keyframes indeterminate { 0% { transform: translateX(-110%); } 100% { transform: translateX(280%); } }
+  .status-line { font-size: 12px; color: var(--text-muted); line-height: 1.45; min-height: 32px; }
+
+  /* Floating Bottom Queue Dock */
+  .queue-dock {
+    display: none;
+    position: fixed;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(780px, calc(100vw - 32px));
+    background: var(--panel);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    padding: 10px 14px;
+    box-shadow: var(--shadow-md);
+    z-index: 120;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+  }
+  .queue-dock.visible { display: flex; }
+  .queue-dock-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+  .queue-dock-title {
+    font-size: 12px; font-weight: 600; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  /* Modals */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(10, 14, 23, 0.65); backdrop-filter: blur(4px);
+    display: none; align-items: center; justify-content: center; z-index: 200; padding: 20px;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-lg);
+    width: min(920px, 100%); max-height: 88vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: var(--shadow-md);
+  }
+  .modal.sm { width: min(480px, 100%); }
+  .modal-head {
+    padding: 14px 20px; border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-shrink: 0;
+  }
+  .modal-head strong { font-size: 15px; font-weight: 700; color: var(--text); }
+  .modal-tabs { padding: 10px 20px; border-bottom: 1px solid var(--border); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: var(--bg-subtle); }
+  .modal-body { padding: 20px; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 14px; }
+  .modal-content-stack { padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; font-size: 13px; }
+  .modal-form { padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+  .modal-footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 6px; }
+  .modal-card { background: var(--bg-subtle); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px 14px; color: var(--text); }
+  .cand-card { background: var(--bg-subtle); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .cand-card img { width: 100%; aspect-ratio: 9 / 16; object-fit: cover; border-radius: var(--radius-sm); background: #000; }
+  .cand-info { font-size: 12px; color: var(--text-secondary); line-height: 1.4; flex: 1; }
+  .report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+  .metric-value { font-size: 16px; font-weight: 700; color: var(--text); font-family: var(--font-mono); margin-top: 4px; }
+
+  .toast {
+    position: fixed; bottom: 20px; right: 20px; padding: 10px 14px; border-radius: var(--radius-md);
+    background: var(--panel); color: var(--text); border: 1px solid var(--border); box-shadow: var(--shadow-md);
+    font-size: 13px; font-weight: 500; z-index: 300; opacity: 0; transform: translateY(10px);
+    transition: opacity 0.18s ease, transform 0.18s ease;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .toast.success { border-color: var(--success-border); color: var(--success); }
+  .toast.error { border-color: var(--danger-border); color: var(--danger); }
+  .toast.warning { border-color: var(--warning-border); color: var(--warning); }
+
+  /* Working & Loading Animations (Compositor-Only) */
+  .spinner-inline {
+    width: 14px;
+    height: 14px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+    animation: spin-rot 0.75s linear infinite;
+  }
+  @keyframes spin-rot { to { transform: rotate(360deg); } }
+
+  .wave-bars {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 16px;
+    flex-shrink: 0;
+  }
+  .wave-bars span {
+    width: 3px;
+    height: 14px;
+    border-radius: 999px;
+    background: var(--accent);
+    transform-origin: center;
+    animation: wave-pulse 0.9s ease-in-out infinite;
+  }
+  .wave-bars span:nth-child(2) { animation-delay: 0.15s; }
+  .wave-bars span:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes wave-pulse {
+    0%, 100% { transform: scaleY(0.35); opacity: 0.55; }
+    50% { transform: scaleY(1); opacity: 1; }
+  }
+
+  .progress-sheen {
+    position: relative;
+    overflow: hidden;
+  }
+  .progress-sheen::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.35), transparent);
+    transform: translateX(-100%);
+    animation: sheen-slide 1.3s ease-in-out infinite;
+  }
+  @keyframes sheen-slide {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(120%); }
+  }
+
+  /* Folder Quick-Start Card & Working Banner */
+  .folder-hero-card {
+    background: var(--panel);
+    border: 1.5px dashed var(--accent-border);
+    border-radius: var(--radius-lg);
+    padding: 18px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .folder-hero-card.drag-over {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .folder-hero-left {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    flex: 1 1 320px;
+    min-width: 0;
+  }
+  .folder-hero-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .folder-hero-icon svg { width: 20px; height: 20px; }
+  .folder-hero-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .working-banner {
+    display: none;
+    background: var(--panel);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-lg);
+    padding: 12px 16px;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .working-banner.visible { display: flex; }
+
+  .bank-grid-simple {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .preview-working-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 15;
+    background: rgba(11, 14, 20, 0.78);
+    backdrop-filter: blur(4px);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    text-align: center;
+    gap: 12px;
+    color: #F8FAFC;
+  }
+  .preview-working-overlay.active { display: flex; }
+
+  .video-row.is-running {
+    background: var(--accent-soft);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .spinner-inline, .wave-bars span, .progress-bar-fill, .progress-sheen::after {
+      animation: none !important;
+    }
+  }
+
+  @media (max-width: 1024px) {
+    .bank-grid, .bank-grid-simple { grid-template-columns: 1fr; }
+    .video-row { grid-template-columns: 64px 1fr; }
+    .studio-grid { grid-template-columns: 1fr; overflow-y: auto; }
+    .left-column { grid-template-rows: auto auto; }
+    .top-row { grid-template-columns: 1fr; }
+    .crumb-context { display: none; }
+    .folder-hero-actions { align-items: flex-start; width: 100%; }
+  }
+  @media (max-width: 720px) {
+    header.topbar { padding: 0 12px; gap: 10px; }
+    .scroll-view { padding: 14px 12px 84px; }
+    .campaign-list { grid-template-columns: 1fr; }
+    .stock-row { grid-template-columns: repeat(2, 1fr); }
+    .h-nav { gap: 2px; }
+    .nav-tab-btn { padding: 6px 8px; font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <!-- TOP BAR (3-Zone Contract) -->
+  <header class="topbar">
+    <div class="h-left">
+      <span class="brand" onclick="setView('hub')">AI Affiliate Studio</span>
+      <span class="divider-v" aria-hidden="true"></span>
+      <span id="hdr-context" class="crumb-context">Daftar Project</span>
+    </div>
+
+    <nav class="h-nav" aria-label="Navigasi Utama">
+      <button type="button" class="nav-tab-btn active" id="nav-hub" onclick="setView('hub')">Daftar Project</button>
+      <button type="button" class="nav-tab-btn" id="nav-campaign" onclick="bukaCampaignAktif()">Kelola Project</button>
+      <button type="button" class="nav-tab-btn" id="nav-editor" onclick="bukaEditorAktif()">Editor Studio</button>
+    </nav>
+
+    <div class="h-right">
+      <button type="button" class="mini" id="btn-queue-modal" onclick="bukaModalAntrean()">
+        <span id="hdr-queue-spin" class="spinner-inline" style="display:none" aria-hidden="true"></span>
+        <svg id="hdr-queue-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+        <span id="hdr-queue-lbl">Antrean</span>
+      </button>
+
+      <button type="button" class="icon-btn ghost" id="theme-toggle" onclick="toggleTheme()" aria-label="Ganti Tema" title="Ganti Tema Terang/Gelap">
+        <svg id="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="display:none"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+        <svg id="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+
+      <button type="button" class="primary" id="hdr-primary-cta" onclick="klikPrimaryHeader(this)">+ Buat Project</button>
+    </div>
+  </header>
+
+  <!-- VIEW 1: DAFTAR PROJECT -->
+  <section id="view-hub" class="view-page active" aria-label="Daftar Project">
+    <div class="scroll-view">
+      <div class="page-container">
+        <div id="resume-bar" class="resume-bar">
+          <div>
+            <div style="font-weight:700;font-size:13px;" id="resume-title">Lanjutkan sesi terakhir</div>
+            <div class="meta-line" id="resume-sub">-</div>
+          </div>
+          <button type="button" class="secondary-accent" onclick="lanjutkanSesiTerakhir(this)">Lanjutkan Mengedit &rarr;</button>
+        </div>
+
+        <div class="toolbar-row">
+          <div>
+            <h1 style="margin:0;font-size:20px;font-weight:700;letter-spacing:-0.015em;">Daftar Project Video</h1>
+            <div class="meta-line" id="hub-summary-meta">Memuat daftar project...</div>
+          </div>
+          <div class="inline-row">
+            <input type="text" id="hub-search" placeholder="Cari nama project atau produk..." oninput="renderHub()" style="width:230px;">
+            <select id="hub-filter" onchange="renderHub()">
+              <option value="all">Semua Project</option>
+              <option value="stock">Masih Ada Stok Bahan</option>
+              <option value="pending">Masih Ada Video Belum Selesai</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="campaign-list" class="campaign-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 2: KELOLA PROJECT (ALUR ALAMI: 1. ISI BAHAN -> 2. DAFTAR VIDEO -> 3. RIWAYAT TERPAKAI) -->
+  <section id="view-campaign" class="view-page" aria-label="Kelola Project">
+    <div class="scroll-view">
+      <div class="page-container">
+        <!-- Ringkasan Project -->
+        <div class="camp-header-card">
+          <div class="camp-header-top">
+            <div>
+              <div class="meta-line">
+                <a href="javascript:void(0)" onclick="setView('hub')" style="color:var(--accent);text-decoration:none;font-weight:600;">Daftar Project</a>
+                <span>/</span>
+                <span id="camp-meta-line">-</span>
+              </div>
+              <h2 id="camp-title" style="margin:4px 0 0;font-size:19px;font-weight:700;">-</h2>
+            </div>
+            <div class="inline-row" style="flex-wrap:wrap;">
+              <button type="button" class="mini ghost" onclick="bukaModalEditCampaign()">Pengaturan Project</button>
+              <button type="button" class="mini primary" id="camp-btn-process-all" onclick="antrekanCampaign('otomatis', this)">Buat Semua Video Otomatis</button>
+            </div>
+          </div>
+
+          <div class="camp-subtabs">
+            <div class="seg-group" role="tablist">
+              <button type="button" class="seg-btn active" id="ctab-bank" onclick="setCampTab('bank')">1. Stok Bahan</button>
+              <button type="button" class="seg-btn" id="ctab-videos" onclick="setCampTab('videos')">2. Daftar Video (<span id="ctab-vcount">0</span>)</button>
+              <button type="button" class="seg-btn" id="ctab-consumed" onclick="setCampTab('consumed')">3. Riwayat Bahan Terpakai (<span id="ctab-ccount">0</span>)</button>
+            </div>
+            <div class="meta-line" id="camp-progress-text">0 dari 0 Video Selesai</div>
+          </div>
+        </div>
+
+        <!-- Indikator Sedang Bekerja (Tampil otomatis saat folder diunggah atau video sedang diproses) -->
+        <div id="camp-working-banner" class="working-banner" aria-live="polite">
+          <div class="toolbar-row">
+            <div class="inline-row" style="min-width:0;">
+              <div class="wave-bars" aria-hidden="true"><span></span><span></span><span></span></div>
+              <div style="min-width:0;">
+                <div style="font-weight:700;font-size:13px;" id="camp-work-title">Sedang memproses...</div>
+                <div class="meta-line" id="camp-work-sub">-</div>
+              </div>
+            </div>
+            <div class="inline-row" id="camp-work-actions">
+              <button type="button" class="mini" onclick="bukaModalAntrean()">Lihat Antrean</button>
+            </div>
+          </div>
+          <div class="progress-slim"><div id="camp-work-bar" class="progress-slim-fill progress-sheen" style="width:0%"></div></div>
+        </div>
+
+        <!-- LANGKAH 1: STOK BAHAN -->
+        <div id="cpane-bank" style="display:flex;flex-direction:column;gap:14px;">
+          <!-- CARA CEPAT: IMPOR 1 FOLDER LANGSUNG -->
+          <input type="file" id="up-folder-bahan" webkitdirectory directory multiple hidden onchange="imporFolderBahan(this.files); this.value='';">
+          <div class="folder-hero-card" id="folder-drop-hero">
+            <div class="folder-hero-left">
+              <div class="folder-hero-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><polyline points="9 14 12 11 15 14"/></svg>
+              </div>
+              <div style="min-width:0;">
+                <div style="font-weight:700;font-size:14px;">Cara Cepat: Pilih 1 Folder Bahan Sekaligus</div>
+                <div class="meta-line" style="margin-top:3px;line-height:1.5;">
+                  Arahkan ke satu folder yang berisi banyak suara narasi dan video bahan (contoh: 30 suara + 60 video). Aplikasi langsung mengelompokkan bahan, memasangkan tanpa pengulangan, lalu memproses semua video otomatis.
+                </div>
+                <label class="inline-row" style="margin-top:8px;cursor:pointer;font-size:12px;color:var(--text-secondary);">
+                  <input type="checkbox" id="chk-folder-auto-run" checked>
+                  <span>Langsung buat semua video otomatis setelah folder selesai dibaca</span>
+                </label>
+              </div>
+            </div>
+            <div class="folder-hero-actions">
+              <button type="button" class="primary" id="btn-pilih-folder" onclick="document.getElementById('up-folder-bahan').click()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                Pilih Folder Bahan
+              </button>
+              <span class="field-hint" style="margin-top:0;">Atau seret folder langsung ke kotak ini</span>
+            </div>
+          </div>
+
+          <!-- RINGKASAN KESIAPAN & AKSI PASANGKAN -->
+          <div class="pairing-banner">
+            <div style="min-width:0;flex:1 1 280px;">
+              <div style="font-weight:700;font-size:13px;" id="autopair-summary-title">Status Kesiapan Bahan</div>
+              <div class="meta-line" id="autopair-summary-desc">Minimal 1 suara narasi dan 1 video bahan sudah cukup untuk membuat 1 video siap unggah.</div>
+            </div>
+            <div class="inline-row" style="flex-wrap:wrap;">
+              <button type="button" onclick="bukaModalBuatVideoManual()">+ Susun 1 Video Manual</button>
+              <button type="button" class="secondary-accent" onclick="bukaModalAutoPair()">Pratinjau &amp; Pasangkan</button>
+              <button type="button" class="primary" id="btn-pair-dan-proses" onclick="pasangkanDanProsesCepat(this)">Pasangkan &amp; Buat Semua Video</button>
+            </div>
+          </div>
+
+          <!-- DUA KOTAK BAHAN UTAMA (SEDERHANA: SUARA NARASI + VIDEO BAHAN) -->
+          <div class="bank-grid-simple">
+            <!-- KOTAK 1: SUARA NARASI & NASKAH -->
+            <div class="bucket-card">
+              <div class="panel-header" style="margin-bottom:0;">
+                <span class="panel-title">1. Suara Narasi &amp; Naskah <span class="panel-meta mono" id="cnt-vo">0</span></span>
+                <button type="button" class="mini" onclick="document.getElementById('up-bank-vo').click()">+ Tambah Suara</button>
+              </div>
+              <input type="file" id="up-bank-vo" multiple accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.txt,.srt,.md" hidden onchange="uploadKeBank('vo', this.files); this.value='';">
+              <div class="bucket-dropzone" data-bucket="vo" onclick="document.getElementById('up-bank-vo').click()">
+                <div style="font-weight:600;font-size:12px;">Tarik rekaman suara narasi (dan naskah .txt opsional)</div>
+                <div class="field-hint">Naskah dengan nama file yang sama akan dipasangkan otomatis</div>
+              </div>
+              <div id="list-bank-vo" class="bucket-list"></div>
+            </div>
+
+            <!-- KOTAK 2: VIDEO BAHAN (SEMUA KLIP MENTAH TANPA WAJIB PISAH DETAIL/DEMO) -->
+            <div class="bucket-card">
+              <div class="panel-header" style="margin-bottom:0;">
+                <span class="panel-title">2. Video Bahan <span class="panel-meta mono" id="cnt-footage-total">0</span></span>
+                <button type="button" class="mini" onclick="document.getElementById('up-bank-umum').click()">+ Tambah Video</button>
+              </div>
+              <input type="file" id="up-bank-umum" multiple accept="video/*,.mp4,.mov,.mkv,.avi,.webm,.m4v" hidden onchange="uploadKeBank('umum', this.files); this.value='';">
+              <div class="bucket-dropzone" data-bucket="umum" onclick="document.getElementById('up-bank-umum').click()">
+                <div style="font-weight:600;font-size:12px;">Tarik klip video produk atau pemakaian ke sini</div>
+                <div class="field-hint">Cukup minimal 1 video per suara narasi, tanpa wajib detail &amp; demo</div>
+              </div>
+              <div id="list-bank-footage" class="bucket-list"></div>
+            </div>
+          </div>
+
+          <!-- MUSIK LATAR (TANPA SINGKATAN) -->
+          <div class="panel" style="padding:12px 16px;gap:10px;">
+            <div class="toolbar-row">
+              <div class="meta-line">
+                <strong style="color:var(--text);">Musik Latar Video (Opsional):</strong>
+                <span id="bank-bgm-summary">Memakai musik bawaan aplikasi (boleh dipakai ulang)</span>
+              </div>
+              <div class="inline-row">
+                <input type="file" id="up-bank-bgm" multiple accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" hidden onchange="uploadKeBank('bgm', this.files); this.value='';">
+                <button type="button" class="mini" onclick="document.getElementById('up-bank-bgm').click()">+ Tambah Musik Latar</button>
+              </div>
+            </div>
+            <div id="list-bank-bgm" style="display:none;flex-wrap:wrap;gap:6px;"></div>
+          </div>
+        </div>
+
+        <!-- LANGKAH 2: DAFTAR VIDEO -->
+        <div id="cpane-videos" style="display:none;flex-direction:column;gap:12px;">
+          <div class="toolbar-row">
+            <div class="seg-group">
+              <button type="button" class="seg-btn active" data-vfilter="all" onclick="setVideoFilter('all')">Semua</button>
+              <button type="button" class="seg-btn" data-vfilter="todo" onclick="setVideoFilter('todo')">Belum Selesai</button>
+              <button type="button" class="seg-btn" data-vfilter="attention" onclick="setVideoFilter('attention')">Perlu Dicek</button>
+              <button type="button" class="seg-btn" data-vfilter="ready" onclick="setVideoFilter('ready')">Siap Diproses</button>
+              <button type="button" class="seg-btn" data-vfilter="done" onclick="setVideoFilter('done')">Selesai</button>
+            </div>
+            <div class="inline-row">
+              <button type="button" class="mini" onclick="antrekanCampaign('simpan_akhir', this)">Simpan Video Siap</button>
+              <button type="button" class="mini primary" onclick="antrekanCampaign('otomatis', this)">Buat Semua Video Belum Selesai</button>
+            </div>
+          </div>
+
+          <div id="video-list-container" class="video-table"></div>
+        </div>
+
+        <!-- LANGKAH 3: RIWAYAT BAHAN TERPAKAI -->
+        <div id="cpane-consumed" style="display:none;flex-direction:column;gap:12px;">
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">Catatan Bahan Terpakai Permanen</div>
+              <span class="panel-meta">Bahan di bawah sudah dipakai membuat video akhir di project ini sehingga tidak akan dipakai ulang.</span>
+            </div>
+            <div id="consumed-list" class="bucket-list" style="max-height:480px;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 3: EDITOR STUDIO (SUSUNAN ADEGAN & PRATINJAU) -->
+  <section id="view-editor" class="view-page" aria-label="Editor Studio">
+    <div id="editor-context-strip" class="editor-context-strip">
+      <div class="inline-row" style="min-width:0;">
+        <button type="button" class="mini ghost" onclick="bukaCampaignDariEditor()">&larr; Kembali ke Project</button>
+        <span class="divider-v" aria-hidden="true"></span>
+        <strong id="ed-ctx-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px;">-</strong>
+        <span id="sync-badge" class="status-txt">-</span>
+        <span id="dur-badge" class="mono muted">0.00 detik</span>
+      </div>
+      <div class="inline-row">
+        <button type="button" class="mini" id="btn-prev-video" onclick="navigasiVideoBerantai('prev')">&larr; Sebelumnya</button>
+        <span id="ed-ctx-pos" class="mono muted" style="font-size:12px;">-</span>
+        <button type="button" class="mini secondary-accent" id="btn-next-ready" onclick="tandaiSiapDanLanjut(this)">Tandai Siap &amp; Lanjut &rarr;</button>
+      </div>
+    </div>
+
+    <div class="studio-grid">
+      <div class="left-column">
+        <div class="top-row">
+          <!-- BAHAN MEDIA -->
+          <section class="panel p-media" aria-label="Bahan Video">
+            <div class="panel-header">
+              <div class="panel-title">
+                Bahan Video Ini
+                <span id="media-count" class="panel-meta mono">0 berkas</span>
+              </div>
+              <div class="inline-row">
+                <button type="button" class="mini ghost" onclick="bukaTambahBahanDariEditor()">+ Ambil dari Stok Bahan</button>
+              </div>
+            </div>
+
+            <div class="media-box">
+              <div id="media-empty" class="media-empty" onclick="bukaTambahBahanDariEditor()">
+                <div class="upload-glyph" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+                </div>
+                <div class="media-empty-title">Belum Ada Bahan Terpasang</div>
+                <div class="media-empty-sub">Klik untuk memilih suara narasi atau video bahan dari Stok Bahan Project.</div>
+              </div>
+
+              <div id="media-explorer" class="media-explorer">
+                <div class="media-filter-bar">
+                  <div class="seg-group" role="tablist">
+                    <button type="button" class="seg-btn active" data-mfilter="all" onclick="setMediaFilter('all')">Semua</button>
+                    <button type="button" class="seg-btn" data-mfilter="video" onclick="setMediaFilter('video')">Video</button>
+                    <button type="button" class="seg-btn" data-mfilter="audio" onclick="setMediaFilter('audio')">Suara</button>
+                    <button type="button" class="seg-btn" data-mfilter="skrip" onclick="setMediaFilter('skrip')">Naskah</button>
+                  </div>
+                </div>
+                <div id="media-list" class="media-list"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- NASKAH & TEKS LAYAR -->
+          <section class="panel p-kontrol" aria-label="Naskah dan Teks Video">
+            <div class="panel-header">
+              <div class="seg-group" role="tablist">
+                <button type="button" class="seg-btn active" id="tab-btn-skrip" onclick="setKontrolTab('skrip')">Naskah Narasi</button>
+                <button type="button" class="seg-btn" id="tab-btn-overlay" onclick="setKontrolTab('overlay')">Teks &amp; Bingkai</button>
+              </div>
+              <span id="skrip-file-lbl" class="panel-meta">Opsional</span>
+            </div>
+
+            <div id="pane-skrip" class="tab-pane active">
+              <textarea id="in-skrip" class="skrip-area" oninput="perbaruiHitunganSkrip()" placeholder="Tempel atau tulis naskah narasi video di sini..."></textarea>
+              <div class="pane-footer">
+                <span id="skrip-stats" class="panel-meta mono">0 kata · ~0.0 detik baca</span>
+                <button type="button" class="mini" onclick="simpanSkrip(this)">Simpan Naskah</button>
+              </div>
+            </div>
+
+            <div id="pane-overlay" class="tab-pane">
+              <div class="overlay-grid">
+                <div class="full-span">
+                  <label class="field-label" for="in-hook">Judul Pembuka (Huruf besar otomatis, maksimal 2 baris)</label>
+                  <div class="inline-row">
+                    <input type="text" id="in-hook" style="flex:1;min-width:120px;" placeholder="Otomatis diambil dari kalimat pembuka">
+                    <select id="sel-hook-warna">
+                      <option value="kuning">Aksen Kuning</option>
+                      <option value="merah">Aksen Merah</option>
+                    </select>
+                    <label class="checkbox-pill"><input type="checkbox" id="chk-hook-aktif" checked> Tampil</label>
+                  </div>
+                </div>
+                <div>
+                  <label class="field-label" for="sel-cta-jenis">Ikon Ajakan Akhir</label>
+                  <div class="inline-row">
+                    <select id="sel-cta-jenis" style="flex:1;">
+                      <option value="keranjang">Keranjang Belanja</option>
+                      <option value="follow">Ikuti Akun</option>
+                    </select>
+                    <label class="checkbox-pill"><input type="checkbox" id="chk-cta-aktif" checked> Aktif</label>
+                  </div>
+                  <input type="hidden" id="in-cta">
+                </div>
+                <div>
+                  <label class="field-label" for="sel-bingkai">Bingkai Vertikal &amp; Teks Bawah</label>
+                  <div class="inline-row">
+                    <select id="sel-bingkai" style="flex:1;">
+                      <option value="crop">Penuh Layar (Potong Rapi)</option>
+                      <option value="blur">Utuh dengan Latar Blur</option>
+                    </select>
+                    <label class="checkbox-pill"><input type="checkbox" id="chk-sub-aktif"> Teks Narasi</label>
+                  </div>
+                </div>
+              </div>
+              <div class="pane-footer">
+                <span class="panel-meta">Simpan lalu buat pratinjau untuk melihat hasil</span>
+                <button type="button" class="mini secondary-accent" onclick="simpanOverlay(this)">Simpan Pengaturan</button>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- SUSUNAN ADEGAN -->
+        <section class="panel p-timeline" id="main-content" aria-label="Susunan Adegan">
+          <div class="panel-header" style="margin-bottom:8px;">
+            <div class="panel-title">
+              Susunan Adegan
+              <span class="panel-meta">Geser kartu untuk ubah urutan · Klik gambar untuk ganti klip</span>
+            </div>
+            <span class="panel-meta mono" id="slot-summary">0 adegan</span>
+          </div>
+          <div id="warn-box" class="sync-warning"></div>
+          <div id="timeline-track" class="timeline-track"></div>
+        </section>
+      </div>
+
+      <!-- PRATINJAU VIDEO -->
+      <section class="panel p-preview" aria-label="Pratinjau Video">
+        <div class="preview-top-bar">
+          <span class="panel-title">Pratinjau Video</span>
+          <div class="inline-row">
+            <button type="button" class="mini ghost" id="btn-safezone" onclick="toggleSafeZone()">Batas Aman</button>
+            <div class="seg-group">
+              <button type="button" class="seg-btn active" id="btn-src-prev" onclick="putarVideo('preview')">Pratinjau</button>
+              <button type="button" class="seg-btn" id="btn-src-final" onclick="putarVideo('final')">Video Akhir</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="preview-stage">
+          <span class="preview-status-badge" id="preview-status-badge">Siap diputar</span>
+          <div class="video-container">
+            <video id="player" controls playsinline></video>
+            <div id="safezone-guide" class="safezone-guide" aria-hidden="true">
+              <div class="sz-top"></div><div class="sz-right"></div><div class="sz-bottom"></div>
+            </div>
+            <div id="preview-working-overlay" class="preview-working-overlay" aria-live="polite">
+              <div class="wave-bars" aria-hidden="true"><span></span><span></span><span></span></div>
+              <div style="font-weight:700;font-size:13px;" id="preview-work-title">Sedang membuat video...</div>
+              <div style="font-size:12px;color:#CBD5E1;" id="preview-work-step">Menyiapkan bahan...</div>
+              <div class="progress-slim" style="width:82%;background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.2);">
+                <div id="preview-work-bar" class="progress-slim-fill progress-sheen" style="width:12%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="preview-bottom-bar">
+          <div class="preview-action-row">
+            <button type="button" id="btn-preview" onclick="jalankanPreview()">Pratinjau Cepat</button>
+            <button type="button" class="secondary-accent" id="btn-ekspor" onclick="jalankanEkspor()">Simpan Video Akhir</button>
+          </div>
+          <div id="render-progress" class="progress-bar-track"><div class="progress-bar-fill"></div></div>
+          <div id="render-status" class="status-line">Klik Buat Video di kanan atas atau Pratinjau Cepat di bawah.</div>
+        </div>
+      </section>
+    </div>
+  </section>
+</div>
+
+<!-- DOK ANTREAN BAWAH -->
+<div id="queue-dock" class="queue-dock" aria-live="polite">
+  <div class="wave-bars" id="dock-wave" aria-hidden="true" style="display:none;"><span></span><span></span><span></span></div>
+  <div class="queue-dock-main">
+    <div id="dock-title" class="queue-dock-title">Antrean siap</div>
+    <div class="progress-slim"><div id="dock-bar" class="progress-slim-fill" style="width:0%"></div></div>
+  </div>
+  <div class="inline-row">
+    <button type="button" class="mini" id="dock-toggle-btn" onclick="togglePauseResumeQueue()">Jeda</button>
+    <button type="button" class="mini secondary-accent" onclick="bukaModalAntrean()">Detail</button>
+  </div>
+</div>
+
+<!-- MODAL BUAT / EDIT PROJECT -->
+<div id="modal-camp-bg" class="modal-bg" onclick="tutupOnBackdrop(event, tutupModalCampaign)">
+  <div class="modal sm" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <strong id="camp-modal-title">Buat Project Produk Baru</strong>
+      <button type="button" class="icon-btn ghost" onclick="tutupModalCampaign()" aria-label="Tutup">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form class="modal-form" onsubmit="submitCampaignModal(event)">
+      <div>
+        <label class="field-label" for="mc-title">Nama Project / Produk</label>
+        <input id="mc-title" type="text" required placeholder="contoh: Serum Vitamin C — Batch Desember" style="width:100%;">
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div>
+          <label class="field-label" for="mc-preset">Kategori Produk</label>
+          <select id="mc-preset" style="width:100%;">
+            <option value="umum">Umum</option>
+            <option value="skincare">Skincare &amp; Kecantikan</option>
+            <option value="fashion">Fashion &amp; Pakaian</option>
+            <option value="elektronik">Elektronik &amp; Gadget</option>
+            <option value="rumah_tangga">Rumah Tangga</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="mc-platform">Platform Tujuan</label>
+          <select id="mc-platform" style="width:100%;">
+            <option value="tiktok">TikTok</option>
+            <option value="shopee">Shopee Video</option>
+            <option value="reels">Instagram Reels</option>
+            <option value="shorts">YouTube Shorts</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div>
+          <label class="field-label" for="mc-bingkai">Bentuk Bingkai Video</label>
+          <select id="mc-bingkai" style="width:100%;">
+            <option value="crop">Penuh Layar (Potong Rapi)</option>
+            <option value="blur">Utuh dengan Latar Blur</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label" for="mc-cta-jenis">Ikon Ajakan Akhir</label>
+          <select id="mc-cta-jenis" style="width:100%;">
+            <option value="keranjang">Keranjang Belanja</option>
+            <option value="follow">Ikuti Akun</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="field-label" for="mc-cta-text">Teks Ajakan Akhir Default</label>
+        <input id="mc-cta-text" type="text" value="Cek keranjang kiri bawah sekarang!" style="width:100%;">
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="ghost" onclick="tutupModalCampaign()">Batal</button>
+        <button type="submit" class="primary" id="mc-submit-btn">Buat Project</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL PRATINJAU & PASANGKAN OTOMATIS -->
+<div id="modal-autopair-bg" class="modal-bg" onclick="tutupOnBackdrop(event, tutupModalAutoPair)">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <strong>Pasangkan Bahan Jadi Daftar Video</strong>
+      <button type="button" class="icon-btn ghost" onclick="tutupModalAutoPair()" aria-label="Tutup">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-content-stack">
+      <div class="toolbar-row">
+        <div class="meta-line">Setiap suara narasi dipasangkan dengan minimal 1 video bahan unik (tanpa duplikasi di project ini).</div>
+        <label class="checkbox-pill">
+          <input type="checkbox" id="ap-wajib-dua" onchange="refreshPreviewAutoPair()">
+          Pisahkan wajib Detail Produk &amp; Demo
+        </label>
+      </div>
+      <div id="autopair-preview-body" style="display:flex;flex-direction:column;gap:8px;"></div>
+      <div class="modal-footer">
+        <button type="button" class="ghost" onclick="tutupModalAutoPair()">Batal</button>
+        <button type="button" class="secondary-accent" onclick="eksekusiAutoPair(false, this)">Buat Daftar Video Saja</button>
+        <button type="button" class="primary" onclick="eksekusiAutoPair(true, this)">Buat Daftar &amp; Proses Semua Otomatis</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL SUSUN 1 VIDEO MANUAL / TAMBAH BAHAN -->
+<div id="modal-manual-vid-bg" class="modal-bg" onclick="tutupOnBackdrop(event, tutupModalManualVideo)">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <strong id="mv-title">Susun 1 Video Manual (Pilih Bahan Unik)</strong>
+      <button type="button" class="icon-btn ghost" onclick="tutupModalManualVideo()" aria-label="Tutup">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-content-stack">
+      <div id="mv-title-wrap">
+        <label class="field-label" for="mv-input-title">Judul Video (Opsional)</label>
+        <input id="mv-input-title" type="text" placeholder="Otomatis mengikuti nama berkas suara narasi jika kosong" style="width:100%;">
+      </div>
+      <div id="mv-picker-body" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;"></div>
+      <div class="modal-footer">
+        <button type="button" class="ghost" onclick="tutupModalManualVideo()">Batal</button>
+        <button type="button" class="primary" onclick="submitManualVideo(this)">Simpan &amp; Kunci Bahan</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL ANTREAN OTOMATIS LENGKAP -->
+<div id="modal-queue-bg" class="modal-bg" onclick="tutupOnBackdrop(event, tutupModalAntrean)">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <strong>Antrean Pembuatan Video Otomatis</strong>
+      <button type="button" class="icon-btn ghost" onclick="tutupModalAntrean()" aria-label="Tutup">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div id="queue-modal-body" class="modal-content-stack"></div>
+  </div>
+</div>
+
+<!-- MODAL GANTI KLIP -->
+<div id="modal-bg" class="modal-bg" onclick="tutupOnBackdrop(event, tutupModal)">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <strong id="modal-title">Pilih Klip Pengganti</strong>
+      <button type="button" class="icon-btn ghost" onclick="tutupModal()" aria-label="Tutup">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-tabs">
+      <div class="seg-group">
+        <button type="button" id="tab-alt" class="seg-btn active" onclick="ubahTabModal('alt')">3 Alternatif Terbaik</button>
+        <button type="button" id="tab-all" class="seg-btn" onclick="ubahTabModal('all')">Semua Pilihan</button>
+      </div>
+      <select id="filter-vid" onchange="renderIsiModal()"><option value="ALL">Semua Video Sumber</option></select>
+    </div>
+    <div id="modal-body" class="modal-body"></div>
+  </div>
+</div>
+
+<!-- MODAL ATUR WAKTU -->
+<div id="modal-waktu-bg" class="modal-bg" onclick="tutupOnBackdrop(event, tutupModalWaktu)">
+  <div class="modal sm" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <strong id="waktu-title">Atur Titik Mulai &amp; Durasi</strong>
+      <button type="button" class="icon-btn ghost" onclick="tutupModalWaktu()" aria-label="Tutup">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-form">
+      <div><label class="field-label" for="mw-mulai">Titik Mulai di Video Sumber (detik)</label><input id="mw-mulai" type="number" step="0.2" min="0" style="width:100%"></div>
+      <div><label class="field-label" for="mw-durasi">Durasi Adegan (detik)</label><input id="mw-durasi" type="number" step="0.2" min="0.6" style="width:100%"></div>
+      <div class="modal-footer">
+        <button type="button" class="ghost" onclick="tutupModalWaktu()">Batal</button>
+        <button type="button" class="primary" onclick="terapkanWaktu()">Terapkan Perubahan</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL KONFIRMASI -->
+<div id="modal-confirm-bg" class="modal-bg" onclick="tutupOnBackdrop(event, tutupModalConfirm)">
+  <div class="modal sm" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <strong id="confirm-title">Konfirmasi</strong>
+      <button type="button" class="icon-btn ghost" onclick="tutupModalConfirm()" aria-label="Tutup">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-form">
+      <div id="confirm-msg" style="font-size:13px;color:var(--text-secondary);line-height:1.5;"></div>
+      <div class="modal-footer">
+        <button type="button" class="ghost" onclick="tutupModalConfirm()">Batal</button>
+        <button type="button" class="danger" id="confirm-ok-btn" onclick="eksekusiConfirm()">Ya</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let currentView = "hub";
+let hubData = { campaigns: [], session: {} };
+let activeCampaignId = null;
+let activeCampaignDetail = null;
+let campTab = "bank";
+let videoFilter = "all";
+let editingCampaignId = null;
+let manualVideoTargetVid = null;
+
+let proyekAktif = "";
+let stateSaatIni = null;
+let kandidatCache = null;
+let modalSlotIdx = 0;
+let modalTab = "alt";
+let waktuSlotIdx = 0;
+let dragDariIdx = null;
+let mediaFilter = "all";
+let pendingConfirmFn = null;
+let queueState = { status: "idle", pause_after_current: false, anti_sleep: true, active_job_id: null, jobs: [] };
+let lastKnownCompletedCount = 0;
+
+/* ---------------- Theme ---------------- */
+function initTheme() {
+  const saved = localStorage.getItem("theme");
+  const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+  const isDark = saved ? saved === "dark" : prefersDark;
+  document.documentElement.dataset.theme = isDark ? "dark" : "light";
+  document.getElementById("icon-sun").style.display = isDark ? "block" : "none";
+  document.getElementById("icon-moon").style.display = isDark ? "none" : "block";
+}
+function toggleTheme() {
+  const isDark = document.documentElement.dataset.theme === "dark";
+  const next = isDark ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  localStorage.setItem("theme", next);
+  document.getElementById("icon-sun").style.display = !isDark ? "block" : "none";
+  document.getElementById("icon-moon").style.display = !isDark ? "none" : "block";
+}
+
+/* ---------------- Common Helpers ---------------- */
+async function api(url, opts) {
+  const res = await fetch(url, opts);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "Permintaan gagal");
+  return data;
+}
+function esc(s) {
+  return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function showToast(message, type = "info") {
+  const toast = document.createElement("div");
+  toast.className = `toast ${type}`;
+  toast.textContent = message;
+  document.body.appendChild(toast);
+  requestAnimationFrame(() => toast.classList.add("show"));
+  setTimeout(() => { toast.classList.remove("show"); setTimeout(() => toast.remove(), 220); }, 3400);
+}
+function tutupOnBackdrop(ev, fn) { if (ev.target === ev.currentTarget) fn(); }
+function bukaConfirm(judul, pesan, labelOk, fn) {
+  document.getElementById("confirm-title").textContent = judul;
+  document.getElementById("confirm-msg").textContent = pesan;
+  document.getElementById("confirm-ok-btn").textContent = labelOk || "Ya";
+  pendingConfirmFn = fn;
+  document.getElementById("modal-confirm-bg").classList.add("open");
+}
+function tutupModalConfirm() { document.getElementById("modal-confirm-bg").classList.remove("open"); pendingConfirmFn = null; }
+async function eksekusiConfirm() {
+  const fn = pendingConfirmFn;
+  tutupModalConfirm();
+  if (!fn) return;
+  try { await fn(); } catch (err) { showToast(err?.message || "Aksi gagal dijalankan.", "error"); }
+}
+
+/* ---------------- Navigation & Views ---------------- */
+function setView(view) {
+  currentView = view;
+  document.querySelectorAll(".view-page").forEach((el) => el.classList.remove("active"));
+  document.getElementById(`view-${view}`).classList.add("active");
+  document.getElementById("nav-hub").classList.toggle("active", view === "hub");
+  document.getElementById("nav-campaign").classList.toggle("active", view === "campaign");
+  document.getElementById("nav-editor").classList.toggle("active", view === "editor");
+
+  const cta = document.getElementById("hdr-primary-cta");
+  const ctx = document.getElementById("hdr-context");
+  cta.disabled = false;
+  if (view === "hub") {
+    cta.textContent = "+ Buat Project";
+    ctx.textContent = "Daftar Project";
+  } else if (view === "campaign") {
+    cta.textContent = "Proses Semua (Full Auto)";
+    ctx.textContent = activeCampaignDetail ? activeCampaignDetail.campaign.title : "Kelola Project";
+  } else {
+    cta.textContent = "Generate Video";
+    ctx.textContent = proyekAktif.startsWith("c:")
+      ? `${activeCampaignDetail?.campaign?.title || activeCampaignId || "Project"} › ${proyekAktif.split(":")[2]}`
+      : (proyekAktif || "Editor Studio");
+  }
+}
+
+function klikPrimaryHeader() {
+  if (currentView === "hub") bukaModalBuatCampaign();
+  else if (currentView === "campaign") antrekanCampaign("full_auto");
+  else jalankanAnalisis();
+}
+
+function bukaCampaignAktif() {
+  if (activeCampaignId) {
+    bukaCampaign(activeCampaignId);
+  } else if (hubData.campaigns && hubData.campaigns.length) {
+    bukaCampaign(hubData.campaigns[0].id);
+  } else {
+    showToast("Buat Project produk terlebih dahulu.", "info");
+    bukaModalBuatCampaign();
+  }
+}
+
+async function bukaEditorAktif() {
+  if (proyekAktif) {
+    setView("editor");
+    return;
+  }
+  const sess = hubData.session || {};
+  if (sess.last_proyek_key) {
+    try {
+      await lanjutkanSesiTerakhir();
+      return;
+    } catch { /* fallback below */ }
+  }
+  if (activeCampaignDetail?.videos?.length) {
+    await bukaEditorProyek(activeCampaignDetail.videos[0].proyek_key);
+    return;
+  }
+  showToast("Buat atau pilih video dari Daftar Project terlebih dahulu.", "info");
+  setView("hub");
+}
+
+/* ---------------- HUB & CAMPAIGN MANAGEMENT ---------------- */
+async function muatHub(autoRestoreSession = false) {
+  hubData = await api("/api/campaigns");
+  renderHub();
+
+  const sess = hubData.session || {};
+  const resumeBar = document.getElementById("resume-bar");
+  if (sess.last_proyek_key && (sess.last_campaign_id || !sess.last_proyek_key.startsWith("c:"))) {
+    resumeBar.classList.add("visible");
+    const campObj = (hubData.campaigns || []).find((c) => c.id === sess.last_campaign_id);
+    document.getElementById("resume-title").textContent = sess.last_campaign_id
+      ? `Lanjutkan mengedit: ${campObj ? campObj.title : sess.last_campaign_id} › ${sess.last_video_id || ""}`
+      : `Lanjutkan proyek: ${sess.last_proyek_key}`;
+    document.getElementById("resume-sub").textContent = "Terakhir dibuka sebelum aplikasi ditutup";
+  } else {
+    resumeBar.classList.remove("visible");
+  }
+
+  if (autoRestoreSession) {
+    if (sess.last_proyek_key) {
+      try {
+        if (sess.last_campaign_id) {
+          activeCampaignId = sess.last_campaign_id;
+          activeCampaignDetail = await api(`/api/campaigns/${encodeURIComponent(activeCampaignId)}`);
+        }
+        await bukaEditorProyek(sess.last_proyek_key, false);
+        return;
+      } catch {
+        // fallback to Hub cleanly
+      }
+    } else if (sess.last_campaign_id) {
+      try {
+        await bukaCampaign(sess.last_campaign_id);
+        return;
+      } catch {
+        // fallback to Hub
+      }
+    }
+  }
+}
+
+function renderHub() {
+  const q = (document.getElementById("hub-search").value || "").trim().toLowerCase();
+  const f = document.getElementById("hub-filter").value;
+  let camps = [...(hubData.campaigns || [])];
+  if (q) {
+    camps = camps.filter((c) => c.title.toLowerCase().includes(q) || (c.nama_produk || "").toLowerCase().includes(q));
+  }
+  if (f === "stock") {
+    camps = camps.filter((c) => c.stok.vo_tersedia > 0 || c.stok.detail_tersedia > 0 || c.stok.demo_tersedia > 0);
+  } else if (f === "pending") {
+    camps = camps.filter((c) => c.progres.total_video > c.progres.selesai);
+  }
+
+  const totalVid = (hubData.campaigns || []).reduce((s, c) => s + c.progres.total_video, 0);
+  const totalDone = (hubData.campaigns || []).reduce((s, c) => s + c.progres.selesai, 0);
+  document.getElementById("hub-summary-meta").textContent =
+    `${(hubData.campaigns || []).length} Project · ${totalDone}/${totalVid} Video Selesai`;
+
+  const container = document.getElementById("campaign-list");
+  if (!camps.length) {
+    container.innerHTML = `
+      <div class="panel" style="grid-column:1/-1;align-items:center;text-align:center;padding:36px 20px;gap:10px;">
+        <div style="font-size:15px;font-weight:700;">Belum ada Project Produk</div>
+        <div class="muted" style="max-width:460px;">Buat 1 Project untuk setiap produk affiliate Anda, lalu masukkan banyak Voice Over + Footage Detail &amp; Demo agar mesin otomatis memproduksi banyak video tanpa duplikasi.</div>
+        <button type="button" class="primary" onclick="bukaModalBuatCampaign()">+ Buat Project Pertama</button>
+      </div>`;
+  } else {
+    container.innerHTML = camps.map((c) => {
+      const pct = c.progres.total_video ? Math.round((c.progres.selesai / c.progres.total_video) * 100) : 0;
+      const readyCount = c.progres.total_video - c.progres.selesai - c.progres.menunggu_bahan;
+      return `
+        <div class="campaign-card">
+          <div class="campaign-head">
+            <div>
+              <h3 class="campaign-title">${esc(c.title)}</h3>
+              <div class="meta-line">
+                <span>${esc(c.preset)}</span><span>·</span>
+                <span>${esc(c.platform_target)}</span><span>·</span>
+                <span>${esc(c.mode_bingkai)}</span>
+              </div>
+            </div>
+            <button type="button" class="mini ghost" onclick="hapusCampaignConfirm('${esc(c.id)}', '${esc(c.title)}')">Arsip</button>
+          </div>
+
+          <div class="stock-row">
+            <div><div class="stock-cell-lbl">VO Tersedia</div><div class="stock-cell-val">${c.stok.vo_tersedia}</div></div>
+            <div><div class="stock-cell-lbl">Detail</div><div class="stock-cell-val">${c.stok.detail_tersedia} <span class="muted" style="font-size:10px;font-weight:400;">(${c.stok.durasi_detail_tersedia}s)</span></div></div>
+            <div><div class="stock-cell-lbl">Demo</div><div class="stock-cell-val">${c.stok.demo_tersedia} <span class="muted" style="font-size:10px;font-weight:400;">(${c.stok.durasi_demo_tersedia}s)</span></div></div>
+            <div><div class="stock-cell-lbl">Terpakai</div><div class="stock-cell-val" style="color:var(--text-muted);">${c.stok.total_terpakai}</div></div>
+          </div>
+
+          <div>
+            <div class="toolbar-row" style="margin-bottom:6px;">
+              <span class="meta-line"><strong style="color:var(--text);">${c.progres.selesai}/${c.progres.total_video}</strong> Video Selesai</span>
+              <span class="meta-line">${c.progres.draft ? `${c.progres.draft} draft · ` : ""}${c.progres.siap_proses ? `${c.progres.siap_proses} siap proses` : ""}</span>
+            </div>
+            <div class="progress-slim"><div class="progress-slim-fill" style="width:${pct}%"></div></div>
+          </div>
+
+          <div class="campaign-actions">
+            <button type="button" class="mini primary" onclick="bukaCampaign('${esc(c.id)}')">Kelola &amp; Isi Bahan</button>
+            <button type="button" class="mini secondary-accent" ${readyCount <= 0 ? "disabled" : ""} onclick="antrekanCampaignLangsung('${esc(c.id)}', 'full_auto')">Proses Otomatis (${readyCount})</button>
+          </div>
+        </div>`;
+    }).join("");
+  }
+}
+
+async function lanjutkanSesiTerakhir() {
+  const sess = hubData.session || {};
+  if (sess.last_proyek_key) {
+    if (sess.last_campaign_id) {
+      activeCampaignId = sess.last_campaign_id;
+      activeCampaignDetail = await api(`/api/campaigns/${encodeURIComponent(activeCampaignId)}`);
+    }
+    await bukaEditorProyek(sess.last_proyek_key);
+  } else if (sess.last_campaign_id) {
+    await bukaCampaign(sess.last_campaign_id);
+  }
+}
+
+function bukaModalBuatCampaign() {
+  editingCampaignId = null;
+  document.getElementById("camp-modal-title").textContent = "Buat Project Produk Baru";
+  document.getElementById("mc-submit-btn").textContent = "Buat Project";
+  document.getElementById("mc-title").value = "";
+  document.getElementById("mc-preset").value = "umum";
+  document.getElementById("mc-platform").value = "tiktok";
+  document.getElementById("mc-bingkai").value = "crop";
+  document.getElementById("mc-cta-jenis").value = "keranjang";
+  document.getElementById("mc-cta-text").value = "Cek keranjang kiri bawah sekarang!";
+  document.getElementById("modal-camp-bg").classList.add("open");
+  setTimeout(() => document.getElementById("mc-title").focus(), 40);
+}
+
+function bukaModalEditCampaign() {
+  if (!activeCampaignDetail) return;
+  const c = activeCampaignDetail.campaign;
+  editingCampaignId = c.id;
+  document.getElementById("camp-modal-title").textContent = `Pengaturan Project — ${c.title}`;
+  document.getElementById("mc-submit-btn").textContent = "Simpan Perubahan";
+  document.getElementById("mc-title").value = c.title;
+  document.getElementById("mc-preset").value = c.preset || "umum";
+  document.getElementById("mc-platform").value = c.platform_target || "tiktok";
+  document.getElementById("mc-bingkai").value = c.mode_bingkai || "crop";
+  document.getElementById("mc-cta-jenis").value = c.cta_jenis || "keranjang";
+  document.getElementById("mc-cta-text").value = c.cta_text_default || "";
+  document.getElementById("modal-camp-bg").classList.add("open");
+}
+
+function tutupModalCampaign() { document.getElementById("modal-camp-bg").classList.remove("open"); }
+
+async function submitCampaignModal(ev) {
+  ev.preventDefault();
+  const payload = {
+    title: document.getElementById("mc-title").value.trim(),
+    preset: document.getElementById("mc-preset").value,
+    platform_target: document.getElementById("mc-platform").value,
+    mode_bingkai: document.getElementById("mc-bingkai").value,
+    cta_jenis: document.getElementById("mc-cta-jenis").value,
+    cta_text_default: document.getElementById("mc-cta-text").value.trim(),
+  };
+  try {
+    if (editingCampaignId) {
+      await api(`/api/campaigns/${encodeURIComponent(editingCampaignId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      tutupModalCampaign();
+      showToast("Pengaturan Project diperbarui.", "success");
+      await bukaCampaign(editingCampaignId);
+      await muatHub();
+    } else {
+      const created = await api("/api/campaigns", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      tutupModalCampaign();
+      showToast(`Project '${created.title}' dibuat.`, "success");
+      await muatHub();
+      await bukaCampaign(created.id);
+    }
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+function hapusCampaignConfirm(cid, title) {
+  bukaConfirm("Arsipkan Project", `Arsipkan Project '${title}'? File video & catatan tetap aman di folder _arsip.`, "Arsipkan", async () => {
+    await api(`/api/campaigns/${encodeURIComponent(cid)}?mode=archive`, { method: "DELETE" });
+    if (activeCampaignId === cid) { activeCampaignId = null; activeCampaignDetail = null; }
+    showToast(`Project '${title}' diarsipkan.`, "info");
+    await muatHub();
+  });
+}
+
+/* ---------------- CAMPAIGN WORKSPACE (BANK BAHAN + DAFTAR VIDEO) ---------------- */
+async function bukaCampaign(cid) {
+  activeCampaignId = cid;
+  activeCampaignDetail = await api(`/api/campaigns/${encodeURIComponent(cid)}`);
+  await api("/api/session", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ last_campaign_id: cid }),
+  });
+  renderCampaignWorkspace();
+  setView("campaign");
+}
+
+function setCampTab(tab) {
+  campTab = tab;
+  document.getElementById("ctab-bank").classList.toggle("active", tab === "bank");
+  document.getElementById("ctab-videos").classList.toggle("active", tab === "videos");
+  document.getElementById("ctab-consumed").classList.toggle("active", tab === "consumed");
+  document.getElementById("cpane-bank").style.display = tab === "bank" ? "flex" : "none";
+  document.getElementById("cpane-videos").style.display = tab === "videos" ? "flex" : "none";
+  document.getElementById("cpane-consumed").style.display = tab === "consumed" ? "flex" : "none";
+}
+
+function setVideoFilter(f) {
+  videoFilter = f;
+  document.querySelectorAll("[data-vfilter]").forEach((b) => b.classList.toggle("active", b.dataset.vfilter === f));
+  renderCampaignVideos();
+}
+
+function renderCampaignWorkspace() {
+  if (!activeCampaignDetail) return;
+  const { campaign: c, ledger, videos, bgm_files, auto_pair_preview } = activeCampaignDetail;
+  document.getElementById("camp-title").textContent = c.title;
+  document.getElementById("camp-meta-line").textContent = `${c.preset} · ${c.platform_target} · ${c.mode_bingkai}`;
+  document.getElementById("camp-progress-text").textContent = `${c.progres.selesai}/${c.progres.total_video} Video Selesai`;
+  document.getElementById("ctab-vcount").textContent = String(videos.length);
+
+  const consumed = (ledger || []).filter((e) => e.status === "consumed");
+  document.getElementById("ctab-ccount").textContent = String(consumed.length);
+
+  // Buckets
+  const avail = (ledger || []).filter((e) => e.status === "available");
+  const buckets = ["vo", "detail", "demo"];
+  for (const b of buckets) {
+    const items = avail.filter((e) => e.bucket === b);
+    document.getElementById(`cnt-${b}`).textContent = String(items.length);
+    const listEl = document.getElementById(`list-bank-${b}`);
+    if (!items.length) {
+      listEl.innerHTML = `<div class="muted" style="text-align:center;padding:16px;font-size:12px;">Belum ada stok ${b.toUpperCase()} tersedia.</div>`;
+    } else {
+      listEl.innerHTML = items.map((e) => `
+        <div class="asset-row">
+          <span class="asset-name" title="${esc(e.filename)}">${esc(e.filename)}${e.script_file ? ` <span class="muted">(+skrip)</span>` : ""}</span>
+          <span class="inline-row">
+            <span class="mono muted">${e.durasi ? `${e.durasi}s` : "-"}</span>
+            <button type="button" class="mini icon-btn danger-ghost" onclick="hapusAsetBank('${esc(e.id)}', '${esc(e.filename)}')" title="Hapus">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
+            </button>
+          </span>
+        </div>`).join("");
+    }
+  }
+
+  document.getElementById("cnt-umum").textContent = `${avail.filter((e) => e.bucket === "umum").length} file`;
+  document.getElementById("bank-bgm-summary").textContent = bgm_files.length ? `${bgm_files.length} track (${bgm_files.slice(0, 2).join(", ")}${bgm_files.length > 2 ? "..." : ""})` : "Pakai BGM global default";
+
+  // Auto-pair readiness banner
+  const r = auto_pair_preview?.ringkasan || {};
+  document.getElementById("autopair-summary-title").textContent = r.akan_dibuat > 0
+    ? `Siap disusun otomatis: ${r.akan_dibuat} video unik (0% footage berulang)`
+    : (r.vo_tersedia > 0 ? `Stok VO (${r.vo_tersedia}) menunggu tambahan footage Detail/Demo` : "Bank Bahan siap diisi");
+  const gapNotes = [];
+  if (r.butuh_detail_tambahan > 0) gapNotes.push(`butuh +${r.butuh_detail_tambahan} klip Detail`);
+  if (r.butuh_demo_tambahan > 0) gapNotes.push(`butuh +${r.butuh_demo_tambahan} klip Demo`);
+  document.getElementById("autopair-summary-desc").textContent = gapNotes.length
+    ? `Untuk ${r.vo_menunggu_bahan} VO tersisa: ${gapNotes.join(", ")} (~${r.butuh_durasi_tambahan}s total).`
+    : "Setiap video akan mengambil kombinasi unik VO + Detail Produk + Demo Pemakaian tanpa menyentuh bahan video lain.";
+
+  // Consumed ledger tab
+  const consEl = document.getElementById("consumed-list");
+  consEl.innerHTML = consumed.length
+    ? consumed.map((e) => `
+      <div class="asset-row">
+        <span class="asset-name"><strong class="mono" style="color:var(--accent);">${esc(e.bucket.toUpperCase())}</strong> · ${esc(e.filename)}</span>
+        <span class="meta-line">Dikunci pada <strong>${esc(e.assigned_video_id || "-")}</strong> · ${e.consumed_at ? e.consumed_at.slice(0, 10) : ""}</span>
+      </div>`).join("")
+    : `<div class="muted" style="padding:20px;text-align:center;">Belum ada bahan yang terkunci permanen (video belum dirender final).</div>`;
+
+  renderCampaignVideos();
+}
+
+function labelStatusVideo(st) {
+  const map = {
+    menunggu_bahan: ["Menunggu Bahan", "err"],
+    siap_proses: ["Siap Diproses", "accent"],
+    draft_timeline: ["Draft Timeline", "warn"],
+    perlu_perhatian: ["Perlu Perhatian", "warn"],
+    siap_ekspor: ["Siap Render", "accent"],
+    selesai: ["Selesai", "ok"],
+    perlu_ekspor_ulang: ["Perlu Ekspor Ulang", "warn"],
+  };
+  return map[st] || [st, ""];
+}
+
+function renderCampaignVideos() {
+  if (!activeCampaignDetail) return;
+  let list = [...(activeCampaignDetail.videos || [])];
+  if (videoFilter === "todo") list = list.filter((v) => v.status !== "selesai");
+  else if (videoFilter === "attention") list = list.filter((v) => v.status === "perlu_perhatian" || v.status === "menunggu_bahan" || v.status === "perlu_ekspor_ulang");
+  else if (videoFilter === "ready") list = list.filter((v) => v.status === "siap_proses" || v.status === "draft_timeline" || v.status === "siap_ekspor");
+  else if (videoFilter === "done") list = list.filter((v) => v.status === "selesai");
+
+  const el = document.getElementById("video-list-container");
+  if (!list.length) {
+    el.innerHTML = `<div style="padding:28px;text-align:center;" class="muted">Tidak ada video untuk filter ini. Susun paket di tab Stok Bahan terlebih dahulu.</div>`;
+    return;
+  }
+
+  el.innerHTML = list.map((v, idx) => {
+    const [stLbl, stCls] = labelStatusVideo(v.status);
+    const checklist = [
+      `VO ${v.has_vo ? "✓" : "✕"}`,
+      `Detail ${v.detail_files.length}`,
+      `Demo ${v.demo_files.length}`,
+      `Timeline ${v.has_rencana ? "✓" : "–"}`,
+      `MP4 ${v.has_output ? "✓" : "–"}`,
+    ].join(" · ");
+    const warnNote = v.peringatan && v.peringatan.length ? `<div class="field-hint" style="color:var(--warning);">${esc(v.peringatan[0])}</div>` : "";
+    return `
+      <div class="video-row">
+        <div class="inline-row" style="gap:3px;">
+          <span class="mono muted" style="width:24px;">#${v.order}</span>
+          <button type="button" class="mini icon-btn ghost" ${idx === 0 ? "disabled" : ""} onclick="geserUrutanVideo('${esc(v.id)}', -1)" title="Naikkan urutan">&uarr;</button>
+          <button type="button" class="mini icon-btn ghost" ${idx === list.length - 1 ? "disabled" : ""} onclick="geserUrutanVideo('${esc(v.id)}', 1)" title="Turunkan urutan">&darr;</button>
+        </div>
+
+        <div style="min-width:0;">
+          <div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(v.title)}</div>
+          <div class="meta-line">${esc(v.vo_file || "Tanpa VO")} · ${v.footage_durasi_total}s footage</div>
+          ${warnNote}
+        </div>
+
+        <div class="meta-line mono">${esc(checklist)}</div>
+
+        <div class="status-txt ${stCls}">${esc(stLbl)}</div>
+
+        <div class="inline-row" style="justify-content:flex-end;">
+          ${v.status === "menunggu_bahan" ? `<button type="button" class="mini" onclick="bukaModalTambahBahanVideo('${esc(v.id)}')">+ Bahan</button>` : ""}
+          <button type="button" class="mini secondary-accent" onclick="bukaEditorProyek('${esc(v.proyek_key)}')">Edit Timeline</button>
+          <button type="button" class="mini" onclick="antrekanSatuVideo('${esc(v.proyek_key)}', '${esc(v.id)}', '${esc(v.title)}')">Antrekan</button>
+          <button type="button" class="mini icon-btn danger-ghost" onclick="hapusAtauLepasVideo('${esc(v.id)}', '${esc(v.title)}', ${v.is_consumed})" title="${v.is_consumed ? "Hapus daftar video (bahan tetap dikunci)" : "Batalkan & kembalikan bahan ke Bank"}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
+          </button>
+        </div>
+      </div>`;
+  }).join("");
+}
+
+async function uploadKeBank(bucket, fileList) {
+  if (!activeCampaignId) return;
+  const files = Array.from(fileList || []).filter((f) => f.name && !f.name.startsWith("."));
+  if (!files.length) return;
+  let ok = 0;
+  let errCount = 0;
+  let lastErr = "";
+  for (const f of files) {
+    try {
+      const res = await fetch(`/api/campaigns/${encodeURIComponent(activeCampaignId)}/bank/upload?bucket=${encodeURIComponent(bucket)}&nama=${encodeURIComponent(f.name)}`, {
+        method: "POST",
+        body: f,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Gagal unggah");
+      ok++;
+    } catch (err) {
+      errCount++;
+      lastErr = err.message;
+    }
+  }
+  if (ok > 0) showToast(`${ok} file masuk ke keranjang ${bucket.toUpperCase()}.`, "success");
+  if (errCount > 0) showToast(lastErr || `${errCount} file ditolak.`, "warning");
+  activeCampaignDetail = await api(`/api/campaigns/${encodeURIComponent(activeCampaignId)}`);
+  renderCampaignWorkspace();
+  muatHub();
+}
+
+function _initBankDropzones() {
+  document.querySelectorAll(".bucket-dropzone").forEach((dz) => {
+    dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("drag-over"); });
+    dz.addEventListener("dragleave", () => dz.classList.remove("drag-over"));
+    dz.addEventListener("drop", async (e) => {
+      e.preventDefault();
+      dz.classList.remove("drag-over");
+      const bucket = dz.dataset.bucket;
+      await uploadKeBank(bucket, e.dataTransfer.files);
+    });
+  });
+}
+
+function hapusAsetBank(entryId, filename) {
+  bukaConfirm("Hapus dari Bank Bahan", `Hapus '${filename}' dari stok tersedia?`, "Hapus", async () => {
+    await api(`/api/campaigns/${encodeURIComponent(activeCampaignId)}/bank/${encodeURIComponent(entryId)}`, { method: "DELETE" });
+    showToast(`'${filename}' dihapus.`, "info");
+    activeCampaignDetail = await api(`/api/campaigns/${encodeURIComponent(activeCampaignId)}`);
+    renderCampaignWorkspace();
+  });
+}
+
+async function geserUrutanVideo(vid, delta) {
+  const list = [...(activeCampaignDetail?.videos || [])];
+  const idx = list.findIndex((v) => v.id === vid);
+  const target = idx + delta;
+  if (idx < 0 || target < 0 || target >= list.length) return;
+  const [item] = list.splice(idx, 1);
+  list.splice(target, 0, item);
+  const res = await api(`/api/campaigns/${encodeURIComponent(activeCampaignId)}/videos/reorder`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ video_ids: list.map((x) => x.id) }),
+  });
+  activeCampaignDetail.videos = res.videos;
+  renderCampaignVideos();
+}
+
+function hapusAtauLepasVideo(vid, title, isConsumed) {
+  const msg = isConsumed
+    ? `Video '${title}' sudah pernah dirender final. Menghapus entri ini akan tetap MENGUNCI seluruh bahan bekasnya di _terpakai agar tidak pernah dipakai ulang.`
+    : `Batalkan video '${title}'? Seluruh VO dan footage yang belum dirender akan dikembalikan ke Bank Bahan agar bisa dipakai video lain.`;
+  bukaConfirm(isConsumed ? "Hapus Entri Video" : "Batalkan & Kembalikan Bahan", msg, isConsumed ? "Hapus Entri" : "Kembalikan Bahan", async () => {
+    const r = await api(`/api/campaigns/${encodeURIComponent(activeCampaignId)}/videos/${encodeURIComponent(vid)}`, { method: "DELETE" });
+    showToast(r.permanently_consumed ? "Entri dihapus (bahan tetap terkunci)." : `${r.released_to_bank} bahan dikembalikan ke Bank.`, "info");
+    activeCampaignDetail = await api(`/api/campaigns/${encodeURIComponent(activeCampaignId)}`);
+    renderCampaignWorkspace();
+    muatHub();
+  });
+}
+
+/* ---------------- AUTO-PAIR & MANUAL VIDEO BUILDER ---------------- */
+async function bukaModalAutoPair() {
+  if (!activeCampaignId) return;
+  document.getElementById("modal-autopair-bg").classList.add("open");
+  await refreshPreviewAutoPair();
+}
+function tutupModalAutoPair() { document.getElementById("modal-autopair-bg").classList.remove("open"); }
+
+async function refreshPreviewAutoPair() {
+  const prev = await api(`/api/campaigns/${encodeURIComponent(activeCampaignId)}/videos/auto-pair/preview`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      min_detail: Number(document.getElementById("ap-min-detail").value || 1),
+      min_demo: Number(document.getElementById("ap-min-demo").value || 1),
+      rasio_durasi_min: Number(document.getElementById("ap-rasio").value || 1.2),
+      wajib_detail_dan_demo: document.getElementById("ap-wajib-dua").checked,
+    }),
+  });
+  const body = document.getElementById("autopair-preview-body");
+  const r = prev.ringkasan;
+  const rows = (prev.siap_dibuat || []).map((item, idx) => `
+    <div class="modal-card" style="padding:10px 12px;">
+      <div style="font-weight:600;">Paket #${idx + 1}: ${esc(item.vo.filename)} <span class="mono muted">(${item.vo.durasi || "?"}s)</span></div>
+      <div class="meta-line" style="margin-top:4px;">
+        Detail (${item.detail.length}): ${item.detail.map((d) => esc(d.filename)).join(", ") || "-"} ·
+        Demo (${item.demo.length}): ${item.demo.map((d) => esc(d.filename)).join(", ") || "-"} ·
+        Total footage: ${item.total_durasi_footage}s
+      </div>
+    </div>`).join("");
+
+  const lacks = (prev.sisa_vo_kurang || []).map((s) => `
+    <div class="modal-card" style="border-color:var(--warning-border);padding:8px 12px;">
+      <strong>${esc(s.vo.filename)}</strong> — <span style="color:var(--warning);">${esc(s.alasan)}</span>
+    </div>`).join("");
+
+  body.innerHTML = `
+    <div style="font-weight:600;">Hasil Simulasi: ${r.akan_dibuat} paket video siap dibuat · ${r.vo_menunggu_bahan} VO kurang bahan</div>
+    ${rows || `<div class="muted">Belum ada kombinasi VO + Detail + Demo yang mencukupi dari stok tersedia.</div>`}
+    ${lacks}`;
+}
+
+async function eksekusiAutoPair(enqueueAfter) {
+  const res = await api(`/api/campaigns/${encodeURIComponent(activeCampaignId)}/videos/auto-pair`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      min_detail: Number(document.getElementById("ap-min-detail").value || 1),
+      min_demo: Number(document.getElementById("ap-min-demo").value || 1),
+      rasio_durasi_min: Number(document.getElementById("ap-rasio").value || 1.2),
+      wajib_detail_dan_demo: document.getElementById("ap-wajib-dua").checked,
+    }),
+  });
+  tutupModalAutoPair();
+  const created = res.created || [];
+  showToast(`${created.length} paket video unik dibuat.`, created.length ? "success" : "warning");
+  activeCampaignDetail = await api(`/api/campaigns/${encodeURIComponent(activeCampaignId)}`);
+  setCampTab("videos");
+  renderCampaignWorkspace();
+  muatHub();
+
+  if (enqueueAfter && created.length) {
+    await api("/api/queue/enqueue", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        campaign_id: activeCampaignId,
+        video_ids: created.map((v) => v.id),
+        mode: "full_auto",
+        auto_start: true,
+      }),
+    });
+    showToast(`${created.length} video dimasukkan ke antrean otomatis.`, "success");
+  }
+}
+
+function bukaModalBuatVideoManual() {
+  manualVideoTargetVid = null;
+  document.getElementById("mv-title").textContent = "Buat 1 Video Manual (Pilih Bahan Unik)";
+  document.getElementById("mv-title-wrap").style.display = "block";
+  document.getElementById("mv-input-title").value = "";
+  _renderPickerManualVideo(true);
+  document.getElementById("modal-manual-vid-bg").classList.add("open");
+}
+
+async function bukaTambahBahanDariEditor() {
+  if (!proyekAktif || !proyekAktif.startsWith("c:")) return;
+  const [, cid, vid] = proyekAktif.split(":");
+  activeCampaignId = cid;
+  if (!activeCampaignDetail || activeCampaignDetail.campaign?.id !== cid) {
+    activeCampaignDetail = await api(`/api/campaigns/${encodeURIComponent(cid)}`);
+  }
+  bukaModalTambahBahanVideo(vid);
+}
+
+function bukaModalTambahBahanVideo(vid) {
+  manualVideoTargetVid = vid;
+  document.getElementById("mv-title").textContent = `Tambahkan Bahan Tersedia ke ${vid}`;
+  document.getElementById("mv-title-wrap").style.display = "none";
+  _renderPickerManualVideo(false);
+  document.getElementById("modal-manual-vid-bg").classList.add("open");
+}
+
+function tutupModalManualVideo() { document.getElementById("modal-manual-vid-bg").classList.remove("open"); }
+
+function _renderPickerManualVideo(includeVoRadio) {
+  const avail = (activeCampaignDetail?.ledger || []).filter((e) => e.status === "available");
+  const vos = avail.filter((e) => e.bucket === "vo");
+  const dets = avail.filter((e) => e.bucket === "detail");
+  const dems = avail.filter((e) => e.bucket === "demo");
+
+  const mkChecks = (arr, cls) => arr.length
+    ? arr.map((e) => `<label class="asset-row" style="cursor:pointer;"><span class="inline-row" style="min-width:0;"><input type="checkbox" class="${cls}" value="${esc(e.id)}"> <span class="asset-name">${esc(e.filename)}</span></span><span class="mono muted">${e.durasi || "?"}s</span></label>`).join("")
+    : `<div class="muted" style="font-size:12px;">Kosong</div>`;
+
+  const voHtml = includeVoRadio
+    ? `<div><strong style="display:block;margin-bottom:6px;">Voice Over (Pilih 1)</strong><div style="display:flex;flex-direction:column;gap:5px;max-height:240px;overflow-y:auto;">${
+        vos.length ? vos.map((e, i) => `<label class="asset-row" style="cursor:pointer;"><span class="inline-row" style="min-width:0;"><input type="radio" name="mv-vo" value="${esc(e.id)}" ${i === 0 ? "checked" : ""}> <span class="asset-name">${esc(e.filename)}</span></span><span class="mono muted">${e.durasi || "?"}s</span></label>`).join("") : `<div class="muted">Tidak ada VO tersedia</div>`
+      }</div></div>`
+    : "";
+
+  document.getElementById("mv-picker-body").innerHTML = `
+    ${voHtml}
+    <div><strong style="display:block;margin-bottom:6px;">Detail Produk</strong><div style="display:flex;flex-direction:column;gap:5px;max-height:240px;overflow-y:auto;">${mkChecks(dets, "mv-det")}</div></div>
+    <div><strong style="display:block;margin-bottom:6px;">Demo Pemakaian</strong><div style="display:flex;flex-direction:column;gap:5px;max-height:240px;overflow-y:auto;">${mkChecks(dems, "mv-dem")}</div></div>`;
+}
+
+async function submitManualVideo() {
+  const detIds = Array.from(document.querySelectorAll(".mv-det:checked")).map((x) => x.value);
+  const demIds = Array.from(document.querySelectorAll(".mv-dem:checked")).map((x) => x.value);
+  try {
+    if (manualVideoTargetVid) {
+      await api(`/api/campaigns/${encodeURIComponent(activeCampaignId)}/videos/${encodeURIComponent(manualVideoTargetVid)}/assets`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ entry_ids: [...detIds, ...demIds] }),
+      });
+      showToast("Bahan unik ditambahkan ke video.", "success");
+    } else {
+      const voEl = document.querySelector("input[name='mv-vo']:checked");
+      await api(`/api/campaigns/${encodeURIComponent(activeCampaignId)}/videos`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: document.getElementById("mv-input-title").value.trim(),
+          vo_entry_id: voEl ? voEl.value : null,
+          detail_entry_ids: detIds,
+          demo_entry_ids: demIds,
+        }),
+      });
+      showToast("Video baru dibuat & bahannya dikunci eksklusif.", "success");
+    }
+    tutupModalManualVideo();
+    activeCampaignDetail = await api(`/api/campaigns/${encodeURIComponent(activeCampaignId)}`);
+    if (currentView === "editor" && proyekAktif) {
+      await muatRencana();
+    } else {
+      setCampTab("videos");
+      renderCampaignWorkspace();
+    }
+    muatHub();
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+/* ---------------- BACKGROUND QUEUE CLIENT & SSE ---------------- */
+function initQueueStream() {
+  try {
+    const es = new EventSource("/api/queue/stream");
+    es.onmessage = (ev) => {
+      try {
+        const next = JSON.parse(ev.data);
+        const doneNow = (next.jobs || []).filter((j) => j.status === "completed").length;
+        const finishedOne = doneNow > lastKnownCompletedCount;
+        lastKnownCompletedCount = doneNow;
+        queueState = next;
+        renderQueueUI();
+        if (finishedOne) {
+          muatHub();
+          if (activeCampaignId && currentView === "campaign") {
+            api(`/api/campaigns/${encodeURIComponent(activeCampaignId)}`).then((d) => {
+              activeCampaignDetail = d;
+              renderCampaignWorkspace();
+            }).catch(() => {});
+          }
+          if (currentView === "editor" && proyekAktif) {
+            muatRencana().catch(() => {});
+          }
+        }
+      } catch { /* ignore */ }
+    };
+  } catch {
+    setInterval(async () => {
+      try { queueState = await api("/api/queue"); renderQueueUI(); } catch { /* ignore */ }
+    }, 2500);
+  }
+}
+
+function renderQueueUI() {
+  const jobs = queueState.jobs || [];
+  const active = jobs.find((j) => j.id === queueState.active_job_id) || jobs.find((j) => j.status === "running");
+  const queued = jobs.filter((j) => j.status === "queued");
+  const done = jobs.filter((j) => j.status === "completed");
+  const failed = jobs.filter((j) => j.status === "failed");
+
+  const hdrLbl = document.getElementById("hdr-queue-lbl");
+  if (active || queued.length) {
+    hdrLbl.textContent = `Antrean (${queued.length + (active ? 1 : 0)})`;
+  } else if (failed.length) {
+    hdrLbl.textContent = `Antrean (${failed.length} gagal)`;
+  } else {
+    hdrLbl.textContent = "Antrean";
+  }
+
+  const dock = document.getElementById("queue-dock");
+  if (jobs.length > 0 && (active || queued.length || queueState.status !== "idle")) {
+    dock.classList.add("visible");
+    const total = jobs.length;
+    const finished = done.length + failed.length;
+    const dockTitle = document.getElementById("dock-title");
+    const dockBar = document.getElementById("dock-bar");
+    const btn = document.getElementById("dock-toggle-btn");
+
+    if (active) {
+      dockTitle.textContent = `${finished + 1}/${total} · ${active.campaign_title} › ${active.video_title} — ${active.step} (${active.progress_pct}%)`;
+      dockBar.style.width = `${active.progress_pct}%`;
+      btn.textContent = queueState.pause_after_current ? "Menjeda..." : "Jeda";
+      btn.disabled = queueState.pause_after_current;
+    } else if (queueState.status === "paused" && queued.length) {
+      dockTitle.textContent = `Antrean dijeda · ${queued.length} video menunggu`;
+      dockBar.style.width = `${Math.round((finished / Math.max(1, total)) * 100)}%`;
+      btn.textContent = "Lanjutkan";
+      btn.disabled = false;
+    } else {
+      dockTitle.textContent = `Antrean selesai: ${done.length} sukses${failed.length ? `, ${failed.length} gagal` : ""}`;
+      dockBar.style.width = "100%";
+      btn.textContent = "Bersihkan";
+      btn.disabled = false;
+    }
+  } else {
+    dock.classList.remove("visible");
+  }
+
+  if (document.getElementById("modal-queue-bg").classList.contains("open")) {
+    renderQueueModalBody();
+  }
+}
+
+async function togglePauseResumeQueue() {
+  const jobs = queueState.jobs || [];
+  const hasQueued = jobs.some((j) => j.status === "queued");
+  if (queueState.status === "running") {
+    await api("/api/queue/pause", { method: "POST" });
+    showToast("Antrean akan dijeda setelah video saat ini selesai.", "info");
+  } else if (hasQueued) {
+    await api("/api/queue/start", { method: "POST" });
+    showToast("Antrean dilanjutkan.", "success");
+  } else {
+    await api("/api/queue/clear", { method: "POST" });
+  }
+}
+
+async function antrekanCampaign(mode) {
+  if (!activeCampaignId) return;
+  await antrekanCampaignLangsung(activeCampaignId, mode);
+}
+
+async function antrekanCampaignLangsung(cid, mode) {
+  try {
+    const r = await api("/api/queue/enqueue", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ campaign_id: cid, mode, auto_start: true }),
+    });
+    if ((r.added || []).length === 0) {
+      showToast("Tidak ada video yang siap dimasukkan ke antrean untuk mode ini.", "warning");
+    } else {
+      showToast(`${r.added.length} video dimasukkan ke antrean otomatis.`, "success");
+    }
+    queueState = r.state;
+    renderQueueUI();
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function antrekanSatuVideo(proyekKey, vid, title) {
+  try {
+    const r = await api("/api/queue/enqueue", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        items: [{
+          proyek_key: proyekKey,
+          campaign_id: activeCampaignId,
+          campaign_title: activeCampaignDetail?.campaign?.title || activeCampaignId,
+          video_id: vid,
+          video_title: title,
+          mode: "full_auto",
+        }],
+        auto_start: true,
+      }),
+    });
+    showToast((r.added || []).length ? `'${title}' masuk antrean otomatis.` : "Video sudah berada di antrean aktif.", "success");
+    queueState = r.state;
+    renderQueueUI();
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+function bukaModalAntrean() {
+  renderQueueModalBody();
+  document.getElementById("modal-queue-bg").classList.add("open");
+}
+function tutupModalAntrean() { document.getElementById("modal-queue-bg").classList.remove("open"); }
+
+function renderQueueModalBody() {
+  const jobs = queueState.jobs || [];
+  const failed = jobs.filter((j) => j.status === "failed").length;
+  const done = jobs.filter((j) => j.status === "completed").length;
+
+  const controls = `
+    <div class="toolbar-row">
+      <div class="inline-row">
+        ${queueState.status === "running"
+          ? `<button type="button" class="mini" onclick="togglePauseResumeQueue()" ${queueState.pause_after_current ? "disabled" : ""}>${queueState.pause_after_current ? "Menunggu Selesai..." : "Jeda Setelah Ini"}</button>`
+          : `<button type="button" class="mini primary" onclick="api('/api/queue/start',{method:'POST'})" ${!jobs.some((j)=>j.status==="queued")?"disabled":""}>Mulai / Lanjutkan</button>`}
+        ${failed ? `<button type="button" class="mini secondary-accent" onclick="api('/api/queue/retry',{method:'POST'})">Ulangi yang Gagal (${failed})</button>` : ""}
+        <button type="button" class="mini ghost" onclick="api('/api/queue/clear',{method:'POST'})">Bersihkan Selesai (${done})</button>
+      </div>
+      <label class="checkbox-pill">
+        <input type="checkbox" ${queueState.anti_sleep ? "checked" : ""} onchange="api('/api/queue/anti-sleep',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:this.checked})})">
+        Cegah MacBook Sleep (caffeinate)
+      </label>
+    </div>`;
+
+  const listHtml = jobs.length
+    ? jobs.map((j) => {
+      const color = j.status === "completed" ? "var(--success)" : j.status === "failed" ? "var(--danger)" : j.status === "running" ? "var(--accent)" : "var(--text-muted)";
+      const modeLabel = j.mode === "auto_draft" ? "Auto-Draft" : j.mode === "render_only" ? "Render Only" : "Full Auto";
+      return `
+        <div class="modal-card" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+          <div style="min-width:0;flex:1;">
+            <div style="font-weight:600;">${esc(j.campaign_title)} &rsaquo; ${esc(j.video_title)} <span class="mono muted" style="font-weight:400;">(${modeLabel})</span></div>
+            <div class="meta-line" style="color:${color};margin-top:2px;">
+              ${esc(j.status.toUpperCase())} · ${esc(j.step)}${j.duration_sec ? ` · ${j.duration_sec}s` : ""}${j.error ? ` — ${esc(j.error)}` : ""}
+            </div>
+          </div>
+          ${j.status === "queued" ? `
+            <div class="inline-row">
+              <button type="button" class="mini icon-btn" onclick="api('/api/queue/jobs/${esc(j.id)}/move',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({direction:'up'})})" title="Naik">&uarr;</button>
+              <button type="button" class="mini icon-btn" onclick="api('/api/queue/jobs/${esc(j.id)}/move',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({direction:'down'})})" title="Turun">&darr;</button>
+              <button type="button" class="mini icon-btn danger-ghost" onclick="api('/api/queue/jobs/${esc(j.id)}',{method:'DELETE'})" title="Hapus dari antrean">&times;</button>
+            </div>` : (j.status !== "running" ? `<button type="button" class="mini icon-btn danger-ghost" onclick="api('/api/queue/jobs/${esc(j.id)}',{method:'DELETE'})">&times;</button>` : "")}
+        </div>`;
+    }).join("")
+    : `<div class="muted" style="text-align:center;padding:28px;">Antrean kosong. Buka Project lalu klik Proses Otomatis atau Auto-Draft Semua.</div>`;
+
+  document.getElementById("queue-modal-body").innerHTML = `${controls}<div style="display:flex;flex-direction:column;gap:8px;">${listHtml}</div>`;
+}
+
+/* ---------------- EDITOR STUDIO (EXISTING + CHAINED NAVIGATION) ---------------- */
+async function bukaEditorProyek(proyekKey, switchView = true) {
+  if (!proyekKey || !proyekKey.startsWith("c:")) {
+    showToast("Pilih video dari Project terlebih dahulu.", "info");
+    setView("hub");
+    return;
+  }
+  proyekAktif = proyekKey;
+  const parts = proyekKey.slice(2).split(":");
+  activeCampaignId = parts[0];
+  const vid = parts[1];
+  document.getElementById("editor-context-strip").classList.add("visible");
+
+  await api("/api/session", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ last_campaign_id: activeCampaignId, last_video_id: vid, last_proyek_key: proyekKey }),
+  });
+
+  if (!activeCampaignDetail || activeCampaignDetail.campaign?.id !== activeCampaignId) {
+    try {
+      activeCampaignDetail = await api(`/api/campaigns/${encodeURIComponent(activeCampaignId)}`);
+    } catch { /* ignore */ }
+  }
+
+  try {
+    const nb = await api(`/api/campaigns/${encodeURIComponent(activeCampaignId)}/videos/${encodeURIComponent(vid)}/neighbors`);
+    document.getElementById("ed-ctx-title").textContent = nb.current.title;
+    document.getElementById("ed-ctx-pos").textContent = `Video ${nb.index + 1}/${nb.total}`;
+    document.getElementById("btn-prev-video").disabled = !nb.prev;
+    document.getElementById("btn-prev-video").dataset.target = nb.prev ? nb.prev.proyek_key : "";
+    document.getElementById("btn-next-ready").dataset.target = nb.next_unready ? nb.next_unready.proyek_key : (nb.next ? nb.next.proyek_key : "");
+  } catch { /* ignore */ }
+
+  await muatRencana();
+  if (switchView) setView("editor");
+}
+
+function bukaCampaignDariEditor() {
+  if (activeCampaignId) bukaCampaign(activeCampaignId);
+  else setView("hub");
+}
+
+async function navigasiVideoBerantai(dir) {
+  const btn = dir === "prev" ? document.getElementById("btn-prev-video") : document.getElementById("btn-next-ready");
+  const target = btn.dataset.target;
+  if (target) await bukaEditorProyek(target);
+}
+
+async function tandaiSiapDanLanjut() {
+  if (proyekAktif.startsWith("c:")) {
+    const [, cid, vid] = proyekAktif.split(":");
+    await api(`/api/campaigns/${encodeURIComponent(cid)}/videos/${encodeURIComponent(vid)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ marked_ready: true }),
+    });
+    const nextTarget = document.getElementById("btn-next-ready").dataset.target;
+    if (nextTarget && nextTarget !== proyekAktif) {
+      showToast("Video ditandai Siap Render. Membuka video berikutnya...", "success");
+      await bukaEditorProyek(nextTarget);
+    } else {
+      showToast("Video ditandai Siap Render.", "success");
+      bukaCampaign(cid);
+    }
+  }
+}
+
+function setKontrolTab(tab) {
+  document.getElementById("tab-btn-skrip").classList.toggle("active", tab === "skrip");
+  document.getElementById("tab-btn-overlay").classList.toggle("active", tab === "overlay");
+  document.getElementById("pane-skrip").classList.toggle("active", tab === "skrip");
+  document.getElementById("pane-overlay").classList.toggle("active", tab === "overlay");
+}
+
+function setMediaFilter(filter) {
+  mediaFilter = filter;
+  document.querySelectorAll("[data-mfilter]").forEach((btn) => btn.classList.toggle("active", btn.dataset.mfilter === filter));
+  if (stateSaatIni) renderMediaPanel(stateSaatIni.media || { audio: [], video: [], skrip: {} });
+}
+
+function toggleSafeZone() {
+  const el = document.getElementById("safezone-guide");
+  const btn = document.getElementById("btn-safezone");
+  const shown = el.classList.toggle("visible");
+  btn.classList.toggle("secondary-accent", shown);
+  btn.classList.toggle("ghost", !shown);
+}
+
+function perbaruiHitunganSkrip() {
+  const teks = document.getElementById("in-skrip").value.trim();
+  const kata = teks ? teks.split(/\s+/).filter(Boolean).length : 0;
+  const estDetik = kata ? (kata / 2.6).toFixed(1) : "0.0";
+  document.getElementById("skrip-stats").textContent = `${kata} kata · ~${estDetik}s baca`;
+}
+
+async function muatRencana() {
+  if (!proyekAktif) return;
+  const d = await api(`/api/rencana?proyek=${encodeURIComponent(proyekAktif)}`);
+  stateSaatIni = d;
+  renderMediaPanel(d.media || { audio: [], video: [], skrip: {} });
+
+  const badge = document.getElementById("sync-badge");
+  const durBadge = document.getElementById("dur-badge");
+  const warnBox = document.getElementById("warn-box");
+
+  if (!d.has_rencana) {
+    badge.textContent = d.rencana_usang_error ? "Perlu generate ulang" : "Belum dianalisis";
+    badge.className = "status-txt warn";
+    durBadge.textContent = "0.00s";
+    if (d.rencana_usang_error) {
+      warnBox.style.display = "flex";
+      warnBox.textContent = "Media sumber telah berubah. Tambahkan bahan dari Bank Project jika diperlukan lalu klik Generate Video.";
+    } else {
+      warnBox.style.display = "none";
+    }
+    document.getElementById("slot-summary").textContent = "0 slot";
+    renderTimelineEmpty();
+    perbaruiHitunganSkrip();
+    return;
+  }
+
+  const rencana = d.rencana;
+  const val = d.validasi;
+  badge.textContent = val.sinkron ? "Sinkron" : "Perlu cek";
+  badge.className = "status-txt " + (val.sinkron ? "ok" : "warn");
+  durBadge.textContent = `${val.durasi_audio.toFixed(2)}s` + (val.outro_detik > 0 ? ` +${val.outro_detik.toFixed(1)}s` : "");
+
+  if (val.peringatan_alur && val.peringatan_alur.length > 0) {
+    warnBox.style.display = "flex";
+    warnBox.title = val.peringatan_alur.join(" | ");
+    warnBox.textContent = val.peringatan_alur.join(" · ");
+  } else {
+    warnBox.style.display = "none";
+  }
+
+  const ov = rencana.overlay || {};
+  const prod = rencana.produk || {};
+  const peng = rencana.pengaturan || {};
+  document.getElementById("in-hook").value = prod.hook_text || ov.hook_text || "";
+  document.getElementById("chk-hook-aktif").checked = ov.hook_aktif !== false;
+  document.getElementById("sel-hook-warna").value = ov.hook_warna_tekanan || "kuning";
+  document.getElementById("sel-cta-jenis").value = ov.cta_jenis || "keranjang";
+  document.getElementById("in-cta").value = prod.cta_text || ov.cta_text || "";
+  document.getElementById("chk-cta-aktif").checked = ov.cta_aktif !== false;
+  document.getElementById("chk-sub-aktif").checked = Boolean(ov.subtitle_aktif);
+  document.getElementById("sel-bingkai").value = peng.mode_bingkai || "crop";
+
+  const sk = (d.media && d.media.skrip) || {};
+  document.getElementById("skrip-file-lbl").textContent = sk.file ? sk.file : "Transkrip / Manual";
+  if (sk.teks) {
+    document.getElementById("in-skrip").value = sk.teks;
+  } else {
+    document.getElementById("in-skrip").value = (rencana.slot || [])
+      .map((s, idx) => `[${idx + 1} ${s.peran_alur || "-"}] ${s.teks_asli || s.teks_terjemahan || ""}`)
+      .join("\n");
+  }
+  perbaruiHitunganSkrip();
+
+  const slots = rencana.slot || [];
+  document.getElementById("slot-summary").textContent = `${slots.length} slot`;
+  renderTimeline(slots);
+}
+
+function renderTimelineEmpty() {
+  document.getElementById("timeline-track").innerHTML = `
+    <div class="timeline-empty">
+      <div class="timeline-steps">
+        <span class="t-step"><span class="t-step-num">1</span> Pastikan VO &amp; Footage siap</span>
+        <span class="muted">&rarr;</span>
+        <span class="t-step"><span class="t-step-num">2</span> Isi Skrip / Atur Overlay</span>
+        <span class="muted">&rarr;</span>
+        <span class="t-step"><span class="t-step-num">3</span> Klik Generate Video</span>
+      </div>
+    </div>`;
+}
+
+function renderMediaPanel(media) {
+  const list = document.getElementById("media-list");
+  list.innerHTML = "";
+  const audioList = media.audio || [];
+  const videoList = media.video || [];
+  const sk = media.skrip || {};
+  const total = audioList.length + videoList.length + (sk.file ? 1 : 0);
+
+  document.getElementById("media-count").textContent = `${total} file (${audioList.length} VO · ${videoList.length} video)`;
+  document.getElementById("media-empty").style.display = total === 0 ? "flex" : "none";
+  document.getElementById("media-explorer").style.display = total > 0 ? "flex" : "none";
+
+  const rolesMap = {};
+  if (stateSaatIni?.rencana?.video_sumber) {
+    for (const vs of stateSaatIni.rencana.video_sumber) {
+      if (vs.role) rolesMap[vs.file] = vs.role.toUpperCase();
+    }
+  }
+
+  const rows = [];
+  if (mediaFilter === "all" || mediaFilter === "audio") {
+    for (const a of audioList) rows.push(_buatBarisMedia("VO", a.file, a.durasi ? `${Number(a.durasi).toFixed(1)}s` : ""));
+  }
+  if (mediaFilter === "all" || mediaFilter === "video") {
+    for (const v of videoList) rows.push(_buatBarisMedia(rolesMap[v.file] || "VID", v.file, v.durasi ? `${Number(v.durasi).toFixed(1)}s` : ""));
+  }
+  if ((mediaFilter === "all" || mediaFilter === "skrip") && sk.file) {
+    rows.push(_buatBarisMedia("TXT", sk.file, ""));
+  }
+
+  if (!rows.length && total > 0) {
+    list.innerHTML = `<div class="muted" style="padding:16px;text-align:center;font-size:12px;">Tidak ada media untuk kategori ini.</div>`;
+  } else {
+    rows.forEach((r) => list.appendChild(r));
+  }
+}
+
+function _buatBarisMedia(tag, nama, info) {
+  const div = document.createElement("div");
+  div.className = "media-item";
+  const tagEl = document.createElement("span");
+  tagEl.className = "media-type";
+  tagEl.textContent = tag;
+  const nameEl = document.createElement("span");
+  nameEl.className = "media-name";
+  nameEl.title = nama;
+  nameEl.textContent = nama;
+  const durEl = document.createElement("span");
+  durEl.className = "media-dur";
+  durEl.textContent = info;
+  const delBtn = document.createElement("button");
+  delBtn.type = "button";
+  delBtn.className = "mini icon-btn danger-ghost";
+  delBtn.title = "Hapus file";
+  delBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>`;
+  delBtn.addEventListener("click", () => hapusMedia(nama));
+  div.append(tagEl, nameEl, durEl, delBtn);
+  return div;
+}
+
+/* Editor Media panel pulls strictly from Project Bank Bahan */
+
+function hapusMedia(nama) {
+  bukaConfirm("Hapus Berkas Media", `Hapus '${nama}' dari video ini?`, "Hapus", async () => {
+    await api("/api/media/hapus", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ proyek: proyekAktif, nama }),
+    });
+    showToast(`'${nama}' dihapus.`, "info");
+    await muatRencana();
+  });
+}
+
+async function simpanSkrip() {
+  const teks = document.getElementById("in-skrip").value;
+  await api("/api/skrip", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ proyek: proyekAktif, teks }),
+  });
+  showToast("Skrip narasi tersimpan.", "success");
+  await muatRencana();
+}
+
+function renderTimeline(slots) {
+  const track = document.getElementById("timeline-track");
+  if (!slots.length) { renderTimelineEmpty(); return; }
+  track.innerHTML = "";
+  slots.forEach((s, idx) => {
+    const card = document.createElement("div");
+    card.className = "slot-card" + (s.terkunci ? " is-locked" : "");
+    card.draggable = true;
+    card.ondragstart = (ev) => { dragDariIdx = idx; ev.dataTransfer.effectAllowed = "move"; };
+    card.ondragover = (ev) => { ev.preventDefault(); card.classList.add("drag-over"); };
+    card.ondragleave = () => card.classList.remove("drag-over");
+    card.ondrop = async (ev) => {
+      ev.preventDefault(); card.classList.remove("drag-over");
+      if (dragDariIdx !== null && dragDariIdx !== idx) {
+        const dari = dragDariIdx; dragDariIdx = null;
+        await geser(dari, idx);
+      }
+    };
+
+    const tThumb = Math.max(0, Number(s.sumber_mulai || 0) + Number(s.sumber_durasi || 1) * 0.5).toFixed(2);
+    const thumbUrl = `/api/thumb?proyek=${encodeURIComponent(proyekAktif)}&video_id=${s.video_id}&t=${tThumb}`;
+    const sk = s.skor || {};
+    const nar = s.teks_asli || s.teks_terjemahan || "-";
+    const lockCls = s.terkunci ? "locked" : "";
+    const roleClass = (s.peran_alur || "").toLowerCase();
+    const catTag = s.kategori_media ? `<span class="slot-cat-tag">${esc(s.kategori_media.toUpperCase())}</span>` : "";
+
+    card.innerHTML = `
+      <div class="slot-header">
+        <div class="slot-title-group">
+          <span class="slot-index">#${idx + 1}</span>
+          <span class="slot-role ${roleClass}">${esc(s.peran_alur || "-")}</span>
+          ${catTag}
+        </div>
+        <span class="slot-duration">${Number(s.durasi).toFixed(1)}s</span>
+      </div>
+      <div class="slot-body">
+        <div class="slot-thumbnail" onclick="bukaModal(${idx})" title="Klik untuk ganti klip">
+          <img src="${thumbUrl}" loading="lazy" alt="Slot ${idx + 1}">
+          <div class="slot-thumbnail-scrim">${Number(s.sumber_mulai).toFixed(1)}s</div>
+        </div>
+        <div class="slot-info">
+          <div class="slot-narasi" title="${esc(nar)}">${esc(nar)}</div>
+          <div class="slot-meta-line" title="${esc(s.video_file)}">${esc(s.video_file || "-")} · ${Number(sk.total ?? 0).toFixed(2)}</div>
+        </div>
+      </div>
+      <div class="slot-controls">
+        <div class="slot-controls-left">
+          <button type="button" class="slot-btn" onclick="bukaModal(${idx})">Klip</button>
+          <button type="button" class="slot-btn" onclick="bukaModalWaktu(${idx})">Waktu</button>
+        </div>
+        <div class="slot-controls-left">
+          <button type="button" class="slot-btn icon-btn mini ${lockCls}" onclick="toggleKunci(${idx}, ${!s.terkunci})" title="Kunci slot">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </button>
+          <button type="button" class="slot-btn icon-btn mini danger-btn" onclick="hapus(${idx})" ${slots.length <= 1 ? "disabled" : ""} title="Hapus slot">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
+          </button>
+        </div>
+      </div>`;
+    track.appendChild(card);
+  });
+}
+
+async function toggleKunci(idx, val) {
+  await api("/api/slot/kunci", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ proyek: proyekAktif, slot_indeks: idx, terkunci: val }) });
+  await muatRencana();
+}
+async function geser(dari, ke) {
+  await api("/api/slot/pindah", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ proyek: proyekAktif, dari_indeks: dari, ke_indeks: ke }) });
+  await muatRencana();
+}
+function hapus(idx) {
+  bukaConfirm(`Hapus Slot #${idx + 1}`, `Hapus Slot #${idx + 1}? Durasinya akan diserap slot tetangga.`, "Hapus Slot", async () => {
+    await api("/api/slot/hapus", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ proyek: proyekAktif, slot_indeks: idx }) });
+    await muatRencana();
+  });
+}
+function bukaModalWaktu(idx) {
+  waktuSlotIdx = idx;
+  const s = (stateSaatIni.rencana.slot || [])[idx];
+  document.getElementById("waktu-title").textContent = `Atur Slot #${idx + 1} (${s.peran_alur || "-"})`;
+  document.getElementById("mw-mulai").value = Number(s.sumber_mulai || 0).toFixed(2);
+  document.getElementById("mw-durasi").value = Number(s.durasi || 1).toFixed(2);
+  document.getElementById("modal-waktu-bg").classList.add("open");
+}
+function tutupModalWaktu() { document.getElementById("modal-waktu-bg").classList.remove("open"); }
+async function terapkanWaktu() {
+  await api("/api/slot/waktu", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ proyek: proyekAktif, slot_indeks: waktuSlotIdx, sumber_mulai: parseFloat(document.getElementById("mw-mulai").value), durasi: parseFloat(document.getElementById("mw-durasi").value) }),
+  });
+  tutupModalWaktu();
+  await muatRencana();
+}
+async function simpanOverlay() {
+  await api("/api/overlay", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      proyek: proyekAktif, hook_text: document.getElementById("in-hook").value, hook_aktif: document.getElementById("chk-hook-aktif").checked,
+      hook_warna_tekanan: document.getElementById("sel-hook-warna").value, cta_jenis: document.getElementById("sel-cta-jenis").value,
+      cta_text: document.getElementById("in-cta").value, cta_aktif: document.getElementById("chk-cta-aktif").checked,
+      subtitle_aktif: document.getElementById("chk-sub-aktif").checked, mode_bingkai: document.getElementById("sel-bingkai").value,
+    }),
+  });
+  showToast("Pengaturan overlay tersimpan.", "success");
+  await muatRencana();
+}
+
+async function bukaModal(idx) {
+  modalSlotIdx = idx;
+  kandidatCache = await api(`/api/kandidat?proyek=${encodeURIComponent(proyekAktif)}&slot=${idx}`);
+  document.getElementById("modal-title").textContent = `Ganti Klip Slot #${idx + 1}`;
+  const fSel = document.getElementById("filter-vid");
+  fSel.innerHTML = `<option value="ALL">Semua Video Sumber</option>`;
+  for (const v of (kandidatCache.peta_video || [])) {
+    const opt = document.createElement("option");
+    opt.value = String(v.id); opt.textContent = v.file; fSel.appendChild(opt);
+  }
+  ubahTabModal("alt");
+  document.getElementById("modal-bg").classList.add("open");
+}
+function tutupModal() { document.getElementById("modal-bg").classList.remove("open"); }
+function ubahTabModal(tab) {
+  modalTab = tab;
+  document.getElementById("tab-alt").classList.toggle("active", tab === "alt");
+  document.getElementById("tab-all").classList.toggle("active", tab === "all");
+  renderIsiModal();
+}
+function renderIsiModal() {
+  if (!kandidatCache) return;
+  const fVid = document.getElementById("filter-vid").value;
+  let items = modalTab === "alt" ? (kandidatCache.alternatif || []) : (kandidatCache.semua_kandidat || []);
+  if (fVid !== "ALL") items = items.filter((x) => String(x.video_id) === fVid);
+  const body = document.getElementById("modal-body");
+  body.innerHTML = "";
+  if (!items.length) { body.innerHTML = `<div class="muted" style="grid-column:1/-1;text-align:center;padding:24px;">Belum ada kandidat.</div>`; return; }
+  for (const it of items) {
+    const t = Math.max(0, Number(it.sumber_mulai || 0) + Number(it.sumber_durasi || 1) * 0.5).toFixed(2);
+    const th = `/api/thumb?proyek=${encodeURIComponent(proyekAktif)}&video_id=${it.video_id}&t=${t}`;
+    const div = document.createElement("div");
+    div.className = "cand-card";
+    div.innerHTML = `
+      <img src="${th}" loading="lazy" alt="${esc(it.video_file)}">
+      <div class="cand-info"><strong class="mono">${esc(it.video_file)} @ ${Number(it.sumber_mulai).toFixed(1)}s</strong><br><span>${esc(it.alasan || "")}</span></div>
+      <button type="button" class="mini primary" onclick="pilihKandidat(${it.video_id}, ${it.sumber_mulai}, ${it.sumber_durasi || 2.0}, '${esc(it.alasan || "")}')">Pilih Klip</button>`;
+    body.appendChild(div);
+  }
+}
+async function pilihKandidat(vid, mulai, dur, alasan) {
+  await api("/api/slot/ganti", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ proyek: proyekAktif, slot_indeks: modalSlotIdx, video_id: vid, sumber_mulai: mulai, sumber_durasi: dur, alasan }),
+  });
+  tutupModal();
+  await muatRencana();
+}
+
+function putarVideo(jenis) {
+  const player = document.getElementById("player");
+  document.getElementById("btn-src-prev").classList.toggle("active", jenis === "preview");
+  document.getElementById("btn-src-final").classList.toggle("active", jenis === "final");
+  document.getElementById("preview-status-badge").textContent = jenis === "final" ? "Video Final" : "Preview Cepat";
+  player.src = `/api/video?proyek=${encodeURIComponent(proyekAktif)}&jenis=${jenis}&ts=${Date.now()}`;
+  player.play().catch(() => {});
+}
+
+function _setBusy(busy) {
+  document.getElementById("btn-preview").disabled = busy;
+  document.getElementById("btn-ekspor").disabled = busy;
+  if (currentView === "editor") {
+    document.getElementById("hdr-primary-cta").disabled = busy;
+  }
+  document.getElementById("render-progress").classList.toggle("active", busy);
+}
+
+async function jalankanAnalisis() {
+  if (!proyekAktif) return;
+  _setBusy(true);
+  document.getElementById("render-status").textContent = "Menganalisis audio/footage & menyusun video otomatis...";
+  try {
+    const d = await api("/api/analisis", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ proyek: proyekAktif, ekspor_otomatis: true }) });
+    document.getElementById("render-status").textContent = `Generate selesai (${d.waktu_detik}s).`;
+    showToast("Video berhasil digenerate & bahan dikunci permanen.", "success");
+    await muatRencana();
+    if (d.output_path) putarVideo("final");
+    muatHub();
+  } catch (err) {
+    document.getElementById("render-status").textContent = "Gagal: " + err.message;
+    showToast(err.message, "error");
+  } finally { _setBusy(false); }
+}
+
+async function jalankanPreview() {
+  _setBusy(true);
+  document.getElementById("render-status").textContent = "Merender Preview Cepat...";
+  try {
+    const d = await api("/api/preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ proyek: proyekAktif }) });
+    document.getElementById("render-status").textContent = `Preview selesai ${d.waktu_detik}s.`;
+    putarVideo("preview");
+  } catch (err) { showToast(err.message, "error"); } finally { _setBusy(false); }
+}
+
+async function jalankanEkspor() {
+  _setBusy(true);
+  document.getElementById("render-status").textContent = "Mengekspor video final 1080x1920...";
+  try {
+    const d = await api("/api/ekspor", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ proyek: proyekAktif }) });
+    document.getElementById("render-status").textContent = `Ekspor Final selesai ${d.waktu_detik}s.`;
+    showToast("Ekspor Final selesai & bahan dikunci permanen.", "success");
+    putarVideo("final");
+    muatHub();
+  } catch (err) { showToast(err.message, "error"); } finally { _setBusy(false); }
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    tutupModal(); tutupModalWaktu(); tutupModalCampaign();
+    tutupModalAutoPair(); tutupModalManualVideo(); tutupModalAntrean(); tutupModalConfirm();
+  }
+});
+
+initTheme();
+window.addEventListener("dragover", (e) => e.preventDefault());
+window.addEventListener("drop", (e) => e.preventDefault());
+_initBankDropzones();
+initQueueStream();
+muatHub(false);
+</script>
+</body>
+</html>
