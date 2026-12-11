@@ -1,24 +1,20 @@
-# Folder lingkungan dan hasil sementara
-env/
+# macOS
+.DS_Store
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Node.js
+node_modules/
+
+# Python
+.venv/
 venv/
 __pycache__/
-_cache/
-_frames/
-_temp/
-_log/
-_baseline/
-.DS_Store
-laporan_lingkungan.txt
-# Media (terlalu besar untuk git)
-*.mp4
-*.mov
-*.mkv
-*.avi
-*.webm
-*.m4v
-*.mp3
-*.wav
-*.m4a
-*.aac
-*.ogg
-*.flac
+*.py[cod]
+
+# Build files
+dist/
+build/

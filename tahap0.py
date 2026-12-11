@@ -186,6 +186,13 @@ def durasi_audio(path):
         return 0.0
 
 
+def ada_filter(nama):
+    """Cek filter dengan bertanya langsung ke ffmpeg (andal di semua versi ffmpeg)."""
+    kode, out, err = jalankan(["ffmpeg", "-hide_banner", "-h", f"filter={nama}"])
+    teks = out + err
+    return f"Filter {nama}" in teks and "Unknown filter" not in teks
+
+
 def cek_ffmpeg(hasil):
     judul("2a. ffmpeg dan ffprobe")
     kode, out, _ = jalankan(["ffmpeg", "-version"])
@@ -209,8 +216,6 @@ def cek_ffmpeg(hasil):
         hasil[lib] = ada
         cetak(f"   [{'OK' if ada else '--'}] {lib:14s} {guna}")
 
-    _, filt, _ = jalankan(["ffmpeg", "-hide_banner", "-filters"])
-    nama_filter = parse_nama(filt, 3)
     cetak("Filter ffmpeg:")
     for f, guna in [("amix", "dipakai sekarang (WAJIB)"), ("adelay", "dipakai sekarang (WAJIB)"),
                     ("alimiter", "dipakai sekarang (WAJIB)"), ("drawtext", "hook text, CTA"),
@@ -221,7 +226,7 @@ def cek_ffmpeg(hasil):
                     ("minterpolate", "slow-mo interpolasi (opsional)"),
                     ("zoompan", "zoom alternatif"), ("boxblur", "latar blur"),
                     ("xfade", "transisi (opsional)")]:
-        ada = f in nama_filter
+        ada = ada_filter(f)
         hasil["filter_" + f] = ada
         cetak(f"   [{'OK' if ada else '--'}] {f:18s} {guna}")
 
@@ -389,8 +394,12 @@ def tulis_requirements(hasil):
         return None
     tujuan = os.path.join(FOLDER, "requirements.txt")
     if os.path.exists(tujuan):
-        tujuan = os.path.join(FOLDER, "requirements.generated.txt")
-        cetak("requirements.txt sudah ada, hasil ditulis ke requirements.generated.txt")
+        with open(tujuan, encoding="utf-8") as f:
+            buatan_skrip = f.readline().startswith("# Dibuat otomatis oleh tahap0.py")
+        if not buatan_skrip:
+            tujuan = os.path.join(FOLDER, "requirements.generated.txt")
+            cetak("requirements.txt buatan Anda sudah ada, hasil ditulis ke "
+                  "requirements.generated.txt")
     with open(tujuan, "w", encoding="utf-8") as f:
         f.write("# Dibuat otomatis oleh tahap0.py dari lingkungan yang berjalan\n")
         f.write("# ffmpeg dan ffprobe dipasang terpisah (Mac: brew install ffmpeg)\n")
