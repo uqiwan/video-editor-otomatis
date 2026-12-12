@@ -961,11 +961,11 @@ export function deleteBankBahanAsset(
   const idx = ledger.entries.findIndex(
     (e) => e.id === entryIdOrFilename || (bucket ? e.bucket === bucket && e.filename === entryIdOrFilename : false)
   );
-  if (idx === -1) throw new Error("Aset tidak ditemukan di Bank Bahan.");
+  if (idx === -1) throw new Error("Bahan tidak ditemukan di Stok Bahan.");
   const entry = ledger.entries[idx];
   if (entry.status !== "available") {
     throw new Error(
-      `Aset '${entry.filename}' berstatus '${entry.status}' dan tidak dapat dihapus dari Bank Bahan.`
+      `Bahan '${entry.filename}' berstatus '${entry.status}' dan tidak dapat dihapus dari Stok Bahan.`
     );
   }
   const p = path.join(cDir, "_bank_bahan", entry.bucket, entry.filename);
@@ -1171,8 +1171,8 @@ export function previewAutoPair(
         needFootageTotal += kDet + kDem;
         needDurTotal += targetDur;
         const alasanParts: string[] = [];
-        if (kDet > 0) alasanParts.push(`kurang ${kDet} video Detail Produk`);
-        if (kDem > 0) alasanParts.push(`kurang ${kDem} video Demo Pemakaian`);
+        if (kDet > 0) alasanParts.push(`kurang ${kDet} video rincian produk`);
+        if (kDem > 0) alasanParts.push(`kurang ${kDem} video pemakaian`);
         sisaKurang.push({
           vo,
           alasan: alasanParts.join(" & "),

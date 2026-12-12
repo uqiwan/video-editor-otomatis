@@ -279,10 +279,10 @@ export function pauseQueueAfterCurrent(): QueueState {
 export function removeOrSkipQueueJob(jobId: string): QueueState {
   const st = getQueueState();
   const idx = st.jobs.findIndex((j) => j.id === jobId);
-  if (idx === -1) throw new Error("Job antrean tidak ditemukan.");
+  if (idx === -1) throw new Error("Tugas antrean tidak ditemukan.");
   const job = st.jobs[idx];
   if (job.status === "running") {
-    throw new Error("Job sedang berjalan dan tidak dapat dihapus saat ini.");
+    throw new Error("Tugas sedang berjalan dan tidak dapat dihapus saat ini.");
   }
   st.jobs.splice(idx, 1);
   if (!st.jobs.some((j) => j.status === "queued") && !st.active_job_id) {
@@ -402,7 +402,7 @@ async function runQueueLoop(): Promise<void> {
         if (nextJob.mode === "render_only") {
           const rencanaPath = path.join(info.folder, "rencana.json");
           if (fs.existsSync(rencanaPath)) {
-            nextJob.step = "Merender video akhir dari susunan adegan...";
+            nextJob.step = "Menyatukan video akhir dari susunan adegan...";
             nextJob.progress_pct = 55;
             persistQueueState();
             const rencana = muatRencana(rencanaPath);

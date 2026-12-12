@@ -558,7 +558,7 @@ export async function jalankanPipeline(params: {
   let outputPath: string | null = null;
   let loudness: LoudnessInfo | null = null;
   if (!params.hanyaRencana) {
-    report("Merender video akhir & menyelaraskan suara...", 72);
+    report("Menyatukan video akhir & menyelaraskan suara...", 72);
     const exp = await eksporFinal(rencana, folderAbs, rencanaPath, params.output);
     outputPath = exp.output_path;
     loudness = exp.loudness;
