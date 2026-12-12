@@ -1249,6 +1249,23 @@
     width: min(920px, 100%); max-height: 88vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: var(--shadow-md);
   }
   .modal.sm { width: min(480px, 100%); }
+  .modal.md { width: min(640px, 100%); }
+  .setting-group {
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .setting-group-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
   .modal-head {
     padding: 14px 20px; border-bottom: 1px solid var(--border);
     display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-shrink: 0;
@@ -1582,6 +1599,12 @@
     </div>
 
     <div class="sidebar-footer">
+      <button type="button" class="snav-item" id="btn-output-dir-settings" onclick="bukaModalOutputDir(); closeDrawer();">
+        <span class="snav-item-left">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span class="snav-item-label">Pengaturan Studio</span>
+        </span>
+      </button>
       <button type="button" class="snav-item" id="theme-toggle" onclick="toggleTheme()">
         <span class="snav-item-left">
           <svg id="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" style="display:none"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
@@ -1639,6 +1662,10 @@
                 <option value="pending">Masih Ada Video Belum Selesai</option>
               </select>
             </div>
+            <button type="button" class="mini ghost" id="btn-hub-output-dir" onclick="bukaModalOutputDir()" title="Atur folder penyimpanan, penamaan file, kualitas render &amp; antrean">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              <span id="hub-output-dir-lbl">Pengaturan Studio</span>
+            </button>
           </div>
 
           <div id="campaign-list" class="campaign-list"></div>
@@ -1836,6 +1863,10 @@
                   <button type="button" class="seg-btn" data-vfilter="done" onclick="setVideoFilter('done')">Selesai</button>
                 </div>
                 <div class="inline-row" style="flex-wrap:wrap;">
+                  <button type="button" class="mini" id="btn-unduh-massal-camp" onclick="unduhMassalCampaign(this)" style="display:none;" title="Unduh semua video selesai di project ini dalam 1 file ZIP">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <span id="lbl-unduh-massal-camp">Unduh Semua (0)</span>
+                  </button>
                   <button type="button" class="mini ghost" id="btn-simpan-ulang-siap" onclick="antrekanCampaign('simpan_akhir', this)">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
                     <span>Simpan Ulang Siap</span>
@@ -1955,7 +1986,7 @@
                 <div class="full-span">
                   <label class="field-label" for="in-hook">Judul Pembuka</label>
                   <div class="inline-row">
-                    <input type="text" id="in-hook" style="flex:1;min-width:120px;" placeholder="Otomatis dari kalimat pembuka">
+                    <input type="text" id="in-hook" style="flex:1;min-width:120px;" placeholder="Otomatis dari strategi pembuka">
                     <select id="sel-hook-warna">
                       <option value="kuning">Kuning</option>
                       <option value="merah">Merah</option>
@@ -1963,29 +1994,104 @@
                     <label class="checkbox-inline"><input type="checkbox" id="chk-hook-aktif" checked> Tampil</label>
                   </div>
                 </div>
-                <div>
-                  <label class="field-label" for="sel-cta-jenis">Ajakan Akhir</label>
-                  <div class="inline-row">
-                    <select id="sel-cta-jenis" style="flex:1;">
+                <div class="full-span">
+                  <label class="field-label" for="sel-hook-strategi">Strategi &amp; Tampilan Pembuka</label>
+                  <div class="inline-row" style="flex-wrap:wrap;">
+                    <select id="sel-hook-strategi" style="flex:1;min-width:130px;">
+                      <option value="auto">Strategi: Otomatis</option>
+                      <option value="pain_callout">Strategi: Masalah</option>
+                      <option value="larangan">Strategi: Peringatan / Larangan</option>
+                      <option value="bukti_ekstrem">Strategi: Bukti Langsung</option>
+                      <option value="curiosity_gap">Strategi: Bikin Penasaran</option>
+                      <option value="before_after">Strategi: Sebelum &amp; Sesudah</option>
+                      <option value="value_anchor">Strategi: Hemat &amp; Nilai</option>
+                    </select>
+                    <select id="sel-hook-gaya">
+                      <option value="box_kontras">Kotak Kontras</option>
+                      <option value="outline">Outline Tebal</option>
+                    </select>
+                    <select id="sel-hook-anim">
+                      <option value="instant_pop">Pop Instan</option>
+                      <option value="ketik_cepat">Ketik Cepat</option>
+                      <option value="statis">Statis</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="full-span">
+                  <label class="field-label" for="sel-cta-jenis">Ajakan Akhir (CTA)</label>
+                  <div class="inline-row" style="flex-wrap:wrap;">
+                    <select id="sel-cta-jenis" style="flex:1;min-width:110px;">
                       <option value="keranjang">Keranjang</option>
                       <option value="follow">Ikuti Akun</option>
                     </select>
+                    <select id="sel-cta-strategi" style="flex:1.2;min-width:140px;">
+                      <option value="auto">Alasan: Otomatis</option>
+                      <option value="manfaat_langsung">Alasan: Manfaat Hasil</option>
+                      <option value="urgensi_promo">Alasan: Urgensi &amp; Promo</option>
+                      <option value="jaminan_kualitas">Alasan: Jaminan Kualitas</option>
+                      <option value="sosial_follow">Alasan: Follow &amp; Simpan</option>
+                    </select>
                     <label class="checkbox-inline"><input type="checkbox" id="chk-cta-aktif" checked> Aktif</label>
+                  </div>
+                  <div class="inline-row" style="margin-top:6px;">
+                    <input type="text" id="in-cta-alasan" style="flex:1;min-width:140px;" placeholder="Alasan CTA (mis: Mumpung promo &amp; stok masih lengkap)">
+                    <label class="checkbox-inline"><input type="checkbox" id="chk-cta-alasan" checked> Kartu Alasan</label>
                   </div>
                   <input type="hidden" id="in-cta">
                 </div>
-                <div>
-                  <label class="field-label" for="sel-bingkai">Bingkai</label>
-                  <div class="inline-row">
-                    <select id="sel-bingkai" style="flex:1;">
+                <div class="full-span">
+                  <label class="field-label" for="sel-bingkai">Bingkai &amp; Teks Narasi</label>
+                  <div class="inline-row" style="flex-wrap:wrap;">
+                    <select id="sel-bingkai" style="flex:1;min-width:120px;">
                       <option value="crop">Penuh Layar</option>
                       <option value="blur">Latar Blur</option>
                     </select>
-                    <label class="checkbox-inline"><input type="checkbox" id="chk-sub-aktif"> Teks Narasi</label>
+                    <select id="sel-font-gaya" style="flex:1;min-width:120px;" title="Gaya huruf teks &amp; subtitle">
+                      <option value="tebal_modern">Font: Tebal Modern</option>
+                      <option value="rounded">Font: Rounded</option>
+                      <option value="minimalis">Font: Minimalis</option>
+                    </select>
+                    <label class="checkbox-inline"><input type="checkbox" id="chk-sub-aktif" checked> Teks Narasi</label>
+                  </div>
+                  <div class="inline-row" style="margin-top:6px;flex-wrap:wrap;">
+                    <select id="sel-sub-ukuran" style="flex:1;min-width:110px;" title="Ukuran teks narasi">
+                      <option value="46">Teks: Kecil</option>
+                      <option value="58" selected>Teks: Sedang</option>
+                      <option value="68">Teks: Besar</option>
+                    </select>
+                    <select id="sel-sub-posisi" style="flex:1;min-width:120px;" title="Posisi vertikal teks narasi">
+                      <option value="bawah">Posisi: Bawah</option>
+                      <option value="standar" selected>Posisi: Standar</option>
+                      <option value="agak_atas">Posisi: Agak Atas</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="full-span">
+                  <label class="field-label" for="in-watermark">Watermark &amp; Audio Video</label>
+                  <div class="inline-row" style="flex-wrap:wrap;">
+                    <input type="text" id="in-watermark" maxlength="32" style="flex:1.2;min-width:130px;" placeholder="Watermark / @akun (opsional)">
+                    <select id="sel-watermark-pos" style="flex:1;min-width:115px;">
+                      <option value="kanan_atas">Kanan Atas</option>
+                      <option value="kiri_atas">Kiri Atas</option>
+                      <option value="bawah_kanan">Bawah Kanan</option>
+                    </select>
+                  </div>
+                  <div class="inline-row" style="margin-top:6px;flex-wrap:wrap;gap:8px;">
+                    <label class="checkbox-inline"><input type="checkbox" id="chk-bgm-aktif" checked> Musik Latar</label>
+                    <select id="sel-bgm-vol" style="min-width:120px;" title="Volume musik latar">
+                      <option value="0.12">Musik: Pelan</option>
+                      <option value="0.22" selected>Musik: Seimbang</option>
+                      <option value="0.34">Musik: Kencang</option>
+                    </select>
+                    <label class="checkbox-inline"><input type="checkbox" id="chk-sfx-aktif" checked> Efek Suara (SFX)</label>
                   </div>
                 </div>
               </div>
-              <div class="pane-footer" style="justify-content:flex-end;">
+              <div class="pane-footer" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
+                <div class="inline-row" style="gap:10px;flex-wrap:wrap;">
+                  <label class="checkbox-inline" style="height:auto;"><input type="checkbox" id="chk-progress-bar" checked> Progress bar atas</label>
+                  <label class="checkbox-inline" style="height:auto;"><input type="checkbox" id="chk-proof-callout" checked> Lencana bukti otomatis</label>
+                </div>
                 <button type="button" class="mini" onclick="simpanOverlay(this)">
                   <span>Simpan</span>
                 </button>
@@ -1999,6 +2105,9 @@
           <div class="panel-header" style="margin-bottom:8px;">
             <div class="panel-title">Susunan Adegan</div>
             <div class="inline-row">
+              <span class="panel-meta mono" id="hook-audit-badge" style="display:none;"></span>
+              <span class="panel-meta mono" id="retensi-audit-badge" style="display:none;"></span>
+              <span class="panel-meta mono" id="cta-audit-badge" style="display:none;"></span>
               <span class="panel-meta mono" id="slot-summary">0 adegan</span>
               <button type="button" class="mini" id="btn-auto-susun" onclick="jalankanAnalisis()">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
@@ -2044,9 +2153,15 @@
               <span>Pratinjau</span>
             </button>
             <button type="button" class="primary" id="btn-ekspor" onclick="jalankanEkspor()">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
               <span>Simpan Video</span>
             </button>
+            <a id="btn-ed-download" href="#" download style="display:none;text-decoration:none;">
+              <button type="button" class="mini" title="Unduh video hasil ke folder Downloads">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>Unduh</span>
+              </button>
+            </a>
           </div>
           <div id="render-progress" class="progress-bar-track"><div class="progress-bar-fill"></div></div>
           <div id="render-status" class="status-line"></div>
@@ -2074,7 +2189,7 @@
 
 <!-- MODAL BUAT / EDIT PROJECT -->
 <div id="modal-camp-bg" class="modal-bg" onclick="tutupOnBackdrop(event, tutupModalCampaign)">
-  <div class="modal sm" role="dialog" aria-modal="true">
+  <div class="modal md" role="dialog" aria-modal="true">
     <div class="modal-head">
       <strong id="camp-modal-title">Buat Project Produk Baru</strong>
       <button type="button" class="icon-btn ghost" onclick="tutupModalCampaign()" aria-label="Tutup">
@@ -2082,54 +2197,245 @@
       </button>
     </div>
     <form class="modal-form" onsubmit="submitCampaignModal(event)">
-      <div>
-        <label class="field-label" for="mc-title">Nama Project / Produk</label>
-        <input id="mc-title" type="text" required placeholder="contoh: Serum Vitamin C — Edisi Desember" style="width:100%;">
+      <div id="mc-copy-wrap" class="setting-group">
+        <div class="inline-row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <label class="field-label" for="mc-copy-source" style="margin-bottom:0;">Salin Pengaturan dari Project / Template</label>
+          <button type="button" class="mini ghost" id="btn-del-selected-tpl" style="display:none;" onclick="hapusTemplateTerpilih(this)">Hapus Template</button>
+        </div>
+        <select id="mc-copy-source" onchange="terapkanSumberPengaturanProject()" style="width:100%;">
+          <option value="">Bawaan Standar</option>
+        </select>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+
+      <div class="setting-group">
+        <div class="setting-group-title">Identitas &amp; Format</div>
         <div>
-          <label class="field-label" for="mc-preset">Kategori Produk</label>
-          <select id="mc-preset" style="width:100%;">
-            <option value="umum">Umum</option>
-            <option value="skincare">Skincare &amp; Kecantikan</option>
-            <option value="fashion">Fashion &amp; Pakaian</option>
-            <option value="elektronik">Elektronik &amp; Gadget</option>
-            <option value="rumah_tangga">Rumah Tangga</option>
-          </select>
+          <label class="field-label" for="mc-title">Nama Project / Produk</label>
+          <input id="mc-title" type="text" required placeholder="contoh: Serum Vitamin C — Edisi Desember" style="width:100%;">
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;">
+          <div>
+            <label class="field-label" for="mc-preset">Kategori Produk</label>
+            <select id="mc-preset" style="width:100%;">
+              <option value="umum">Umum</option>
+              <option value="skincare">Skincare &amp; Kecantikan</option>
+              <option value="fashion">Fashion &amp; Pakaian</option>
+              <option value="elektronik">Elektronik &amp; Gadget</option>
+              <option value="rumah_tangga">Rumah Tangga</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="mc-platform">Platform Tujuan</label>
+            <select id="mc-platform" style="width:100%;">
+              <option value="tiktok">TikTok</option>
+              <option value="shopee">Shopee Video</option>
+              <option value="reels">Instagram Reels</option>
+              <option value="shorts">YouTube Shorts</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="mc-bingkai">Bentuk Bingkai</label>
+            <select id="mc-bingkai" style="width:100%;">
+              <option value="crop">Penuh Layar (Potong Rapi)</option>
+              <option value="blur">Utuh dengan Latar Blur</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="mc-cta-jenis">Ikon Ajakan Akhir</label>
+            <select id="mc-cta-jenis" style="width:100%;">
+              <option value="keranjang">Keranjang Belanja</option>
+              <option value="follow">Ikuti Akun</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-group-title">Ritme &amp; Kecepatan Potong</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div>
+            <label class="field-label" for="mc-ritme">Ritme Pergantian Adegan</label>
+            <select id="mc-ritme" style="width:100%;">
+              <option value="santai">Santai (~2.9 detik/klip)</option>
+              <option value="standar" selected>Standar (~2.2 detik/klip)</option>
+              <option value="cepat">Cepat / Agresif (~1.6 detik/klip)</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="mc-speed-lift">Kecepatan Klip Visual</label>
+            <select id="mc-speed-lift" style="width:100%;">
+              <option value="1.00">Normal (1.00x)</option>
+              <option value="1.05" selected>Dinamis (+5% / 1.05x)</option>
+              <option value="1.12">Agresif (+12% / 1.12x)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-group-title">Audio, Musik &amp; Suara</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end;">
+          <div style="display:flex;flex-direction:column;gap:4px;">
+            <label class="checkbox-inline" style="height:auto;padding:2px 0;">
+              <input type="checkbox" id="mc-bgm-aktif" checked>
+              <span>Sertakan musik latar (BGM)</span>
+            </label>
+            <label class="checkbox-inline" style="height:auto;padding:2px 0;">
+              <input type="checkbox" id="mc-sfx-aktif" checked>
+              <span>Efek suara transisi &amp; pop (SFX)</span>
+            </label>
+            <label class="checkbox-inline" style="height:auto;padding:2px 0;">
+              <input type="checkbox" id="mc-trim-vo" checked>
+              <span>Potong jeda hening rekaman suara otomatis</span>
+            </label>
+          </div>
+          <div>
+            <label class="field-label" for="mc-bgm-volume">Volume Musik Latar</label>
+            <select id="mc-bgm-volume" style="width:100%;">
+              <option value="0.12">Pelan (Fokus Suara Narasi)</option>
+              <option value="0.22" selected>Seimbang (Rekomendasi)</option>
+              <option value="0.34">Kencang (Lebih Berenergi)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-group-title">Pembuka, Subtitle &amp; Branding</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div>
+            <label class="field-label" for="mc-hook-gaya">Gaya Judul Pembuka</label>
+            <select id="mc-hook-gaya" style="width:100%;">
+              <option value="box_kontras">Kotak Kontras (Tinggi Keterbacaan)</option>
+              <option value="outline">Outline Tebal</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="mc-hook-anim">Animasi Pembuka</label>
+            <select id="mc-hook-anim" style="width:100%;">
+              <option value="instant_pop">Pop Instan (0.2d)</option>
+              <option value="ketik_cepat">Ketik Cepat</option>
+              <option value="statis">Statis</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;">
+          <div>
+            <label class="field-label" for="mc-subtitle-ukuran">Ukuran Subtitle</label>
+            <select id="mc-subtitle-ukuran" style="width:100%;">
+              <option value="kecil">Kecil (46)</option>
+              <option value="sedang" selected>Sedang (58)</option>
+              <option value="besar">Besar (68)</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="mc-subtitle-posisi">Posisi Subtitle</label>
+            <select id="mc-subtitle-posisi" style="width:100%;">
+              <option value="bawah">Lebih Bawah</option>
+              <option value="standar" selected>Standar</option>
+              <option value="agak_atas">Agak Atas</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="mc-font-gaya">Gaya Font</label>
+            <select id="mc-font-gaya" style="width:100%;">
+              <option value="tebal_modern" selected>Tebal Modern</option>
+              <option value="rounded">Rounded</option>
+              <option value="minimalis">Minimalis</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:10px;">
+          <div>
+            <label class="field-label" for="mc-watermark-text">Watermark / Nama Toko (Opsional)</label>
+            <input id="mc-watermark-text" type="text" maxlength="32" placeholder="contoh: @toko_resmi (kosongkan jika tanpa watermark)" style="width:100%;">
+          </div>
+          <div>
+            <label class="field-label" for="mc-watermark-posisi">Posisi Watermark</label>
+            <select id="mc-watermark-posisi" style="width:100%;">
+              <option value="kanan_atas" selected>Kanan Atas</option>
+              <option value="kiri_atas">Kiri Atas</option>
+              <option value="bawah_kanan">Bawah Kanan</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;">
+          <label class="checkbox-inline" style="height:auto;padding:2px 0;">
+            <input type="checkbox" id="mc-variasi-hook" checked>
+            <span>Variasi strategi pembuka otomatis</span>
+          </label>
+          <label class="checkbox-inline" style="height:auto;padding:2px 0;">
+            <input type="checkbox" id="mc-variasi-cta" checked>
+            <span>Variasi sudut alasan CTA otomatis</span>
+          </label>
+          <label class="checkbox-inline" style="height:auto;padding:2px 0;">
+            <input type="checkbox" id="mc-subtitle-aktif" checked>
+            <span>Teks narasi karaoke otomatis</span>
+          </label>
+          <label class="checkbox-inline" style="height:auto;padding:2px 0;">
+            <input type="checkbox" id="mc-progress-bar" checked>
+            <span>Progress bar retensi atas</span>
+          </label>
+          <label class="checkbox-inline" style="height:auto;padding:2px 0;">
+            <input type="checkbox" id="mc-proof-callout" checked>
+            <span>Lencana bukti otomatis</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-group-title">Aturan Pemasangan Bahan Otomatis (Default)</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
+          <div>
+            <label class="field-label" for="mc-ap-rasio">Rasio Durasi Minimal</label>
+            <select id="mc-ap-rasio" style="width:100%;">
+              <option value="1.0">Ketat (1.0x durasi VO)</option>
+              <option value="1.2" selected>Seimbang (1.2x)</option>
+              <option value="1.5">Longgar (1.5x)</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="mc-ap-min-det">Min. Klip Rincian</label>
+            <input id="mc-ap-min-det" type="number" min="0" max="5" value="0" style="width:100%;">
+          </div>
+          <div>
+            <label class="field-label" for="mc-ap-min-dem">Min. Klip Pemakaian</label>
+            <input id="mc-ap-min-dem" type="number" min="0" max="5" value="0" style="width:100%;">
+          </div>
+        </div>
+        <label class="checkbox-inline" style="height:auto;padding:2px 0;">
+          <input type="checkbox" id="mc-ap-wajib">
+          <span>Wajib pasangkan video Rincian &amp; Pemakaian (non-campuran)</span>
+        </label>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-group-title">Ajakan Akhir (CTA) Default</div>
+        <div>
+          <label class="field-label" for="mc-cta-text">Teks Ajakan Akhir</label>
+          <input id="mc-cta-text" type="text" value="Cek keranjang kiri bawah sekarang!" style="width:100%;">
         </div>
         <div>
-          <label class="field-label" for="mc-platform">Platform Tujuan</label>
-          <select id="mc-platform" style="width:100%;">
-            <option value="tiktok">TikTok</option>
-            <option value="shopee">Shopee Video</option>
-            <option value="reels">Instagram Reels</option>
-            <option value="shorts">YouTube Shorts</option>
-          </select>
+          <label class="field-label" for="mc-cta-alasan">Alasan / Manfaat CTA (Opsional)</label>
+          <input id="mc-cta-alasan" type="text" placeholder="Otomatis dari skrip, atau isi mis: Mumpung promo &amp; stok lengkap" style="width:100%;">
         </div>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-        <div>
-          <label class="field-label" for="mc-bingkai">Bentuk Bingkai Video</label>
-          <select id="mc-bingkai" style="width:100%;">
-            <option value="crop">Penuh Layar (Potong Rapi)</option>
-            <option value="blur">Utuh dengan Latar Blur</option>
-          </select>
-        </div>
-        <div>
-          <label class="field-label" for="mc-cta-jenis">Ikon Ajakan Akhir</label>
-          <select id="mc-cta-jenis" style="width:100%;">
-            <option value="keranjang">Keranjang Belanja</option>
-            <option value="follow">Ikuti Akun</option>
-          </select>
+
+      <div id="mc-tpl-save-row" class="setting-group" style="display:none;">
+        <label class="field-label" for="mc-tpl-name">Nama Template Baru</label>
+        <div class="inline-row">
+          <input id="mc-tpl-name" type="text" placeholder="contoh: Template Skincare Cepat" style="flex:1;">
+          <button type="button" class="mini primary" onclick="simpanTemplateDariModal(this)">Simpan Template</button>
+          <button type="button" class="mini ghost" onclick="tutupBarSimpanTemplate()">Batal</button>
         </div>
       </div>
-      <div>
-        <label class="field-label" for="mc-cta-text">Teks Ajakan Akhir Default</label>
-        <input id="mc-cta-text" type="text" value="Cek keranjang kiri bawah sekarang!" style="width:100%;">
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="ghost" onclick="tutupModalCampaign()">Batal</button>
-        <button type="submit" class="primary" id="mc-submit-btn">Buat Project</button>
+
+      <div class="modal-footer" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
+        <button type="button" class="ghost" id="btn-toggle-save-tpl" onclick="bukaBarSimpanTemplate()">Simpan sbg Template</button>
+        <div class="inline-row">
+          <button type="button" class="ghost" onclick="tutupModalCampaign()">Batal</button>
+          <button type="submit" class="primary" id="mc-submit-btn">Buat Project</button>
+        </div>
       </div>
     </form>
   </div>
@@ -2146,6 +2452,30 @@
     </div>
     <div class="modal-content-stack">
       <div class="meta-line">Setiap rekaman suara narasi dipasangkan dengan minimal 1 video bahan unik (tanpa pengulangan di project ini).</div>
+      <div class="setting-group" style="gap:8px;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;align-items:end;">
+          <div>
+            <label class="field-label" for="ap-rasio">Rasio Durasi</label>
+            <select id="ap-rasio" onchange="refreshPreviewAutoPair()" style="width:100%;">
+              <option value="1.0">Ketat (1.0x)</option>
+              <option value="1.2" selected>Seimbang (1.2x)</option>
+              <option value="1.5">Longgar (1.5x)</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="ap-min-detail">Min. Rincian</label>
+            <input id="ap-min-detail" type="number" min="0" max="5" value="0" onchange="refreshPreviewAutoPair()" style="width:100%;">
+          </div>
+          <div>
+            <label class="field-label" for="ap-min-demo">Min. Pemakaian</label>
+            <input id="ap-min-demo" type="number" min="0" max="5" value="0" onchange="refreshPreviewAutoPair()" style="width:100%;">
+          </div>
+          <label class="checkbox-inline" style="height:36px;">
+            <input type="checkbox" id="ap-wajib" onchange="refreshPreviewAutoPair()">
+            <span>Wajib Rincian + Pemakaian</span>
+          </label>
+        </div>
+      </div>
       <div id="autopair-preview-body" style="display:flex;flex-direction:column;gap:8px;"></div>
       <div class="modal-footer">
         <button type="button" class="ghost" onclick="tutupModalAutoPair()">Batal</button>
@@ -2252,6 +2582,83 @@
         <button type="button" class="primary" onclick="terapkanWaktu(this)">Terapkan Perubahan</button>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- MODAL PENGATURAN STUDIO, FOLDER OUTPUT & KUALITAS -->
+<div id="modal-output-dir-bg" class="modal-bg" onclick="tutupOnBackdrop(event, tutupModalOutputDir)">
+  <div class="modal md" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <strong>Pengaturan Studio &amp; Output</strong>
+      <button type="button" class="icon-btn ghost" onclick="tutupModalOutputDir()" aria-label="Tutup">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form class="modal-form" onsubmit="event.preventDefault(); simpanOutputDir(document.getElementById('btn-save-output-dir'), false);">
+      <div class="setting-group">
+        <div class="setting-group-title">Lokasi Folder Output</div>
+        <div>
+          <div class="inline-row" style="justify-content:space-between;margin-bottom:4px;">
+            <label class="field-label" for="in-output-dir" style="margin-bottom:0;">Alamat Folder Penyimpanan</label>
+            <button type="button" class="mini" id="btn-browse-output-dir" onclick="pilihFolderOutputNative(this)" style="display:none;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+              <span>Pilih Folder...</span>
+            </button>
+          </div>
+          <input id="in-output-dir" type="text" class="mono" required placeholder="~/Documents/AffiliateMedia/03 Siap Upload" style="width:100%;font-size:12px;">
+          <div class="field-hint">Folder dibuat otomatis jika belum ada. Video tiap project tersimpan rapi di subfolder masing-masing.</div>
+        </div>
+        <div>
+          <div class="field-label">Pilihan Cepat Lokasi</div>
+          <div id="output-dir-presets" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-group-title">Penamaan File Output Otomatis</div>
+        <div>
+          <label class="field-label" for="sel-studio-naming">Format Nama Berkas Video (.mp4)</label>
+          <select id="sel-studio-naming" style="width:100%;">
+            <option value="id">ID Video (mis. vid-001.mp4)</option>
+            <option value="order_title">Nomor Urut + Judul (mis. 01_Serum_C.mp4)</option>
+            <option value="product_title">Produk + Urut + Judul (mis. Skincare_01_Serum_C.mp4)</option>
+            <option value="date_product">Tanggal + Produk + Urut (mis. 20261211_Skincare_01.mp4)</option>
+          </select>
+          <div class="field-hint">Berlaku untuk render video baru dan nama berkas di arsip ZIP unduh massal.</div>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <div class="setting-group-title">Kualitas Render &amp; Kecepatan Proses</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div>
+            <label class="field-label" for="sel-studio-quality">Preset Kualitas Render</label>
+            <select id="sel-studio-quality" style="width:100%;">
+              <option value="cepat_720p">Cepat 720p (Ringan &amp; Kilat)</option>
+              <option value="standar_1080p" selected>Standar 1080p Full HD (Rekomendasi)</option>
+              <option value="tinggi_1080p">Tinggi 1080p Tajam (Bitrate Maksimal)</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="sel-studio-workers">Proses Paralel Antrean (Worker)</label>
+            <select id="sel-studio-workers" style="width:100%;">
+              <option value="1">1 Video Sekaligus (Hemat CPU)</option>
+              <option value="2" selected>2 Video Sekaligus (Seimbang)</option>
+              <option value="3">3 Video Sekaligus (Cepat)</option>
+              <option value="4">4 Video Sekaligus (Maksimal)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer" style="justify-content:space-between;">
+        <button type="button" class="ghost" id="btn-reset-output-dir" onclick="simpanOutputDir(this, true)">Reset Lokasi Bawaan</button>
+        <div class="inline-row">
+          <button type="button" class="ghost" onclick="tutupModalOutputDir()">Batal</button>
+          <button type="submit" class="primary" id="btn-save-output-dir">Simpan Pengaturan</button>
+        </div>
+      </div>
+    </form>
   </div>
 </div>
 
@@ -2619,6 +3026,17 @@ function renderHub() {
   document.getElementById("hub-summary-meta").textContent = totalCamps
     ? `${totalCamps} project · ${totalDone}/${totalVid} video selesai`
     : "";
+  const hubOutLbl = document.getElementById("hub-output-dir-lbl");
+  if (hubOutLbl) {
+    const rawOut = String(hubData.output_dir || "").trim();
+    const parts = rawOut.split(/[\\/]/).filter(Boolean);
+    const shortOut = parts.length ? parts[parts.length - 1] : "Folder Output";
+    const q = hubData.studio_settings?.render_quality_preset;
+    const qLbl = q === "cepat_720p" ? "720p" : q === "tinggi_1080p" ? "1080p+" : "1080p";
+    hubOutLbl.textContent = `Studio: ${shortOut} · ${qLbl}`;
+    const hubOutBtn = document.getElementById("btn-hub-output-dir");
+    if (hubOutBtn && rawOut) hubOutBtn.title = `Folder output: ${rawOut} · Kualitas: ${qLbl}`;
+  }
   const hubCreateBtn = document.getElementById("hub-btn-create");
   if (hubCreateBtn) hubCreateBtn.style.display = totalCamps > 0 ? "inline-flex" : "none";
   const hubToolbar = document.getElementById("hub-toolbar");
@@ -2658,6 +3076,11 @@ function renderHub() {
                 <svg viewBox="0 0 24 24" fill="currentColor" style="width:15px;height:15px;"><circle cx="12" cy="5" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="12" cy="19" r="1.75"/></svg>
               </button>
               <div class="card-dropdown" id="proj-menu-${esc(c.id)}">
+                ${c.progres.selesai > 0 ? `
+                <button type="button" class="card-dropdown-item" onclick="closeAllProjectMenus(); unduhMassalByCampaignId('${esc(c.id)}', '${esc(c.title)}')">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  <span>Unduh Semua Video (${c.progres.selesai})</span>
+                </button>` : ""}
                 <button type="button" class="card-dropdown-item" onclick="closeAllProjectMenus(); bukaPengaturanProjectById('${esc(c.id)}')">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                   <span>Pengaturan Project</span>
@@ -2692,6 +3115,11 @@ function renderHub() {
               <button type="button" class="mini ghost" onclick="antrekanCampaignLangsung('${esc(c.id)}', 'otomatis', this)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polygon points="5 3 19 12 5 21 5 3"/></svg>
                 <span>${actBtnLabel}</span>
+              </button>` : ""}
+            ${c.progres.selesai > 0 ? `
+              <button type="button" class="mini ghost" onclick="unduhMassalByCampaignId('${esc(c.id)}', '${esc(c.title)}', this)" title="Unduh semua video selesai (.zip)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>Unduh (${c.progres.selesai})</span>
               </button>` : ""}
           </div>
         </div>`;
@@ -2738,16 +3166,199 @@ async function lanjutkanSesiTerakhir(btn) {
   });
 }
 
+function _pilihOpsiAngka(val, choices, fallbackStr) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallbackStr;
+  let best = choices[0];
+  let bestDiff = Math.abs(n - Number(best));
+  for (const ch of choices) {
+    const d = Math.abs(n - Number(ch));
+    if (d < bestDiff) {
+      bestDiff = d;
+      best = ch;
+    }
+  }
+  return best;
+}
+
+function _isiFormPengaturanCampaign(s = {}) {
+  document.getElementById("mc-preset").value = s.preset || "umum";
+  document.getElementById("mc-platform").value = s.platform_target || "tiktok";
+  document.getElementById("mc-bingkai").value = s.mode_bingkai || "crop";
+  document.getElementById("mc-cta-jenis").value = s.cta_jenis || "keranjang";
+  document.getElementById("mc-ritme").value = s.ritme_editing || "standar";
+  document.getElementById("mc-speed-lift").value = _pilihOpsiAngka(s.pacing_speed_lift ?? 1.05, ["1.00", "1.05", "1.12"], "1.05");
+  document.getElementById("mc-bgm-aktif").checked = s.bgm_aktif !== false;
+  document.getElementById("mc-bgm-volume").value = _pilihOpsiAngka(s.bgm_volume ?? 0.22, ["0.12", "0.22", "0.34"], "0.22");
+  document.getElementById("mc-sfx-aktif").checked = s.sfx_aktif !== false;
+  document.getElementById("mc-trim-vo").checked = s.trim_hening_vo !== false;
+  document.getElementById("mc-hook-gaya").value = s.hook_gaya_teks || "box_kontras";
+  document.getElementById("mc-hook-anim").value = s.hook_animasi_mode || "instant_pop";
+  document.getElementById("mc-subtitle-ukuran").value = s.subtitle_ukuran || "sedang";
+  document.getElementById("mc-subtitle-posisi").value = s.subtitle_posisi || "standar";
+  document.getElementById("mc-font-gaya").value = s.font_gaya || "tebal_modern";
+  document.getElementById("mc-watermark-text").value = s.watermark_text || "";
+  document.getElementById("mc-watermark-posisi").value = s.watermark_posisi || "kanan_atas";
+  document.getElementById("mc-variasi-hook").checked = s.variasi_strategi_hook !== false;
+  document.getElementById("mc-variasi-cta").checked = s.variasi_strategi_cta !== false;
+  document.getElementById("mc-subtitle-aktif").checked = s.subtitle_aktif !== false;
+  document.getElementById("mc-progress-bar").checked = s.progress_bar_aktif !== false;
+  document.getElementById("mc-proof-callout").checked = s.proof_callout_aktif !== false;
+  document.getElementById("mc-ap-wajib").checked = Boolean(s.autopair_wajib_detail_demo);
+  document.getElementById("mc-ap-rasio").value = _pilihOpsiAngka(s.autopair_rasio_durasi ?? 1.2, ["1.0", "1.2", "1.5"], "1.2");
+  document.getElementById("mc-ap-min-det").value = String(Number(s.autopair_min_detail || 0));
+  document.getElementById("mc-ap-min-dem").value = String(Number(s.autopair_min_demo || 0));
+  document.getElementById("mc-cta-text").value = s.cta_text_default ?? "Cek keranjang kiri bawah sekarang!";
+  document.getElementById("mc-cta-alasan").value = s.cta_alasan_default || "";
+}
+
+function _kumpulkanPayloadCampaign() {
+  return {
+    title: document.getElementById("mc-title").value.trim(),
+    preset: document.getElementById("mc-preset").value,
+    platform_target: document.getElementById("mc-platform").value,
+    mode_bingkai: document.getElementById("mc-bingkai").value,
+    cta_jenis: document.getElementById("mc-cta-jenis").value,
+    ritme_editing: document.getElementById("mc-ritme").value,
+    pacing_speed_lift: parseFloat(document.getElementById("mc-speed-lift").value),
+    bgm_aktif: document.getElementById("mc-bgm-aktif").checked,
+    bgm_volume: parseFloat(document.getElementById("mc-bgm-volume").value),
+    sfx_aktif: document.getElementById("mc-sfx-aktif").checked,
+    trim_hening_vo: document.getElementById("mc-trim-vo").checked,
+    hook_gaya_teks: document.getElementById("mc-hook-gaya").value,
+    hook_animasi_mode: document.getElementById("mc-hook-anim").value,
+    subtitle_ukuran: document.getElementById("mc-subtitle-ukuran").value,
+    subtitle_posisi: document.getElementById("mc-subtitle-posisi").value,
+    font_gaya: document.getElementById("mc-font-gaya").value,
+    watermark_text: document.getElementById("mc-watermark-text").value.trim(),
+    watermark_posisi: document.getElementById("mc-watermark-posisi").value,
+    variasi_strategi_hook: document.getElementById("mc-variasi-hook").checked,
+    variasi_strategi_cta: document.getElementById("mc-variasi-cta").checked,
+    subtitle_aktif: document.getElementById("mc-subtitle-aktif").checked,
+    progress_bar_aktif: document.getElementById("mc-progress-bar").checked,
+    proof_callout_aktif: document.getElementById("mc-proof-callout").checked,
+    autopair_wajib_detail_demo: document.getElementById("mc-ap-wajib").checked,
+    autopair_rasio_durasi: parseFloat(document.getElementById("mc-ap-rasio").value),
+    autopair_min_detail: Math.max(0, parseInt(document.getElementById("mc-ap-min-det").value || "0", 10) || 0),
+    autopair_min_demo: Math.max(0, parseInt(document.getElementById("mc-ap-min-dem").value || "0", 10) || 0),
+    cta_text_default: document.getElementById("mc-cta-text").value.trim(),
+    cta_alasan_default: document.getElementById("mc-cta-alasan").value.trim(),
+  };
+}
+
+function _renderOpsiSalinPengaturan() {
+  const sel = document.getElementById("mc-copy-source");
+  if (!sel) return;
+  const templates = hubData.templates || [];
+  const camps = hubData.campaigns || [];
+  let html = `<option value="">Bawaan Standar</option>`;
+  if (templates.length) {
+    html += `<optgroup label="Template Tersimpan">` +
+      templates.map((t) => `<option value="tpl:${esc(t.id)}">Template: ${esc(t.name)}</option>`).join("") +
+      `</optgroup>`;
+  }
+  if (camps.length) {
+    html += `<optgroup label="Salin dari Project">` +
+      camps.map((c) => `<option value="camp:${esc(c.id)}">Project: ${esc(c.title)}</option>`).join("") +
+      `</optgroup>`;
+  }
+  sel.innerHTML = html;
+  const delBtn = document.getElementById("btn-del-selected-tpl");
+  if (delBtn) delBtn.style.display = "none";
+}
+
+function terapkanSumberPengaturanProject() {
+  const sel = document.getElementById("mc-copy-source");
+  const delBtn = document.getElementById("btn-del-selected-tpl");
+  const val = sel ? sel.value : "";
+  if (delBtn) delBtn.style.display = val.startsWith("tpl:") ? "inline-flex" : "none";
+  if (!val) {
+    _isiFormPengaturanCampaign({});
+    return;
+  }
+  if (val.startsWith("tpl:")) {
+    const tid = val.slice(4);
+    const tpl = (hubData.templates || []).find((t) => t.id === tid);
+    if (tpl) _isiFormPengaturanCampaign(tpl.settings || {});
+  } else if (val.startsWith("camp:")) {
+    const cid = val.slice(5);
+    const c = (hubData.campaigns || []).find((x) => x.id === cid);
+    if (c) _isiFormPengaturanCampaign(c);
+  }
+}
+
+function bukaBarSimpanTemplate() {
+  const row = document.getElementById("mc-tpl-save-row");
+  const inp = document.getElementById("mc-tpl-name");
+  if (row) row.style.display = "flex";
+  if (inp) {
+    const baseTitle = document.getElementById("mc-title").value.trim();
+    if (!inp.value.trim() && baseTitle) inp.value = `Template ${baseTitle}`;
+    inp.focus();
+  }
+}
+function tutupBarSimpanTemplate() {
+  const row = document.getElementById("mc-tpl-save-row");
+  if (row) row.style.display = "none";
+}
+
+async function simpanTemplateDariModal(btn) {
+  const name = (document.getElementById("mc-tpl-name")?.value || "").trim();
+  if (!name) {
+    showToast("Isi nama template terlebih dahulu.", "warning");
+    document.getElementById("mc-tpl-name")?.focus();
+    return;
+  }
+  return _withBtnBusy(btn, "Menyimpan...", async () => {
+    try {
+      const payload = _kumpulkanPayloadCampaign();
+      delete payload.title;
+      const tpl = await api("/api/templates", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, settings: payload }),
+      });
+      tutupBarSimpanTemplate();
+      document.getElementById("mc-tpl-name").value = "";
+      hubData = await api("/api/campaigns");
+      _renderOpsiSalinPengaturan();
+      showToast(`Template '${tpl.name}' disimpan.`, "success");
+    } catch (err) {
+      showToast(err.message || "Gagal menyimpan template.", "error");
+    }
+  });
+}
+
+async function hapusTemplateTerpilih(btn) {
+  const sel = document.getElementById("mc-copy-source");
+  const val = sel ? sel.value : "";
+  if (!val.startsWith("tpl:")) return;
+  const tid = val.slice(4);
+  return _withBtnBusy(btn, "Menghapus...", async () => {
+    try {
+      await api(`/api/templates/${encodeURIComponent(tid)}`, { method: "DELETE" });
+      hubData = await api("/api/campaigns");
+      _renderOpsiSalinPengaturan();
+      _isiFormPengaturanCampaign({});
+      showToast("Template dihapus.", "info");
+    } catch (err) {
+      showToast(err.message || "Gagal menghapus template.", "error");
+    }
+  });
+}
+
 function bukaModalBuatCampaign() {
   editingCampaignId = null;
   document.getElementById("camp-modal-title").textContent = "Buat Project Produk Baru";
   document.getElementById("mc-submit-btn").textContent = "Buat Project";
   document.getElementById("mc-title").value = "";
-  document.getElementById("mc-preset").value = "umum";
-  document.getElementById("mc-platform").value = "tiktok";
-  document.getElementById("mc-bingkai").value = "crop";
-  document.getElementById("mc-cta-jenis").value = "keranjang";
-  document.getElementById("mc-cta-text").value = "Cek keranjang kiri bawah sekarang!";
+  const copyWrap = document.getElementById("mc-copy-wrap");
+  if (copyWrap) {
+    copyWrap.style.display = "flex";
+    _renderOpsiSalinPengaturan();
+  }
+  tutupBarSimpanTemplate();
+  _isiFormPengaturanCampaign({});
   document.getElementById("modal-camp-bg").classList.add("open");
   setTimeout(() => document.getElementById("mc-title").focus(), 40);
 }
@@ -2759,11 +3370,10 @@ function bukaModalEditCampaign() {
   document.getElementById("camp-modal-title").textContent = `Pengaturan Project — ${c.title}`;
   document.getElementById("mc-submit-btn").textContent = "Simpan Perubahan";
   document.getElementById("mc-title").value = c.title;
-  document.getElementById("mc-preset").value = c.preset || "umum";
-  document.getElementById("mc-platform").value = c.platform_target || "tiktok";
-  document.getElementById("mc-bingkai").value = c.mode_bingkai || "crop";
-  document.getElementById("mc-cta-jenis").value = c.cta_jenis || "keranjang";
-  document.getElementById("mc-cta-text").value = c.cta_text_default || "";
+  const copyWrap = document.getElementById("mc-copy-wrap");
+  if (copyWrap) copyWrap.style.display = "none";
+  tutupBarSimpanTemplate();
+  _isiFormPengaturanCampaign(c);
   document.getElementById("modal-camp-bg").classList.add("open");
 }
 
@@ -2772,14 +3382,7 @@ function tutupModalCampaign() { document.getElementById("modal-camp-bg").classLi
 async function submitCampaignModal(ev) {
   ev.preventDefault();
   const submitBtn = document.getElementById("mc-submit-btn");
-  const payload = {
-    title: document.getElementById("mc-title").value.trim(),
-    preset: document.getElementById("mc-preset").value,
-    platform_target: document.getElementById("mc-platform").value,
-    mode_bingkai: document.getElementById("mc-bingkai").value,
-    cta_jenis: document.getElementById("mc-cta-jenis").value,
-    cta_text_default: document.getElementById("mc-cta-text").value.trim(),
-  };
+  const payload = _kumpulkanPayloadCampaign();
   await _withBtnBusy(submitBtn, "Menyimpan...", async () => {
     try {
       if (editingCampaignId) {
@@ -3050,6 +3653,13 @@ function renderCampaignWorkspace() {
 
   // Disiplin 1 Tombol Utama Kontras di Tahap 2 (Daftar & Proses Video)
   const unfinishedCount = videos.filter((v) => v.status !== "selesai" && v.status !== "menunggu_bahan").length;
+  const finishedOutputCount = videos.filter((v) => v.has_output).length;
+  const batchDlBtn = document.getElementById("btn-unduh-massal-camp");
+  const batchDlLbl = document.getElementById("lbl-unduh-massal-camp");
+  if (batchDlBtn) {
+    batchDlBtn.style.display = finishedOutputCount > 0 ? "inline-flex" : "none";
+    if (batchDlLbl) batchDlLbl.textContent = `Unduh Semua (${finishedOutputCount})`;
+  }
   const reexportBtn = document.getElementById("btn-simpan-ulang-siap");
   const procAllBtn = document.getElementById("btn-proses-semua-tahap2");
   if (reexportBtn) {
@@ -3095,6 +3705,19 @@ function labelStatusVideo(st) {
   return map[st] || [st, ""];
 }
 
+function labelStrategiHook(st) {
+  const map = {
+    pain_callout: "Masalah",
+    larangan: "Peringatan",
+    bukti_ekstrem: "Bukti Langsung",
+    curiosity_gap: "Penasaran",
+    before_after: "Sebelum-Sesudah",
+    value_anchor: "Hemat & Nilai",
+    auto: "Otomatis",
+  };
+  return map[st] || st || "";
+}
+
 function renderCampaignVideos() {
   if (!activeCampaignDetail) return;
   let list = [...(activeCampaignDetail.videos || [])];
@@ -3124,6 +3747,7 @@ function renderCampaignVideos() {
     const [stLbl, stCls] = labelStatusVideo(v.status);
     const isRunning = Boolean(activeJob && activeJob.proyek_key === v.proyek_key);
     const totalClips = (v.umum_files?.length || 0) + (v.detail_files?.length || 0) + (v.demo_files?.length || 0);
+    const hookTag = v.strategi_hook ? ` · Pembuka: ${labelStrategiHook(v.strategi_hook)}` : "";
     const warnNote = v.peringatan && v.peringatan.length ? `<div class="field-hint" style="color:var(--warning);">${esc(v.peringatan[0])}</div>` : "";
     const liveStep = isRunning ? `${activeJob.step || "Memproses..."} (${activeJob.progress_pct || 0}%)` : "";
     return `
@@ -3136,7 +3760,7 @@ function renderCampaignVideos() {
 
         <div style="min-width:0;">
           <div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(v.title)}</div>
-          <div class="meta-line">${esc(v.vo_file || "Tanpa suara")} · ${totalClips} klip (${v.footage_durasi_total}d)</div>
+          <div class="meta-line">${esc(v.vo_file || "Tanpa suara")} · ${totalClips} klip (${v.footage_durasi_total}d)${esc(hookTag)}</div>
           ${warnNote}
           <div class="row-live-box">
             <div class="wave-bars" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -3426,8 +4050,31 @@ function hapusAtauLepasVideo(vid, title, isConsumed) {
 }
 
 /* ---------------- PEMASANGAN OTOMATIS & SUSUN VIDEO MANUAL ---------------- */
+function _bacaAturanAutoPairDariModal() {
+  const c = activeCampaignDetail?.campaign || {};
+  const rasioEl = document.getElementById("ap-rasio");
+  const detEl = document.getElementById("ap-min-detail");
+  const demEl = document.getElementById("ap-min-demo");
+  const wajibEl = document.getElementById("ap-wajib");
+  return {
+    min_detail: detEl ? Math.max(0, parseInt(detEl.value || "0", 10) || 0) : Number(c.autopair_min_detail || 0),
+    min_demo: demEl ? Math.max(0, parseInt(demEl.value || "0", 10) || 0) : Number(c.autopair_min_demo || 0),
+    rasio_durasi_min: rasioEl ? (parseFloat(rasioEl.value) || 1.2) : Number(c.autopair_rasio_durasi || 1.2),
+    wajib_detail_dan_demo: wajibEl ? wajibEl.checked : Boolean(c.autopair_wajib_detail_demo),
+  };
+}
+
 async function bukaModalAutoPair() {
   if (!activeCampaignId) return;
+  const c = activeCampaignDetail?.campaign || {};
+  const rasioEl = document.getElementById("ap-rasio");
+  const detEl = document.getElementById("ap-min-detail");
+  const demEl = document.getElementById("ap-min-demo");
+  const wajibEl = document.getElementById("ap-wajib");
+  if (rasioEl) rasioEl.value = _pilihOpsiAngka(c.autopair_rasio_durasi ?? 1.2, ["1.0", "1.2", "1.5"], "1.2");
+  if (detEl) detEl.value = String(Number(c.autopair_min_detail || 0));
+  if (demEl) demEl.value = String(Number(c.autopair_min_demo || 0));
+  if (wajibEl) wajibEl.checked = Boolean(c.autopair_wajib_detail_demo);
   document.getElementById("modal-autopair-bg").classList.add("open");
   await refreshPreviewAutoPair();
 }
@@ -3436,15 +4083,11 @@ function tutupModalAutoPair() { document.getElementById("modal-autopair-bg").cla
 async function refreshPreviewAutoPair() {
   const body = document.getElementById("autopair-preview-body");
   body.innerHTML = `<div class="inline-row muted" style="padding:14px;"><span class="spinner-inline"></span><span>Menghitung pasangan bahan unik...</span></div>`;
+  const rules = _bacaAturanAutoPairDariModal();
   const prev = await api(`/api/campaigns/${encodeURIComponent(activeCampaignId)}/videos/auto-pair/preview`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      min_detail: 0,
-      min_demo: 0,
-      rasio_durasi_min: 1.2,
-      wajib_detail_dan_demo: false,
-    }),
+    body: JSON.stringify(rules),
   });
   const r = prev.ringkasan;
   const rows = (prev.siap_dibuat || []).map((item, idx) => {
@@ -3472,15 +4115,11 @@ async function refreshPreviewAutoPair() {
 
 async function eksekusiAutoPair(enqueueAfter, btn) {
   return _withBtnBusy(btn, "Memasangkan...", async () => {
+    const rules = _bacaAturanAutoPairDariModal();
     const res = await api(`/api/campaigns/${encodeURIComponent(activeCampaignId)}/videos/auto-pair`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        min_detail: 0,
-        min_demo: 0,
-        rasio_durasi_min: 1.2,
-        wajib_detail_dan_demo: false,
-      }),
+      body: JSON.stringify(rules),
     });
     tutupModalAutoPair();
     const created = res.created || [];
@@ -3537,14 +4176,15 @@ async function pasangkanDanProsesCepat(btn) {
   if (!activeCampaignId) return;
   return _withBtnBusy(btn, "Memproses...", async () => {
     try {
+      const c = activeCampaignDetail?.campaign || {};
       const res = await api(`/api/campaigns/${encodeURIComponent(activeCampaignId)}/videos/auto-pair`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          min_detail: 0,
-          min_demo: 0,
-          rasio_durasi_min: 1.2,
-          wajib_detail_dan_demo: false,
+          min_detail: Number(c.autopair_min_detail || 0),
+          min_demo: Number(c.autopair_min_demo || 0),
+          rasio_durasi_min: Number(c.autopair_rasio_durasi || 1.2),
+          wajib_detail_dan_demo: Boolean(c.autopair_wajib_detail_demo),
         }),
       });
       const created = res.created || [];
@@ -3686,11 +4326,13 @@ async function submitManualVideo(btn) {
 function bukaModalPutarVideo(proyekKey, title, filename) {
   const videoEl = document.getElementById("mp-video");
   const dlLink = document.getElementById("mp-download-link");
-  const url = `/api/video?proyek=${encodeURIComponent(proyekKey)}&jenis=final&ts=${Date.now()}`;
+  const safeName = filename || "video_hasil.mp4";
+  const playUrl = `/api/video?proyek=${encodeURIComponent(proyekKey)}&jenis=final&ts=${Date.now()}`;
+  const dlUrl = `/api/video?proyek=${encodeURIComponent(proyekKey)}&jenis=final&download=1&filename=${encodeURIComponent(safeName)}&ts=${Date.now()}`;
   document.getElementById("mp-title").textContent = title || "Putar Video Hasil";
-  videoEl.src = url;
-  dlLink.href = url;
-  dlLink.download = filename || "video_hasil.mp4";
+  videoEl.src = playUrl;
+  dlLink.href = dlUrl;
+  dlLink.download = safeName;
   document.getElementById("modal-player-bg").classList.add("open");
   videoEl.play().catch(() => {});
 }
@@ -3701,6 +4343,125 @@ function tutupModalPutarVideo() {
     videoEl.removeAttribute("src");
   }
   document.getElementById("modal-player-bg").classList.remove("open");
+}
+
+/* ---------------- PENGATURAN STUDIO, FOLDER OUTPUT & UNDUH MASSAL ---------------- */
+async function bukaModalOutputDir() {
+  const modal = document.getElementById("modal-output-dir-bg");
+  const input = document.getElementById("in-output-dir");
+  const browseBtn = document.getElementById("btn-browse-output-dir");
+  const presetsWrap = document.getElementById("output-dir-presets");
+  const namingSel = document.getElementById("sel-studio-naming");
+  const qualitySel = document.getElementById("sel-studio-quality");
+  const workersSel = document.getElementById("sel-studio-workers");
+  modal.classList.add("open");
+  try {
+    const info = await api("/api/settings/studio");
+    input.value = info.output_dir || "";
+    const st = info.studio_settings || {};
+    if (namingSel) namingSel.value = st.output_naming_format || "id";
+    if (qualitySel) qualitySel.value = st.render_quality_preset || "standar_1080p";
+    if (workersSel) workersSel.value = String(st.jumlah_worker_render || 2);
+    if (browseBtn) browseBtn.style.display = info.is_macos ? "inline-flex" : "none";
+    if (presetsWrap) {
+      presetsWrap.innerHTML = (info.presets || []).map((p) => `
+        <button type="button" class="mini ghost" onclick="document.getElementById('in-output-dir').value='${esc(String(p.path || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'"))}'" title="${esc(p.path)}">
+          ${esc(p.label)}
+        </button>`).join("");
+    }
+  } catch (err) {
+    showToast(err.message || "Gagal memuat pengaturan studio.", "error");
+  }
+}
+
+function tutupModalOutputDir() {
+  document.getElementById("modal-output-dir-bg")?.classList.remove("open");
+}
+
+async function pilihFolderOutputNative(btn) {
+  return _withBtnBusy(btn, "Membuka Finder...", async () => {
+    try {
+      const res = await api("/api/settings/output-dir/browse", { method: "POST" });
+      if (!res.cancelled && res.path) {
+        document.getElementById("in-output-dir").value = res.path;
+      }
+    } catch (err) {
+      showToast(err.message || "Gagal memilih folder.", "error");
+    }
+  });
+}
+
+async function simpanOutputDir(btn, resetDefault = false) {
+  const inputVal = document.getElementById("in-output-dir")?.value?.trim() || "";
+  const namingVal = document.getElementById("sel-studio-naming")?.value || "id";
+  const qualityVal = document.getElementById("sel-studio-quality")?.value || "standar_1080p";
+  const workersVal = parseInt(document.getElementById("sel-studio-workers")?.value || "2", 10) || 2;
+  return _withBtnBusy(btn, "Menyimpan...", async () => {
+    try {
+      const bodyPayload = {
+        ...(resetDefault ? { reset_dir: true } : { output_dir: inputVal }),
+        output_naming_format: namingVal,
+        render_quality_preset: qualityVal,
+        jumlah_worker_render: workersVal,
+      };
+      const data = await api("/api/settings/studio", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(bodyPayload),
+      });
+      tutupModalOutputDir();
+      showToast(`Pengaturan studio disimpan (Output: ${data.output_dir}).`, "success");
+      await muatHub(false);
+      if (activeCampaignId && currentView === "campaign") {
+        activeCampaignDetail = await api(`/api/campaigns/${encodeURIComponent(activeCampaignId)}`);
+        renderCampaignWorkspace();
+        if (isEditorActive() && proyekAktif) await muatRencana();
+      }
+    } catch (err) {
+      showToast(err.message || "Pengaturan tidak valid atau folder tidak dapat ditulis.", "error");
+    }
+  });
+}
+
+async function unduhMassalByCampaignId(cid, title, btn = null) {
+  if (!cid) return;
+  const run = async () => {
+    const url = `/api/campaigns/${encodeURIComponent(cid)}/download-all?ts=${Date.now()}`;
+    const check = await fetch(url, { method: "HEAD" });
+    if (!check.ok) {
+      let msg = "Belum ada video selesai untuk diunduh di project ini.";
+      try {
+        const j = await (await fetch(`/api/campaigns/${encodeURIComponent(cid)}/download-all`)).json();
+        if (j?.error) msg = j.error;
+      } catch { /* ignore */ }
+      throw new Error(msg);
+    }
+    const vidCount = check.headers.get("X-Video-Count");
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "";
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => a.remove(), 1500);
+    showToast(
+      `Mengunduh ${vidCount ? `${vidCount} video` : "semua video"} dari '${title || cid}' (.zip)...`,
+      "success"
+    );
+  };
+
+  if (btn) {
+    return _withBtnBusy(btn, "Menyiapkan ZIP...", async () => {
+      try { await run(); } catch (err) { showToast(err.message || "Gagal mengunduh.", "error"); }
+    });
+  }
+  try { await run(); } catch (err) { showToast(err.message || "Gagal mengunduh.", "error"); }
+}
+
+async function unduhMassalCampaign(btn) {
+  if (!activeCampaignId) return;
+  const title = activeCampaignDetail?.campaign?.title || activeCampaignId;
+  return unduhMassalByCampaignId(activeCampaignId, title, btn);
 }
 
 /* ---------------- BACKGROUND QUEUE CLIENT & SSE ---------------- */
@@ -4097,11 +4858,25 @@ function _syncEditorPrimaryButton(hasRencana) {
   }
 }
 
+function _syncEditorDownloadButton(hasOutput, outputFile) {
+  const dlEl = document.getElementById("btn-ed-download");
+  if (!dlEl) return;
+  if (hasOutput && proyekAktif) {
+    const safeName = outputFile || "video_hasil.mp4";
+    dlEl.href = `/api/video?proyek=${encodeURIComponent(proyekAktif)}&jenis=final&download=1&filename=${encodeURIComponent(safeName)}&ts=${Date.now()}`;
+    dlEl.download = safeName;
+    dlEl.style.display = "inline-flex";
+  } else {
+    dlEl.style.display = "none";
+  }
+}
+
 async function muatRencana() {
   if (!proyekAktif) return;
   const d = await api(`/api/rencana?proyek=${encodeURIComponent(proyekAktif)}`);
   stateSaatIni = d;
   renderMediaPanel(d.media || { audio: [], video: [], skrip: {} });
+  _syncEditorDownloadButton(Boolean(d.has_output), d.output_file || null);
 
   const badge = document.getElementById("sync-badge");
   const durBadge = document.getElementById("dur-badge");
@@ -4120,6 +4895,12 @@ async function muatRencana() {
       warnBox.style.display = "none";
     }
     document.getElementById("slot-summary").textContent = "0 adegan";
+    const auditEl = document.getElementById("hook-audit-badge");
+    if (auditEl) auditEl.style.display = "none";
+    const retAuditEl = document.getElementById("retensi-audit-badge");
+    if (retAuditEl) retAuditEl.style.display = "none";
+    const ctaAuditEl = document.getElementById("cta-audit-badge");
+    if (ctaAuditEl) ctaAuditEl.style.display = "none";
     _syncEditorPrimaryButton(false);
     renderTimelineEmpty();
     perbaruiHitunganSkrip();
@@ -4138,6 +4919,45 @@ async function muatRencana() {
   badge.className = "status-txt " + (val.sinkron ? "ok" : "warn");
   durBadge.textContent = `${val.durasi_audio.toFixed(1)}d` + (val.outro_detik > 0 ? ` +${val.outro_detik.toFixed(1)}d` : "");
 
+  const auditEl = document.getElementById("hook-audit-badge");
+  if (auditEl) {
+    if (val.hook_audit) {
+      const ha = val.hook_audit;
+      auditEl.style.display = "inline";
+      auditEl.textContent = `Hook ${ha.skor}/100`;
+      auditEl.style.color = ha.status === "kuat" ? "var(--success)" : ha.status === "cukup" ? "var(--warning)" : "var(--danger)";
+      auditEl.title = (ha.catatan && ha.catatan.length) ? ha.catatan.join(" · ") : `Pembuka ${ha.status} (${labelStrategiHook(ha.strategi)})`;
+    } else {
+      auditEl.style.display = "none";
+    }
+  }
+
+  const retAuditEl = document.getElementById("retensi-audit-badge");
+  if (retAuditEl) {
+    if (val.retensi_audit) {
+      const ra = val.retensi_audit;
+      retAuditEl.style.display = "inline";
+      retAuditEl.textContent = `Retensi ${ra.skor}/100 · ${ra.rata_durasi_cut}d/klip`;
+      retAuditEl.style.color = (ra.status === "sangat_tinggi" || ra.status === "tinggi") ? "var(--success)" : ra.status === "sedang" ? "var(--warning)" : "var(--danger)";
+      retAuditEl.title = (ra.catatan && ra.catatan.length) ? ra.catatan.join(" · ") : `Retensi ${String(ra.status || "").replace("_", " ")} (maks potongan ${ra.maks_durasi_cut}d)`;
+    } else {
+      retAuditEl.style.display = "none";
+    }
+  }
+
+  const ctaAuditEl = document.getElementById("cta-audit-badge");
+  if (ctaAuditEl) {
+    if (val.cta_audit) {
+      const ca = val.cta_audit;
+      ctaAuditEl.style.display = "inline";
+      ctaAuditEl.textContent = `CTA ${ca.skor}/100`;
+      ctaAuditEl.style.color = ca.status === "kuat" ? "var(--success)" : ca.status === "cukup" ? "var(--warning)" : "var(--danger)";
+      ctaAuditEl.title = (ca.catatan && ca.catatan.length) ? ca.catatan.join(" · ") : `CTA ${ca.status} (alasan relevan & instruksi jelas)`;
+    } else {
+      ctaAuditEl.style.display = "none";
+    }
+  }
+
   if (val.peringatan_alur && val.peringatan_alur.length > 0) {
     warnBox.style.display = "flex";
     warnBox.title = val.peringatan_alur.join(" | ");
@@ -4152,11 +4972,27 @@ async function muatRencana() {
   document.getElementById("in-hook").value = prod.hook_text || ov.hook_text || "";
   document.getElementById("chk-hook-aktif").checked = ov.hook_aktif !== false;
   document.getElementById("sel-hook-warna").value = ov.hook_warna_tekanan || "kuning";
+  document.getElementById("sel-hook-strategi").value = ov.strategi_hook || prod.strategi_hook || peng.strategi_hook || "auto";
+  document.getElementById("sel-hook-gaya").value = ov.hook_gaya_teks || peng.hook_gaya_teks || "box_kontras";
+  document.getElementById("sel-hook-anim").value = ov.hook_animasi_mode || peng.hook_animasi_mode || "instant_pop";
   document.getElementById("sel-cta-jenis").value = ov.cta_jenis || "keranjang";
+  document.getElementById("sel-cta-strategi").value = ov.strategi_cta || prod.strategi_cta || peng.strategi_cta || "auto";
   document.getElementById("in-cta").value = prod.cta_text || ov.cta_text || "";
+  document.getElementById("in-cta-alasan").value = prod.cta_alasan || ov.cta_alasan_text || "";
   document.getElementById("chk-cta-aktif").checked = ov.cta_aktif !== false;
-  document.getElementById("chk-sub-aktif").checked = Boolean(ov.subtitle_aktif);
+  document.getElementById("chk-cta-alasan").checked = ov.cta_alasan_aktif !== false;
+  document.getElementById("chk-sub-aktif").checked = ov.subtitle_aktif !== false;
+  document.getElementById("chk-progress-bar").checked = ov.progress_bar_aktif !== false;
+  document.getElementById("chk-proof-callout").checked = ov.proof_callout_aktif !== false;
   document.getElementById("sel-bingkai").value = peng.mode_bingkai || "crop";
+  document.getElementById("sel-font-gaya").value = ov.font_gaya || peng.font_gaya || "tebal_modern";
+  document.getElementById("sel-sub-ukuran").value = _pilihOpsiAngka(ov.subtitle_ukuran_font ?? peng.subtitle_ukuran_font ?? 58, ["46", "58", "68"], "58");
+  document.getElementById("sel-sub-posisi").value = ov.subtitle_posisi || peng.subtitle_posisi || "standar";
+  document.getElementById("in-watermark").value = ov.watermark_text ?? peng.watermark_text ?? "";
+  document.getElementById("sel-watermark-pos").value = ov.watermark_posisi || peng.watermark_posisi || "kanan_atas";
+  document.getElementById("chk-bgm-aktif").checked = peng.bgm_aktif !== false;
+  document.getElementById("sel-bgm-vol").value = _pilihOpsiAngka(peng.bgm_volume ?? 0.22, ["0.12", "0.22", "0.34"], "0.22");
+  document.getElementById("chk-sfx-aktif").checked = peng.sfx_aktif !== false;
 
   const sk = (d.media && d.media.skrip) || {};
   if (sk.teks) {
@@ -4378,12 +5214,31 @@ async function simpanOverlay(btn) {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         proyek: proyekAktif, hook_text: document.getElementById("in-hook").value, hook_aktif: document.getElementById("chk-hook-aktif").checked,
-        hook_warna_tekanan: document.getElementById("sel-hook-warna").value, cta_jenis: document.getElementById("sel-cta-jenis").value,
-        cta_text: document.getElementById("in-cta").value, cta_aktif: document.getElementById("chk-cta-aktif").checked,
-        subtitle_aktif: document.getElementById("chk-sub-aktif").checked, mode_bingkai: document.getElementById("sel-bingkai").value,
+        hook_warna_tekanan: document.getElementById("sel-hook-warna").value,
+        strategi_hook: document.getElementById("sel-hook-strategi").value,
+        hook_gaya_teks: document.getElementById("sel-hook-gaya").value,
+        hook_animasi_mode: document.getElementById("sel-hook-anim").value,
+        cta_jenis: document.getElementById("sel-cta-jenis").value,
+        strategi_cta: document.getElementById("sel-cta-strategi").value,
+        cta_text: document.getElementById("in-cta").value,
+        cta_alasan: document.getElementById("in-cta-alasan").value,
+        cta_aktif: document.getElementById("chk-cta-aktif").checked,
+        cta_alasan_aktif: document.getElementById("chk-cta-alasan").checked,
+        subtitle_aktif: document.getElementById("chk-sub-aktif").checked,
+        subtitle_ukuran_font: parseInt(document.getElementById("sel-sub-ukuran").value, 10) || 58,
+        subtitle_posisi: document.getElementById("sel-sub-posisi").value,
+        font_gaya: document.getElementById("sel-font-gaya").value,
+        watermark_text: document.getElementById("in-watermark").value.trim(),
+        watermark_posisi: document.getElementById("sel-watermark-pos").value,
+        bgm_aktif: document.getElementById("chk-bgm-aktif").checked,
+        bgm_volume: parseFloat(document.getElementById("sel-bgm-vol").value),
+        sfx_aktif: document.getElementById("chk-sfx-aktif").checked,
+        progress_bar_aktif: document.getElementById("chk-progress-bar").checked,
+        proof_callout_aktif: document.getElementById("chk-proof-callout").checked,
+        mode_bingkai: document.getElementById("sel-bingkai").value,
       }),
     });
-    showToast("Pengaturan teks & bingkai tersimpan.", "success");
+    showToast("Pengaturan teks, audio & bingkai tersimpan.", "success");
     await muatRencana();
   });
 }
@@ -4537,8 +5392,15 @@ async function jalankanEkspor() {
     const d = await api("/api/ekspor", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ proyek: proyekAktif }) });
     document.getElementById("render-status").textContent = `Video akhir tersimpan dalam ${d.waktu_detik} detik.`;
     showToast("Video akhir tersimpan & bahan dikunci permanen.", "success");
+    _syncEditorDownloadButton(true, d.output_file || (d.output_path ? d.output_path.split(/[\\/]/).pop() : null));
     putarVideo("final");
     muatHub();
+    if (activeCampaignId) {
+      api(`/api/campaigns/${encodeURIComponent(activeCampaignId)}`).then((cd) => {
+        activeCampaignDetail = cd;
+        renderCampaignWorkspace();
+      }).catch(() => {});
+    }
   } catch (err) {
     document.getElementById("render-status").textContent = "Gagal: " + err.message;
     showToast(err.message, "error");
@@ -4557,7 +5419,7 @@ document.addEventListener("keydown", (e) => {
     closeDrawer();
     closeAllProjectMenus();
     tutupModal(); tutupModalWaktu(); tutupModalCampaign(); tutupModalPutarVideo();
-    tutupModalAutoPair(); tutupModalManualVideo(); tutupModalAntrean(); tutupModalConfirm();
+    tutupModalAutoPair(); tutupModalManualVideo(); tutupModalAntrean(); tutupModalOutputDir(); tutupModalConfirm();
     return;
   }
   if (e.code === "Space" && isEditorActive()) {

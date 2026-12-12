@@ -1,11 +1,17 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { buatKonfigurasiDefault, resolusiOutputDefault, resolusiWorkspaceDefault } from "./config.js";
+import {
+  buatKonfigurasiDefault,
+  resolusiOutputDefault,
+  resolusiWorkspaceDefault,
+  terapkanPresetKualitas,
+} from "./config.js";
 import { eksporFinal } from "./edl.js";
 import { jalankanPipeline } from "./pipeline.js";
 import { muatRencana } from "./project.js";
 import {
+  getStudioSettings,
   listCampaignVideos,
   loadCampaignConfig,
   markProyekKeyConsumed,
@@ -75,6 +81,11 @@ function stopAntiSleep(): void {
     }
   }
   caffeinateProc = null;
+}
+
+export function setQueueOutputDir(outputDir?: string | null): string {
+  outDirGlobal = path.resolve(outputDir || resolusiOutputDefault());
+  return outDirGlobal;
 }
 
 export function initQueueWorker(wsRoot?: string | null, outputDir?: string | null): QueueState {
@@ -393,10 +404,14 @@ async function runQueueLoop(): Promise<void> {
       const tStart = Date.now();
       try {
         const info = resolveProyekFolder(nextJob.proyek_key, wsRootGlobal);
+        const studioCfg = getStudioSettings(wsRootGlobal);
         const outTarget = resolveVideoOutputPath(nextJob.proyek_key, wsRootGlobal, outDirGlobal);
         const cliOv: Record<string, any> = {
           workspace_proyek: wsRootGlobal,
           folder_output: outDirGlobal,
+          render_quality_preset: studioCfg.render_quality_preset,
+          jumlah_worker_render: studioCfg.jumlah_worker_render,
+          output_naming_format: studioCfg.output_naming_format,
         };
 
         if (nextJob.mode === "render_only") {
@@ -406,6 +421,16 @@ async function runQueueLoop(): Promise<void> {
             nextJob.progress_pct = 55;
             persistQueueState();
             const rencana = muatRencana(rencanaPath);
+            rencana.pengaturan = {
+              ...(rencana.pengaturan || {}),
+              render_quality_preset: studioCfg.render_quality_preset,
+              jumlah_worker_render: studioCfg.jumlah_worker_render,
+            };
+            const cfgQ = buatKonfigurasiDefault(rencana.pengaturan);
+            terapkanPresetKualitas(cfgQ, studioCfg.render_quality_preset);
+            rencana.pengaturan.lebar = cfgQ.lebar;
+            rencana.pengaturan.tinggi = cfgQ.tinggi;
+            rencana.pengaturan.cta_ikon_y_bawah = cfgQ.cta_ikon_y_bawah;
             const exp = await eksporFinal(rencana, info.folder, rencanaPath, outTarget);
             nextJob.step = "Mengunci bahan agar tidak dipakai ulang...";
             nextJob.progress_pct = 96;

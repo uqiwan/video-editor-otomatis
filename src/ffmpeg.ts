@@ -203,7 +203,7 @@ export async function deteksiJedaAudio(
   try {
     const { stderr } = await execFileAsync(
       "ffmpeg",
-      ["-i", audioPath, "-af", "silencedetect=noise=-32dB:d=0.22", "-f", "null", "-"],
+      ["-i", audioPath, "-af", "silencedetect=noise=-32dB:d=0.16", "-f", "null", "-"],
       { maxBuffer: 16 * 1024 * 1024 }
     );
     const silences: Array<{ start: number; end: number }> = [];
@@ -431,18 +431,20 @@ export async function kumpulkanSfxTransisi(
 export async function siapkanSfxOverlay(
   folderProyek: string,
   folderUtama = FOLDER_UTAMA
-): Promise<{ sfxKetik: string; sfxTing: string }> {
+): Promise<{ sfxKetik: string; sfxTing: string; sfxHookPop: string }> {
   const cari = (nama: string): string | null => {
-    for (const loc of [folderProyek, folderUtama]) {
+    for (const loc of [folderProyek, FOLDER_SFX_DEFAULT, folderUtama]) {
+      if (!loc) continue;
       const p = path.join(loc, nama);
       if (fs.existsSync(p)) return p;
     }
     return null;
   };
+  const targetDir = fs.existsSync(FOLDER_SFX_DEFAULT) ? FOLDER_SFX_DEFAULT : folderUtama;
 
   let sfxKetik = cari("sfx_ketik.wav");
   if (!sfxKetik) {
-    sfxKetik = path.join(folderUtama, "sfx_ketik.wav");
+    sfxKetik = path.join(targetDir, "sfx_ketik.wav");
     await jalankanPerintah("ffmpeg", [
       "-y",
       "-f",
@@ -461,7 +463,7 @@ export async function siapkanSfxOverlay(
 
   let sfxTing = cari("sfx_ting.wav");
   if (!sfxTing) {
-    sfxTing = path.join(folderUtama, "sfx_ting.wav");
+    sfxTing = path.join(targetDir, "sfx_ting.wav");
     await jalankanPerintah("ffmpeg", [
       "-y",
       "-f",
@@ -482,7 +484,30 @@ export async function siapkanSfxOverlay(
     ]);
   }
 
-  return { sfxKetik, sfxTing };
+  let sfxHookPop = cari("sfx_hook_pop.wav");
+  if (!sfxHookPop) {
+    sfxHookPop = path.join(targetDir, "sfx_hook_pop.wav");
+    await jalankanPerintah("ffmpeg", [
+      "-y",
+      "-f",
+      "lavfi",
+      "-i",
+      "sine=frequency=520:duration=0.11",
+      "-f",
+      "lavfi",
+      "-i",
+      "sine=frequency=1280:duration=0.065",
+      "-f",
+      "lavfi",
+      "-i",
+      "anoisesrc=color=white:duration=0.05:amplitude=0.6",
+      "-filter_complex",
+      "[0:a]afade=t=in:d=0.003,afade=t=out:st=0.015:d=0.095,volume=1.1[low];[1:a]afade=t=in:d=0.002,afade=t=out:st=0.008:d=0.057,volume=0.55[hi];[2:a]highpass=f=2200,afade=t=out:st=0.004:d=0.046,volume=0.45[snap];[low][hi][snap]amix=inputs=3:duration=longest:normalize=0,aformat=sample_rates=44100:channel_layouts=stereo,alimiter=limit=0.92",
+      sfxHookPop,
+    ]);
+  }
+
+  return { sfxKetik, sfxTing, sfxHookPop };
 }
 
 export function cariBgm(
@@ -572,11 +597,19 @@ export async function pilihEncoderVideo(cfg: KonfigurasiData): Promise<{
 }> {
   const caps = await deteksiKapabilitasFfmpeg();
   const mode = cfg.akselerasi_hardware || "auto";
+  const quality = cfg.render_quality_preset || "standar_1080p";
   const wantVt =
     mode === "videotoolbox" || (mode === "auto" && caps.hasVideoToolbox);
 
   if (wantVt && caps.hasVideoToolbox) {
-    const bitrate = cfg.lebar >= 1080 ? "8500k" : "2500k";
+    const bitrate =
+      cfg.lebar <= 480
+        ? "2200k"
+        : cfg.lebar < 1080 || quality === "cepat_720p"
+          ? "4500k"
+          : quality === "tinggi_1080p"
+            ? "12500k"
+            : "8500k";
     return {
       useVideoToolbox: true,
       hwaccelInputArgs: [],
@@ -590,9 +623,22 @@ export async function pilihEncoderVideo(cfg: KonfigurasiData): Promise<{
         "-pix_fmt",
         "yuv420p",
       ],
-      label: "h264_videotoolbox (Apple Hardware)",
+      label: `h264_videotoolbox (${bitrate})`,
     };
   }
+
+  const preset =
+    quality === "cepat_720p" || cfg.lebar < 720
+      ? "superfast"
+      : quality === "tinggi_1080p"
+        ? "medium"
+        : "veryfast";
+  const crf =
+    quality === "cepat_720p" || cfg.lebar < 720
+      ? "23"
+      : quality === "tinggi_1080p"
+        ? "17"
+        : "20";
 
   return {
     useVideoToolbox: false,
@@ -601,13 +647,13 @@ export async function pilihEncoderVideo(cfg: KonfigurasiData): Promise<{
       "-c:v",
       "libx264",
       "-preset",
-      "veryfast",
+      preset,
       "-crf",
-      "20",
+      crf,
       "-pix_fmt",
       "yuv420p",
     ],
-    label: "libx264 (CPU)",
+    label: `libx264 (${preset} crf=${crf})`,
   };
 }
 
@@ -646,7 +692,7 @@ export async function analisisSinyalUnitVideo(params: {
       const unitSig = unitsVideo.map((u) => `${u.a.toFixed(2)}-${u.b.toFixed(2)}`).join(",");
       const key = crypto
         .createHash("sha256")
-        .update(`${path.resolve(videoPath)}:${st.size}:${st.mtimeMs}:${unitSig}`)
+        .update(`${path.resolve(videoPath)}:${st.size}:${st.mtimeMs}:${unitSig}:v3`)
         .digest("hex")
         .slice(0, 20);
       fs.mkdirSync(folderCache, { recursive: true });
@@ -664,7 +710,7 @@ export async function analisisSinyalUnitVideo(params: {
 
   const W = 16;
   const H = 16;
-  const FPS = 2;
+  const FPS = 4;
   const frameSize = W * H;
   let buf: Buffer;
 
@@ -732,7 +778,8 @@ export async function analisisSinyalUnitVideo(params: {
     }
 
     const luma = sumLuma / frameSize / 255;
-    const motion = f > 0 ? Math.min(1, sumDiff / frameSize / 42) : 0;
+    // Scale diff against FPS=4 (half step time vs FPS=2, so normalize by ~32)
+    const motion = f > 0 ? Math.min(1, sumDiff / frameSize / 32) : 0;
     const sharpness = Math.min(1, sumGrad / frameSize / 34);
     frameMetrics.push({
       t: f / FPS,
@@ -745,16 +792,19 @@ export async function analisisSinyalUnitVideo(params: {
   }
 
   const hasil: VisualUnitAnalysis[] = unitsVideo.map((u) => {
-    const inUnit = frameMetrics.filter((m) => m.t >= u.a - 0.25 && m.t <= u.b + 0.25);
+    const inUnit = frameMetrics.filter((m) => m.t >= u.a - 0.15 && m.t <= u.b + 0.15);
     if (!inUnit.length) {
       return {
         ...u,
         gerak: 0.55,
+        gerak_awal: 0.55,
+        peak_motion_offset: Number(u.a.toFixed(3)),
         kecemerlangan: 0.68,
         kontras_ketajaman: 0.68,
         focus_x: 0.5,
         focus_y: 0.5,
         jenis_bidikan: "medium",
+        tags_visual: ["demo_jelas"],
       };
     }
 
@@ -764,11 +814,30 @@ export async function analisisSinyalUnitVideo(params: {
     const avgFx = inUnit.reduce((a, m) => a + m.fx, 0) / inUnit.length;
     const avgFy = inUnit.reduce((a, m) => a + m.fy, 0) / inUnit.length;
 
+    // Find best 0.65s action window inside the unit so Hook clips start immediately on motion
+    let bestOffset = u.a;
+    let bestWinScore = -1;
+    let bestWinMotion = avgMotion;
+    const maxOffset = Math.max(u.a, u.b - 1.0);
+    for (let tCand = u.a; tCand <= maxOffset + 0.01; tCand += 0.25) {
+      const winFrames = inUnit.filter((m) => m.t >= tCand && m.t <= tCand + 0.65);
+      if (!winFrames.length) continue;
+      const wMot = winFrames.reduce((a, m) => a + m.motion, 0) / winFrames.length;
+      const wShp = winFrames.reduce((a, m) => a + m.sharpness, 0) / winFrames.length;
+      const winScore = wMot * 0.68 + wShp * 0.32;
+      if (winScore > bestWinScore) {
+        bestWinScore = winScore;
+        bestOffset = Math.max(u.a, tCand - 0.1);
+        bestWinMotion = wMot;
+      }
+    }
+
     // Penalize overly dark (<0.18) or blown-out (>0.90) exposure
     let expScore = 1 - Math.abs(avgLuma - 0.52) * 1.35;
     if (avgLuma < 0.18 || avgLuma > 0.9) expScore *= 0.65;
     const kecemerlangan = Number(Math.max(0.2, Math.min(0.98, expScore)).toFixed(3));
     const gerak = Number(Math.max(0.12, Math.min(0.98, 0.22 + avgMotion * 0.85)).toFixed(3));
+    const gerakAwal = Number(Math.max(0.12, Math.min(0.98, 0.22 + bestWinMotion * 0.85)).toFixed(3));
     const kontrasKetajaman = Number(
       Math.max(0.2, Math.min(0.98, 0.25 + avgSharp * 0.8)).toFixed(3)
     );
@@ -782,14 +851,26 @@ export async function analisisSinyalUnitVideo(params: {
       jenisBidikan = "wide";
     }
 
+    const motionVar =
+      inUnit.reduce((a, m) => a + Math.pow(m.motion - avgMotion, 2), 0) / inUnit.length;
+    const tagsVisual: string[] = [];
+    if (gerak >= 0.58 || gerakAwal >= 0.65) tagsVisual.push("gerak_tinggi");
+    if (motionVar >= 0.012 || gerakAwal >= 0.72) tagsVisual.push("aksi_cepat");
+    if (kontrasKetajaman >= 0.62 && gerak < 0.54) tagsVisual.push("close_up_tajam");
+    if (avgLuma >= 0.42 && avgLuma <= 0.78) tagsVisual.push("cerah");
+    if (gerak >= 0.42 && kontrasKetajaman >= 0.54) tagsVisual.push("demo_jelas");
+
     return {
       ...u,
       gerak,
+      gerak_awal: gerakAwal,
+      peak_motion_offset: Number(bestOffset.toFixed(3)),
       kecemerlangan,
       kontras_ketajaman: kontrasKetajaman,
       focus_x: Number(Math.max(0.15, Math.min(0.85, avgFx)).toFixed(3)),
       focus_y: Number(Math.max(0.15, Math.min(0.85, avgFy)).toFixed(3)),
       jenis_bidikan: jenisBidikan,
+      tags_visual: tagsVisual,
     };
   });
 
@@ -824,7 +905,7 @@ export async function rapikanAudioVoOtomatis(params: {
     const st = fs.statSync(fileAudio);
     const key = crypto
       .createHash("sha256")
-      .update(`${path.resolve(fileAudio)}:${st.size}:${st.mtimeMs}:trim_v1`)
+      .update(`${path.resolve(fileAudio)}:${st.size}:${st.mtimeMs}:trim_v3`)
       .digest("hex")
       .slice(0, 20);
     fs.mkdirSync(folderCache, { recursive: true });
@@ -835,7 +916,7 @@ export async function rapikanAudioVoOtomatis(params: {
       return {
         audioEfektif: cacheWav,
         durasiEfektif: Number(durTrim.toFixed(4)),
-        diTrim: saved > 0.1,
+        diTrim: saved > 0.05,
         detikDibuang: saved,
       };
     }
@@ -848,10 +929,12 @@ export async function rapikanAudioVoOtomatis(params: {
     return { audioEfektif: fileAudio, durasiEfektif: durAudio, diTrim: false, detikDibuang: 0 };
   }
 
-  // Build keep segments: trim dead air > 0.14s at start/end, compress internal pauses > 0.45s down to 0.14s
+  // Build keep segments: instant attack at t=0 (>0.035s trimmed to 0.012s),
+  // trim trailing dead air >0.18s, and compress internal pauses >0.24s down to ~0.08s
   const keep: Array<[number, number]> = [];
   let cursor = 0;
   let totalTrimmed = 0;
+  let trimmedLeading = false;
 
   for (const sil of silences) {
     const sStart = Math.max(cursor, sil.start);
@@ -860,19 +943,22 @@ export async function rapikanAudioVoOtomatis(params: {
     const isLeading = sStart <= 0.08;
     const isTrailing = sEnd >= durAudio - 0.1;
 
-    if (isLeading && sLen > 0.14) {
-      const newStart = Math.max(0, sEnd - 0.06);
-      totalTrimmed += newStart - cursor;
-      cursor = newStart;
-    } else if (isTrailing && sLen > 0.22) {
-      const segEnd = Math.min(durAudio, sStart + 0.12);
+    if (isLeading && sLen > 0.035) {
+      const newStart = Math.max(0, sEnd - 0.012);
+      if (newStart > cursor + 0.015) {
+        totalTrimmed += newStart - cursor;
+        cursor = newStart;
+        trimmedLeading = true;
+      }
+    } else if (isTrailing && sLen > 0.18) {
+      const segEnd = Math.min(durAudio, sStart + 0.08);
       if (segEnd - cursor > 0.1) keep.push([cursor, segEnd]);
       totalTrimmed += durAudio - segEnd;
       cursor = durAudio;
-    } else if (sLen > 0.45) {
-      const keepBefore = Math.min(sEnd, sStart + 0.08);
+    } else if (sLen > 0.24) {
+      const keepBefore = Math.min(sEnd, sStart + 0.045);
       if (keepBefore - cursor > 0.08) keep.push([cursor, keepBefore]);
-      const resumeAt = Math.max(keepBefore, sEnd - 0.06);
+      const resumeAt = Math.max(keepBefore, sEnd - 0.035);
       totalTrimmed += resumeAt - keepBefore;
       cursor = resumeAt;
     }
@@ -881,7 +967,8 @@ export async function rapikanAudioVoOtomatis(params: {
     keep.push([cursor, durAudio]);
   }
 
-  if (totalTrimmed < 0.28 || !keep.length || keep.length > 24 || !cacheWav) {
+  const minTrimTotal = trimmedLeading ? 0.04 : 0.18;
+  if (totalTrimmed < minTrimTotal || !keep.length || keep.length > 36 || !cacheWav) {
     return { audioEfektif: fileAudio, durasiEfektif: durAudio, diTrim: false, detikDibuang: 0 };
   }
 
@@ -1047,6 +1134,94 @@ export async function deteksiBeatBgm(
   } catch {
     return [];
   }
+}
+
+export async function deteksiAwalEnergiBgm(
+  bgmPath: string | null,
+  folderCache?: string
+): Promise<number> {
+  if (!bgmPath || !fs.existsSync(bgmPath)) return 0;
+  let cacheFile: string | null = null;
+  if (folderCache) {
+    try {
+      const st = fs.statSync(bgmPath);
+      const key = crypto
+        .createHash("sha256")
+        .update(`${path.resolve(bgmPath)}:${st.size}:${st.mtimeMs}:energy_start`)
+        .digest("hex")
+        .slice(0, 20);
+      fs.mkdirSync(folderCache, { recursive: true });
+      cacheFile = path.join(folderCache, `bgm_start_${key}.json`);
+      if (fs.existsSync(cacheFile)) {
+        const cached = JSON.parse(fs.readFileSync(cacheFile, "utf8"));
+        if (typeof cached?.offset === "number" && Number.isFinite(cached.offset)) {
+          return cached.offset;
+        }
+      }
+    } catch {
+      cacheFile = null;
+    }
+  }
+
+  let offset = 0;
+  try {
+    const durBgm = await durasiFile(bgmPath).catch(() => 0);
+    if (durBgm > 8) {
+      const scanSec = Math.min(28, Math.max(8, durBgm - 5));
+      const rate = 2000;
+      const pcm = await jalankanPerintahBuffer("ffmpeg", [
+        "-v",
+        "error",
+        "-t",
+        scanSec.toFixed(1),
+        "-i",
+        bgmPath,
+        "-ac",
+        "1",
+        "-ar",
+        String(rate),
+        "-f",
+        "f32le",
+        "-",
+      ]);
+      const totalSamples = Math.floor(pcm.length / 4);
+      const winSamples = Math.floor(rate * 0.2); // 200ms RMS windows
+      const rms: number[] = [];
+      for (let i = 0; i + winSamples <= totalSamples; i += winSamples) {
+        let sq = 0;
+        for (let j = 0; j < winSamples; j++) {
+          const v = pcm.readFloatLE((i + j) * 4);
+          sq += v * v;
+        }
+        rms.push(Math.sqrt(sq / winSamples));
+      }
+      if (rms.length >= 6) {
+        const sorted = [...rms].sort((a, b) => a - b);
+        const median = sorted[Math.floor(sorted.length * 0.5)] || 0.01;
+        const earlyAvg = rms.slice(0, 4).reduce((a, b) => a + b, 0) / 4;
+        // Only skip intro if the first 0.8s is significantly quieter (<70% of median energy)
+        if (earlyAvg < median * 0.7) {
+          for (let i = 2; i < rms.length - 2; i++) {
+            if (rms[i] >= median * 1.05 && rms[i + 1] >= median * 0.9) {
+              offset = Number(Math.max(0, i * 0.2 - 0.1).toFixed(2));
+              break;
+            }
+          }
+        }
+      }
+    }
+  } catch {
+    offset = 0;
+  }
+
+  if (cacheFile) {
+    try {
+      fs.writeFileSync(cacheFile, JSON.stringify({ offset }), "utf8");
+    } catch {
+      // ignore
+    }
+  }
+  return offset;
 }
 
 export async function ukurLoudnessTwoPass(

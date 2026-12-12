@@ -154,7 +154,11 @@ function skorPeranAturan(
     if (peran === "Hook") {
       if (indeks === 0) {
         val += 2.2;
-        if (teksAsli.includes("?") || teksAsli.includes("!")) val += 0.8;
+        if (teksAsli.includes("?") || teksAsli.includes("!")) val += 0.85;
+        if (/\d+/.test(teksAsli)) val += 0.55;
+        if (/\b(jangan|stop|rugi|nyesel|ternyata|pantesan|rahasia)\b/i.test(teksRendah)) {
+          val += 0.75;
+        }
       } else {
         val -= 2.5;
       }
@@ -167,8 +171,14 @@ function skorPeranAturan(
       }
     }
 
-    if (peran === "CTA" && indeks === totalSlot - 1 && posRel >= 0.7) {
-      val += 0.8;
+    if (peran === "CTA") {
+      if (indeks === totalSlot - 1 && posRel >= 0.7) val += 0.8;
+      if (/\b(cek|klik|tap|pencet|checkout|order|beli|follow|ikuti|simpan|keranjang|kranjang)\b/i.test(teksRendah)) {
+        val += 0.55;
+      }
+      if (/\b(mumpung|selagi|promo|diskon|gratis|biar|supaya|stok|terbatas|hemat|garansi)\b/i.test(teksRendah)) {
+        val += 0.35;
+      }
     }
 
     skor[peran] = val;
@@ -688,7 +698,7 @@ export async function analisisNarasi(params: {
         }
         const dur = b - a;
         const maxDur = cfg.rentang_slot_maks;
-        const n = Math.max(1, Math.ceil(dur / Math.min(3.5, maxDur)));
+        const n = Math.max(1, Math.ceil(dur / Math.min(2.6, maxDur)));
         for (let k = 0; k < n; k++) {
           refined.push([a + (dur * k) / n, a + (dur * (k + 1)) / n]);
         }
@@ -779,56 +789,158 @@ export async function analisisNarasi(params: {
     s.metode_peran = metode;
   });
 
-  // Affiliate Hook Micro-Cuts: split long Hook (>= 2.1s) into 2 fast visual cuts for higher thumbstop
+  // Affiliate Hook Micro-Cuts: split Hook (>= 1.55s) into 2 cuts, or (>= 2.45s) into 3 fast visual cuts
   if (cfg.hook_micro_cuts && slots.length >= 2) {
     const s0 = slots[0];
-    const dur0 = Number(s0.akhir) - Number(s0.mulai);
+    const start0 = Number(s0.mulai);
+    const akhir0 = Number(s0.akhir);
+    const dur0 = akhir0 - start0;
     const words0 = String(s0.teks_asli || "").split(/\s+/).filter(Boolean);
-    if (dur0 >= 2.1 && words0.length >= 3) {
-      const targetMid = Number(s0.mulai) + dur0 * 0.48;
-      // Prefer vocal energy peak or beat near midpoint
-      let splitT = targetMid;
+
+    const snapHookSplit = (target: number, minT: number, maxT: number): number => {
+      let best = target;
       for (const pk of [...vocalPeaks, ...beatsBgm]) {
-        if (pk >= Number(s0.mulai) + 0.85 && pk <= Number(s0.akhir) - 0.85) {
-          if (Math.abs(pk - targetMid) < 0.45) {
-            splitT = pk;
-            break;
+        if (pk >= minT && pk <= maxT && Math.abs(pk - target) < 0.35) {
+          best = pk;
+          break;
+        }
+      }
+      return snapWaktu(Math.max(minT, Math.min(maxT, best)), cfg.fps);
+    };
+
+    const buatSubSlot = (a: number, b: number, words: string[]) => {
+      const teksSub = words.join(" ") || String(s0.teks_asli || "");
+      return {
+        ...s0,
+        mulai: a,
+        akhir: b,
+        teks: teksSub,
+        teks_asli: teksSub,
+        teks_terjemahan: teksSub,
+        kepadatan_kata: Number((Math.max(1, words.length) / Math.max(0.2, b - a)).toFixed(2)),
+        kata: bangunWordTimingsSilabel(teksSub, a, b),
+        peran_alur: "Hook",
+        label_bukti: ekstrakLabelBukti(teksSub, kataKunci, daftarBuktiProyek),
+      };
+    };
+
+    if (dur0 >= 2.45 && words0.length >= 5) {
+      const t1 = snapHookSplit(start0 + dur0 * 0.33, start0 + 0.68, akhir0 - 1.36);
+      const t2 = snapHookSplit(start0 + dur0 * 0.66, t1 + 0.68, akhir0 - 0.68);
+      if (t1 - start0 >= 0.65 && t2 - t1 >= 0.65 && akhir0 - t2 >= 0.65) {
+        const w1 = Math.max(1, Math.round(words0.length * ((t1 - start0) / dur0)));
+        const w2 = Math.max(w1 + 1, Math.round(words0.length * ((t2 - start0) / dur0)));
+        slots.splice(
+          0,
+          1,
+          buatSubSlot(start0, t1, words0.slice(0, w1)),
+          buatSubSlot(t1, t2, words0.slice(w1, Math.min(words0.length - 1, w2))),
+          buatSubSlot(t2, akhir0, words0.slice(Math.min(words0.length - 1, w2)))
+        );
+      }
+    } else if (dur0 >= 1.55 && words0.length >= 3) {
+      const splitT = snapHookSplit(start0 + dur0 * 0.48, start0 + 0.65, akhir0 - 0.65);
+      if (splitT - start0 >= 0.65 && akhir0 - splitT >= 0.65) {
+        const wCut = Math.max(1, Math.min(words0.length - 1, Math.round(words0.length * ((splitT - start0) / dur0))));
+        slots.splice(
+          0,
+          1,
+          buatSubSlot(start0, splitT, words0.slice(0, wCut)),
+          buatSubSlot(splitT, akhir0, words0.slice(wCut))
+        );
+      }
+    }
+  }
+
+  // Full-Video Retention Micro-Cuts: split long non-Hook segments (>= 2.35s) into dynamic visual beats
+  if (cfg.retention_micro_cuts && slots.length >= 2) {
+    const snapMidSplit = (target: number, minT: number, maxT: number): number => {
+      let best = target;
+      let bestDist = 0.32;
+      for (const pk of [...vocalPeaks, ...beatsBgm]) {
+        if (pk >= minT && pk <= maxT) {
+          const d = Math.abs(pk - target);
+          if (d < bestDist) {
+            bestDist = d;
+            best = pk;
           }
         }
       }
-      splitT = snapWaktu(splitT, cfg.fps);
-      if (splitT - Number(s0.mulai) >= 0.8 && Number(s0.akhir) - splitT >= 0.8) {
-        const wCut = Math.max(1, Math.round(words0.length * ((splitT - Number(s0.mulai)) / dur0)));
-        const t1 = words0.slice(0, wCut).join(" ");
-        const t2 = words0.slice(wCut).join(" ") || t1;
-        const akhir0 = Number(s0.akhir);
+      return snapWaktu(Math.max(minT, Math.min(maxT, best)), cfg.fps);
+    };
 
-        const slotA = {
-          ...s0,
-          akhir: splitT,
-          teks: t1,
-          teks_asli: t1,
-          teks_terjemahan: t1,
-          kepadatan_kata: Number((wCut / (splitT - Number(s0.mulai))).toFixed(2)),
-          kata: bangunWordTimingsSilabel(t1, Number(s0.mulai), splitT),
-          peran_alur: "Hook",
-          label_bukti: ekstrakLabelBukti(t1, kataKunci, daftarBuktiProyek),
+    for (let idx = slots.length - 1; idx >= 0; idx--) {
+      const s = slots[idx];
+      if (s.peran_alur === "Hook") continue;
+      const sMulai = Number(s.mulai);
+      const sAkhir = Number(s.akhir);
+      const dur = sAkhir - sMulai;
+      const words = String(s.teks_asli || "").split(/\s+/).filter(Boolean);
+
+      const buatMidSubSlot = (a: number, b: number, subWords: string[]) => {
+        const teksSub = subWords.join(" ") || String(s.teks_asli || "");
+        const extracted = ekstrakLabelBukti(teksSub, kataKunci, daftarBuktiProyek);
+        return {
+          ...s,
+          mulai: a,
+          akhir: b,
+          teks: teksSub,
+          teks_asli: teksSub,
+          teks_terjemahan: teksSub,
+          kepadatan_kata: Number((Math.max(1, subWords.length) / Math.max(0.2, b - a)).toFixed(2)),
+          kata: bangunWordTimingsSilabel(teksSub, a, b),
+          label_bukti: extracted.length ? extracted : s.label_bukti || [],
         };
-        const slotB = {
-          ...s0,
-          mulai: splitT,
-          akhir: akhir0,
-          teks: t2,
-          teks_asli: t2,
-          teks_terjemahan: t2,
-          kepadatan_kata: Number(
-            (Math.max(1, words0.length - wCut) / (akhir0 - splitT)).toFixed(2)
-          ),
-          kata: bangunWordTimingsSilabel(t2, splitT, akhir0),
-          peran_alur: "Hook",
-          label_bukti: ekstrakLabelBukti(t2, kataKunci, daftarBuktiProyek),
-        };
-        slots.splice(0, 1, slotA, slotB);
+      };
+
+      if (s.peran_alur === "CTA") {
+        // Keep CTA readable: only split into 2 shots (benefit/outcome -> hero product) when >= 2.85s
+        if (dur >= 2.85 && words.length >= 5) {
+          const splitT = snapMidSplit(sMulai + dur * 0.45, sMulai + 1.25, sAkhir - 1.35);
+          if (splitT - sMulai >= 1.2 && sAkhir - splitT >= 1.3) {
+            const wCut = Math.max(
+              1,
+              Math.min(words.length - 1, Math.round(words.length * ((splitT - sMulai) / dur)))
+            );
+            slots.splice(
+              idx,
+              1,
+              buatMidSubSlot(sMulai, splitT, words.slice(0, wCut)),
+              buatMidSubSlot(splitT, sAkhir, words.slice(wCut))
+            );
+          }
+        }
+        continue;
+      }
+
+      if (dur >= 3.7 && words.length >= 7) {
+        const t1 = snapMidSplit(sMulai + dur * 0.34, sMulai + 0.95, sAkhir - 1.9);
+        const t2 = snapMidSplit(sMulai + dur * 0.67, t1 + 0.95, sAkhir - 0.95);
+        if (t1 - sMulai >= 0.92 && t2 - t1 >= 0.92 && sAkhir - t2 >= 0.92) {
+          const w1 = Math.max(1, Math.round(words.length * ((t1 - sMulai) / dur)));
+          const w2 = Math.max(w1 + 1, Math.min(words.length - 1, Math.round(words.length * ((t2 - sMulai) / dur))));
+          slots.splice(
+            idx,
+            1,
+            buatMidSubSlot(sMulai, t1, words.slice(0, w1)),
+            buatMidSubSlot(t1, t2, words.slice(w1, w2)),
+            buatMidSubSlot(t2, sAkhir, words.slice(w2))
+          );
+        }
+      } else if ((dur >= 2.35 && words.length >= 4) || (dur >= 2.75 && words.length >= 2)) {
+        const splitT = snapMidSplit(sMulai + dur * 0.5, sMulai + 0.95, sAkhir - 0.95);
+        if (splitT - sMulai >= 0.92 && sAkhir - splitT >= 0.92) {
+          const wCut = Math.max(
+            1,
+            Math.min(words.length - 1, Math.round(words.length * ((splitT - sMulai) / dur)))
+          );
+          slots.splice(
+            idx,
+            1,
+            buatMidSubSlot(sMulai, splitT, words.slice(0, wCut)),
+            buatMidSubSlot(splitT, sAkhir, words.slice(wCut))
+          );
+        }
       }
     }
   }

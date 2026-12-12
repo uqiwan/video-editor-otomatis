@@ -34,6 +34,8 @@ import type {
   KonfigurasiData,
   LoudnessInfo,
   Rencana,
+  StrategiCta,
+  StrategiHook,
   ValidasiResult,
 } from "./types.js";
 
@@ -64,11 +66,14 @@ function infoProyekDariRencana(rencana: Rencana): InfoProyek {
     daftar_bukti: Array.isArray(prod.daftar_bukti) ? [...prod.daftar_bukti] : [],
     hook_text: prod.hook_text || null,
     cta_text: prod.cta_text || null,
+    cta_alasan: prod.cta_alasan || null,
     bahasa: null,
     pengaturan: { ...(rencana.pengaturan || {}) },
     sumber_config: null,
     preset: prod.preset || null,
     hook_varian: Array.isArray(prod.hook_varian) ? [...prod.hook_varian] : [],
+    strategi_hook: prod.strategi_hook || null,
+    strategi_cta: prod.strategi_cta || null,
   };
 }
 
@@ -127,17 +132,46 @@ export function rehitungTimelineSlot(rencana: Rencana, cfg: KonfigurasiData): vo
   if ("hook_aktif" in ovLama) cfgLokal.hook_text_aktif = Boolean(ovLama.hook_aktif);
   if ("cta_aktif" in ovLama) cfgLokal.cta_aktif = Boolean(ovLama.cta_aktif);
   if ("subtitle_aktif" in ovLama) cfgLokal.subtitle_aktif = Boolean(ovLama.subtitle_aktif);
+  if ("progress_bar_aktif" in ovLama) cfgLokal.retention_progress_bar = Boolean(ovLama.progress_bar_aktif);
+  if ("proof_callout_aktif" in ovLama) cfgLokal.retention_proof_callout = Boolean(ovLama.proof_callout_aktif);
+  if ("cta_alasan_aktif" in ovLama) cfgLokal.cta_alasan_aktif = Boolean(ovLama.cta_alasan_aktif);
+  if (ovLama.cta_gaya_visual) cfgLokal.cta_gaya_visual = ovLama.cta_gaya_visual;
   if (ovLama.hook_warna_tekanan) cfgLokal.hook_warna_tekanan = ovLama.hook_warna_tekanan;
+  if (ovLama.hook_animasi_mode) cfgLokal.hook_animasi_mode = ovLama.hook_animasi_mode;
+  if (ovLama.hook_gaya_teks) cfgLokal.hook_gaya_teks = ovLama.hook_gaya_teks;
+  if (ovLama.strategi_hook) {
+    cfgLokal.strategi_hook = ovLama.strategi_hook;
+    info.strategi_hook = ovLama.strategi_hook;
+  }
+  if (ovLama.strategi_cta) {
+    cfgLokal.strategi_cta = ovLama.strategi_cta;
+    info.strategi_cta = ovLama.strategi_cta;
+  }
+  if (typeof ovLama.subtitle_ukuran_font === "number") {
+    cfgLokal.subtitle_ukuran_font = ovLama.subtitle_ukuran_font;
+  }
+  if (ovLama.subtitle_posisi) cfgLokal.subtitle_posisi = ovLama.subtitle_posisi;
+  if (ovLama.font_gaya) cfgLokal.font_gaya = ovLama.font_gaya;
+  if (typeof ovLama.watermark_text === "string") cfgLokal.watermark_text = ovLama.watermark_text;
+  if (ovLama.watermark_posisi) cfgLokal.watermark_posisi = ovLama.watermark_posisi;
+  if (typeof ovLama.watermark_opasitas === "number") cfgLokal.watermark_opasitas = ovLama.watermark_opasitas;
 
   const ovBaru = hitungRencanaOverlay(info, slots, durAudio, cfgLokal);
   if (ovLama.bgm_file) ovBaru.bgm_file = ovLama.bgm_file;
+  if (typeof ovLama.bgm_start_offset === "number") ovBaru.bgm_start_offset = ovLama.bgm_start_offset;
   if (
     (ovLama.cta_jenis === "keranjang" || ovLama.cta_jenis === "follow") &&
     ovLama.cta_sumber === "manual"
   ) {
     ovBaru.cta_jenis = ovLama.cta_jenis;
     ovBaru.cta_sumber = "manual";
-    if (ovBaru.cta_jenis === "follow") ovBaru.cta_posisi_kiri = false;
+    if (ovBaru.cta_jenis === "follow") {
+      ovBaru.cta_posisi_kiri = false;
+      ovBaru.cta_instruksi_text = "FOLLOW UNTUK REKOMENDASI";
+    } else {
+      ovBaru.cta_posisi_kiri = true;
+      ovBaru.cta_instruksi_text = "CEK KERANJANG KIRI BAWAH";
+    }
   }
   rencana.overlay = ovBaru;
 
@@ -207,6 +241,199 @@ export function validasiSinkronDanAlur(rencana: Rencana): ValidasiResult {
     });
   }
 
+  const hookSlots = slots.filter((s) => s.peran_alur === "Hook");
+  const hookDur = hookSlots.reduce((acc, s) => acc + Number(s.durasi || 0), 0);
+  const strategiHook: StrategiHook =
+    (ov?.strategi_hook as StrategiHook) ||
+    ((rencana.produk as any)?.strategi_hook as StrategiHook) ||
+    (rencana.pengaturan?.strategi_hook as StrategiHook) ||
+    "auto";
+  let hookSkor = 0;
+  const hookCatatan: string[] = [];
+
+  if (hookSlots.length >= 2) {
+    hookSkor += 25;
+  } else if (hookSlots.length === 1 && hookDur <= 1.8) {
+    hookSkor += 18;
+  } else {
+    hookCatatan.push("Hook terlalu panjang tanpa pergantian klip (disarankan <= 1.5d atau >= 2 klip pembuka).");
+  }
+
+  if (hookSlots.length >= 2) {
+    const sameVid = hookSlots[0].video_id === hookSlots[1].video_id;
+    const sameShot =
+      hookSlots[0].jenis_bidikan && hookSlots[0].jenis_bidikan === hookSlots[1].jenis_bidikan;
+    if (!sameVid && !sameShot) {
+      hookSkor += 25;
+    } else if (!sameVid || !sameShot) {
+      hookSkor += 16;
+      hookCatatan.push("Kontras pembuka bisa ditingkatkan dengan beda sumber klip dan tipe bidikan.");
+    } else {
+      hookSkor += 6;
+      hookCatatan.push("Dua adegan pembuka memakai sumber video & tipe bidikan yang sama.");
+    }
+  } else if (hookSlots.length === 1) {
+    hookSkor += 12;
+  }
+
+  const gerakAwal = Number(hookSlots[0]?.skor?.gerakan ?? 0.5);
+  if (gerakAwal >= 0.45) {
+    hookSkor += 25;
+  } else if (gerakAwal >= 0.3) {
+    hookSkor += 15;
+    hookCatatan.push("Gerakan klip pertama agak tenang; pertimbangkan klip aksi/pemakaian.");
+  } else {
+    hookSkor += 5;
+    hookCatatan.push("Klip pembuka terlalu statis.");
+  }
+
+  const hookText = String(ov?.hook_text || "").trim();
+  const hookKata = hookText ? hookText.split(/\s+/).filter(Boolean).length : 0;
+  if (ov?.hook_aktif && hookKata >= 2 && hookKata <= 8) {
+    hookSkor += 25;
+  } else if (ov?.hook_aktif && hookKata > 0) {
+    hookSkor += 14;
+    hookCatatan.push("Judul pembuka idealnya 2-8 kata singkat agar terbaca dalam sekejap.");
+  } else {
+    hookCatatan.push("Judul pembuka nonaktif atau belum terisi.");
+  }
+
+  const hookStatus: "kuat" | "cukup" | "lemah" =
+    hookSkor >= 80 ? "kuat" : hookSkor >= 55 ? "cukup" : "lemah";
+
+  const durs = slots.map((s) => Math.max(0.1, Number(s.durasi || 0)));
+  const avgCut = durs.length ? durs.reduce((a, b) => a + b, 0) / durs.length : 0;
+  const maxCut = durs.length ? Math.max(...durs) : 0;
+  let retSkor = 0;
+  const retCatatan: string[] = [];
+
+  if (avgCut <= 1.8) {
+    retSkor += 30;
+  } else if (avgCut <= 2.3) {
+    retSkor += 24;
+  } else if (avgCut <= 2.9) {
+    retSkor += 16;
+    retCatatan.push(`Rata-rata durasi klip ${avgCut.toFixed(1)}d; lebih cepat (< 2.2d) lebih menjaga atensi.`);
+  } else {
+    retSkor += 8;
+    retCatatan.push(`Tempo cut terlalu lambat (${avgCut.toFixed(1)}d/klip); pertimbangkan micro-cut.`);
+  }
+
+  if (maxCut <= 2.6) {
+    retSkor += 20;
+  } else if (maxCut <= 3.3) {
+    retSkor += 14;
+  } else {
+    retSkor += 6;
+    retCatatan.push(`Ada klip statis terlalu lama (${maxCut.toFixed(1)}d).`);
+  }
+
+  let samePairs = 0;
+  for (let i = 1; i < slots.length; i++) {
+    if (
+      slots[i].video_id === slots[i - 1].video_id &&
+      slots[i].jenis_bidikan === slots[i - 1].jenis_bidikan
+    ) {
+      samePairs++;
+    }
+  }
+  if (samePairs === 0) {
+    retSkor += 20;
+  } else if (samePairs === 1) {
+    retSkor += 14;
+  } else {
+    retSkor += 6;
+    retCatatan.push(`${samePairs} transisi memakai video & tipe bidikan yang sama berturut-turut.`);
+  }
+
+  if (ov?.subtitle_aktif) {
+    retSkor += 7;
+  } else {
+    retCatatan.push("Subtitle karaoke nonaktif; penonton tanpa suara bisa kehilangan konteks.");
+  }
+  if (ov?.progress_bar_aktif) retSkor += 4;
+  if (ov?.proof_callout_aktif) retSkor += 4;
+
+  if (outro <= 0.1) {
+    retSkor += 15;
+  } else if (outro <= 0.6) {
+    retSkor += 10;
+  } else {
+    retSkor += 4;
+    retCatatan.push(`Frame beku di akhir ${outro.toFixed(1)}d rawan drop-off sebelum CTA.`);
+  }
+
+  const retStatus: "sangat_tinggi" | "tinggi" | "cukup" | "rendah" =
+    retSkor >= 85 ? "sangat_tinggi" : retSkor >= 70 ? "tinggi" : retSkor >= 50 ? "cukup" : "rendah";
+
+  // CTA Quality & Relevance Audit (0-100)
+  let ctaSkor = 0;
+  const ctaCatatan: string[] = [];
+  const ctaSlots = slots.filter((s) => s.peran_alur === "CTA");
+  const lastSlot = ctaSlots[ctaSlots.length - 1] || slots[slots.length - 1];
+  const ctaGabung = [
+    String(ov?.cta_text || ""),
+    String(ov?.cta_instruksi_text || ""),
+    ...ctaSlots.map((s) => String(s.teks_asli || "")),
+  ]
+    .join(" ")
+    .toLowerCase();
+  const instruksiJelas =
+    Boolean(ov?.cta_aktif) &&
+    /\b(cek|klik|tap|pencet|pilih|checkout|follow|ikuti|simpan|keranjang|kiri|bawah)\b/i.test(ctaGabung);
+  const alasanTerdeteksi = Boolean(
+    ov?.cta_aktif &&
+      ov?.cta_alasan_aktif !== false &&
+      String(ov?.cta_alasan_text || "").trim().length >= 6
+  );
+  const plat = String(rencana.pengaturan?.platform_target || "tiktok");
+  const selarasPlatform =
+    !ov?.cta_aktif ||
+    ((plat === "tiktok" || plat === "shopee") && ov?.cta_jenis === "keranjang") ||
+    ((plat === "reels" || plat === "shorts") && ov?.cta_jenis === "follow");
+
+  if (!ov?.cta_aktif) {
+    ctaCatatan.push("Ajakan akhir (CTA) sedang nonaktif.");
+  } else {
+    ctaSkor += instruksiJelas ? 25 : 10;
+    if (!instruksiJelas) ctaCatatan.push("Instruksi aksi CTA kurang spesifik (cantumkan cek/tap keranjang atau follow).");
+
+    ctaSkor += alasanTerdeteksi ? 25 : 8;
+    if (!alasanTerdeteksi) ctaCatatan.push("Tambahkan alasan/manfaat agar penonton merasa ajakan relevan bagi mereka.");
+
+    const durCta = Math.max(0, Number(ov.cta_akhir || 0) - Number(ov.cta_mulai || 0));
+    if (durCta >= 1.6 && durCta <= 4.2 && outro <= 0.6) {
+      ctaSkor += 20;
+    } else if (durCta >= 1.1) {
+      ctaSkor += 12;
+      ctaCatatan.push(`Durasi CTA ${durCta.toFixed(1)}d kurang ideal; targetkan 1.8d-3.5d tanpa frame beku.`);
+    } else {
+      ctaSkor += 5;
+      ctaCatatan.push("Durasi CTA terlalu singkat untuk terbaca nyaman.");
+    }
+
+    const focusY = lastSlot?.focus_y;
+    const kejelasanCta = Number(lastSlot?.skor?.kejelasan ?? 0.6);
+    if ((focusY == null || focusY <= 0.66) && kejelasanCta >= 0.45) {
+      ctaSkor += 15;
+    } else {
+      ctaSkor += 6;
+      ctaCatatan.push("Fokus visual slot CTA terlalu rendah atau kurang tajam; rawan tertutup kartu bawah.");
+    }
+
+    const firstCtaIdx = ctaSlots.length ? slots.indexOf(ctaSlots[0]) : slots.length - 1;
+    const prevSlot = firstCtaIdx > 0 ? slots[firstCtaIdx - 1] : null;
+    const freshCtaCut = !prevSlot || !lastSlot || prevSlot.video_id !== lastSlot.video_id;
+    if (selarasPlatform && freshCtaCut) {
+      ctaSkor += 15;
+    } else {
+      ctaSkor += selarasPlatform ? 9 : 6;
+      if (!selarasPlatform) ctaCatatan.push(`Jenis CTA '${ov.cta_jenis}' kurang selaras dengan platform '${plat}'.`);
+    }
+  }
+  const ctaStatus: "kuat" | "cukup" | "lemah" =
+    ctaSkor >= 80 ? "kuat" : ctaSkor >= 55 ? "cukup" : "lemah";
+
   return {
     sinkron,
     selisih_detik: Number(selisih.toFixed(4)),
@@ -215,6 +442,27 @@ export function validasiSinkronDanAlur(rencana: Rencana): ValidasiResult {
     outro_detik: Number(outro.toFixed(4)),
     durasi_video_total: Number(durTotalOv.toFixed(4)),
     peringatan_alur: peringatan,
+    hook_audit: {
+      skor: hookSkor,
+      status: hookStatus,
+      catatan: hookCatatan,
+      strategi: strategiHook,
+    },
+    retensi_audit: {
+      skor: retSkor,
+      status: retStatus,
+      rata_durasi_cut: Number(avgCut.toFixed(2)),
+      maks_durasi_cut: Number(maxCut.toFixed(2)),
+      catatan: retCatatan,
+    },
+    cta_audit: {
+      skor: ctaSkor,
+      status: ctaStatus,
+      alasan_terdeteksi: alasanTerdeteksi,
+      instruksi_jelas: instruksiJelas,
+      selaras_platform: selarasPlatform,
+      catatan: ctaCatatan,
+    },
   };
 }
 
@@ -370,11 +618,28 @@ export function perbaruiOverlayRencana(
   params: {
     hookText?: string | null;
     ctaText?: string | null;
+    ctaAlasan?: string | null;
+    ctaAlasanAktif?: boolean | null;
+    strategiCta?: string | null;
+    ctaGayaVisual?: string | null;
     ctaJenis?: string | null;
     hookAktif?: boolean | null;
     ctaAktif?: boolean | null;
     subtitleAktif?: boolean | null;
+    subtitleUkuranFont?: number | null;
+    subtitlePosisi?: string | null;
+    fontGaya?: string | null;
+    watermarkText?: string | null;
+    watermarkPosisi?: string | null;
+    bgmAktif?: boolean | null;
+    bgmVolume?: number | null;
+    sfxAktif?: boolean | null;
+    progressBarAktif?: boolean | null;
+    proofCalloutAktif?: boolean | null;
     hookWarnaTekanan?: string | null;
+    hookAnimasiMode?: string | null;
+    hookGayaTeks?: string | null;
+    strategiHook?: string | null;
     modeBingkai?: string | null;
   }
 ): Rencana {
@@ -391,6 +656,34 @@ export function perbaruiOverlayRencana(
     const bersihC = params.ctaText.trim();
     rencana.produk.cta_text = bersihC || null;
   }
+  if (params.ctaAlasan !== undefined && params.ctaAlasan !== null) {
+    const bersihA = params.ctaAlasan.trim();
+    rencana.produk.cta_alasan = bersihA || null;
+    rencana.pengaturan.cta_alasan_default = bersihA;
+    cfgAktif.cta_alasan_default = bersihA;
+  }
+  if (params.ctaAlasanAktif !== undefined && params.ctaAlasanAktif !== null) {
+    rencana.overlay!.cta_alasan_aktif = Boolean(params.ctaAlasanAktif);
+    rencana.pengaturan.cta_alasan_aktif = Boolean(params.ctaAlasanAktif);
+    cfgAktif.cta_alasan_aktif = Boolean(params.ctaAlasanAktif);
+  }
+  if (
+    params.strategiCta === "auto" ||
+    params.strategiCta === "urgensi_promo" ||
+    params.strategiCta === "manfaat_langsung" ||
+    params.strategiCta === "jaminan_kualitas" ||
+    params.strategiCta === "sosial_follow"
+  ) {
+    rencana.overlay!.strategi_cta = params.strategiCta as StrategiCta;
+    rencana.pengaturan.strategi_cta = params.strategiCta;
+    (rencana.produk as any).strategi_cta = params.strategiCta;
+    cfgAktif.strategi_cta = params.strategiCta as StrategiCta;
+  }
+  if (params.ctaGayaVisual === "dual_card" || params.ctaGayaVisual === "pill_minimal") {
+    rencana.overlay!.cta_gaya_visual = params.ctaGayaVisual;
+    rencana.pengaturan.cta_gaya_visual = params.ctaGayaVisual;
+    cfgAktif.cta_gaya_visual = params.ctaGayaVisual;
+  }
   if (params.hookAktif !== undefined && params.hookAktif !== null) {
     rencana.overlay!.hook_aktif = Boolean(params.hookAktif);
     rencana.pengaturan.hook_text_aktif = Boolean(params.hookAktif);
@@ -403,9 +696,108 @@ export function perbaruiOverlayRencana(
     rencana.overlay!.subtitle_aktif = Boolean(params.subtitleAktif);
     rencana.pengaturan.subtitle_aktif = Boolean(params.subtitleAktif);
   }
+  if (params.subtitleUkuranFont !== undefined && params.subtitleUkuranFont !== null) {
+    const sz = Math.max(36, Math.min(80, Math.round(Number(params.subtitleUkuranFont))));
+    if (Number.isFinite(sz)) {
+      rencana.overlay!.subtitle_ukuran_font = sz;
+      rencana.pengaturan.subtitle_ukuran_font = sz;
+      cfgAktif.subtitle_ukuran_font = sz;
+    }
+  }
+  if (
+    params.subtitlePosisi === "bawah" ||
+    params.subtitlePosisi === "standar" ||
+    params.subtitlePosisi === "agak_atas"
+  ) {
+    rencana.overlay!.subtitle_posisi = params.subtitlePosisi;
+    rencana.pengaturan.subtitle_posisi = params.subtitlePosisi;
+    cfgAktif.subtitle_posisi = params.subtitlePosisi;
+  }
+  if (
+    params.fontGaya === "tebal_modern" ||
+    params.fontGaya === "rounded" ||
+    params.fontGaya === "minimalis"
+  ) {
+    rencana.overlay!.font_gaya = params.fontGaya;
+    rencana.pengaturan.font_gaya = params.fontGaya;
+    cfgAktif.font_gaya = params.fontGaya;
+  }
+  if (params.watermarkText !== undefined && params.watermarkText !== null) {
+    const cleanWm = String(params.watermarkText)
+      .replace(/[\r\n\t\0<>]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 32);
+    rencana.overlay!.watermark_text = cleanWm;
+    rencana.pengaturan.watermark_text = cleanWm;
+    cfgAktif.watermark_text = cleanWm;
+  }
+  if (
+    params.watermarkPosisi === "kiri_atas" ||
+    params.watermarkPosisi === "kanan_atas" ||
+    params.watermarkPosisi === "bawah_kanan"
+  ) {
+    rencana.overlay!.watermark_posisi = params.watermarkPosisi;
+    rencana.pengaturan.watermark_posisi = params.watermarkPosisi;
+    cfgAktif.watermark_posisi = params.watermarkPosisi;
+  }
+  if (params.bgmAktif !== undefined && params.bgmAktif !== null) {
+    rencana.pengaturan.bgm_aktif = Boolean(params.bgmAktif);
+    cfgAktif.bgm_aktif = Boolean(params.bgmAktif);
+  }
+  if (params.bgmVolume !== undefined && params.bgmVolume !== null) {
+    const bv = Number(params.bgmVolume);
+    if (Number.isFinite(bv)) {
+      const clamped = Math.max(0.05, Math.min(0.6, bv));
+      rencana.pengaturan.bgm_volume = clamped;
+      cfgAktif.bgm_volume = clamped;
+    }
+  }
+  if (params.sfxAktif !== undefined && params.sfxAktif !== null) {
+    rencana.pengaturan.sfx_aktif = Boolean(params.sfxAktif);
+    cfgAktif.sfx_aktif = Boolean(params.sfxAktif);
+  }
+  if (params.progressBarAktif !== undefined && params.progressBarAktif !== null) {
+    rencana.overlay!.progress_bar_aktif = Boolean(params.progressBarAktif);
+    rencana.pengaturan.retention_progress_bar = Boolean(params.progressBarAktif);
+    cfgAktif.retention_progress_bar = Boolean(params.progressBarAktif);
+  }
+  if (params.proofCalloutAktif !== undefined && params.proofCalloutAktif !== null) {
+    rencana.overlay!.proof_callout_aktif = Boolean(params.proofCalloutAktif);
+    rencana.pengaturan.retention_proof_callout = Boolean(params.proofCalloutAktif);
+    cfgAktif.retention_proof_callout = Boolean(params.proofCalloutAktif);
+  }
   if (params.hookWarnaTekanan === "kuning" || params.hookWarnaTekanan === "merah") {
     rencana.overlay!.hook_warna_tekanan = params.hookWarnaTekanan;
     rencana.pengaturan.hook_warna_tekanan = params.hookWarnaTekanan;
+  }
+  if (
+    params.hookAnimasiMode === "instant_pop" ||
+    params.hookAnimasiMode === "ketik_cepat" ||
+    params.hookAnimasiMode === "statis"
+  ) {
+    rencana.overlay!.hook_animasi_mode = params.hookAnimasiMode;
+    rencana.pengaturan.hook_animasi_mode = params.hookAnimasiMode;
+    cfgAktif.hook_animasi_mode = params.hookAnimasiMode;
+  }
+  if (params.hookGayaTeks === "box_kontras" || params.hookGayaTeks === "outline") {
+    rencana.overlay!.hook_gaya_teks = params.hookGayaTeks;
+    rencana.pengaturan.hook_gaya_teks = params.hookGayaTeks;
+    cfgAktif.hook_gaya_teks = params.hookGayaTeks;
+  }
+  if (
+    params.strategiHook === "auto" ||
+    params.strategiHook === "pain_callout" ||
+    params.strategiHook === "larangan" ||
+    params.strategiHook === "bukti_ekstrem" ||
+    params.strategiHook === "curiosity_gap" ||
+    params.strategiHook === "before_after" ||
+    params.strategiHook === "value_anchor"
+  ) {
+    rencana.overlay!.strategi_hook = params.strategiHook;
+    rencana.pengaturan.strategi_hook = params.strategiHook;
+    (rencana.produk as any).strategi_hook = params.strategiHook;
+    cfgAktif.strategi_hook = params.strategiHook;
   }
   if (params.ctaJenis === "keranjang" || params.ctaJenis === "follow") {
     rencana.overlay!.cta_jenis = params.ctaJenis;
@@ -494,10 +886,15 @@ function kunciCachePotongan(params: {
   focusY: number;
   kecemerlangan: number;
   variasiUlang: string;
+  slotIdx: number;
+  peranAlur: string | null;
+  arahZoom: "in" | "out";
+  kekuatanZoom: number;
   cfg: KonfigurasiData;
   useVideoToolbox: boolean;
 }): string {
   const st = fs.existsSync(params.videoPath) ? fs.statSync(params.videoPath) : null;
+  const isHook = params.peranAlur === "Hook";
   const payload = JSON.stringify({
     vp: path.resolve(params.videoPath),
     size: st?.size || 0,
@@ -509,9 +906,22 @@ function kunciCachePotongan(params: {
     fy: Number(params.focusY.toFixed(2)),
     br: Number(params.kecemerlangan.toFixed(2)),
     vu: params.variasiUlang,
+    pa: params.peranAlur || "",
+    s0: isHook && params.slotIdx === 0 ? 1 : 0,
+    az: params.arahZoom,
+    kz: isHook
+      ? Number(params.kekuatanZoom.toFixed(3))
+      : params.cfg.zoom_halus
+        ? Number((params.kekuatanZoom || params.cfg.zoom_maks || 0.1).toFixed(3))
+        : 0,
+    zh: Boolean(params.cfg.zoom_halus),
+    psl: Number((params.cfg.pacing_speed_lift || 1).toFixed(2)),
+    hsb: isHook && params.slotIdx === 0 ? Number(params.cfg.hook_speed_boost.toFixed(2)) : 1,
+    hvp: isHook ? Boolean(params.cfg.hook_visual_pop) : false,
     w: params.cfg.lebar,
     h: params.cfg.tinggi,
     fps: params.cfg.fps,
+    rq: params.cfg.render_quality_preset || "standar_1080p",
     mb: params.cfg.mode_bingkai,
     hdr: params.cfg.hdr_ke_sdr,
     wc: params.cfg.warna_konsisten,
@@ -523,10 +933,22 @@ function kunciCachePotongan(params: {
 function rantaiSlowmo(
   faktor: number,
   variasiUlang: string,
+  slotIdx: number,
+  peranAlur: string | null,
   cfg: KonfigurasiData
 ): string {
   if (variasiUlang === "speed_115" && faktor <= 1.05) {
     return "setpts=PTS/1.15,";
+  }
+  if (peranAlur === "Hook" && slotIdx === 0 && faktor <= 1.05 && cfg.hook_speed_boost > 1.01) {
+    return `setpts=PTS/${cfg.hook_speed_boost.toFixed(2)},`;
+  }
+  if (
+    (peranAlur === "Masalah" || peranAlur === "Solusi") &&
+    faktor <= 1.01 &&
+    (cfg.pacing_speed_lift || 1) > 1.01
+  ) {
+    return `setpts=PTS/${cfg.pacing_speed_lift.toFixed(2)},`;
   }
   if (faktor <= 1.001) return "";
   if (cfg.mode_slowmo === "interpolasi") {
@@ -562,6 +984,10 @@ async function renderPotongan(params: {
   focusY: number;
   kecemerlangan: number;
   variasiUlang: string;
+  slotIdx: number;
+  peranAlur: string | null;
+  arahZoom: "in" | "out";
+  kekuatanZoom: number;
   outPath: string;
   cfg: KonfigurasiData;
   infoVideo: InfoVideo;
@@ -575,6 +1001,10 @@ async function renderPotongan(params: {
     focusY,
     kecemerlangan,
     variasiUlang,
+    slotIdx,
+    peranAlur,
+    arahZoom,
+    kekuatanZoom,
     outPath,
     cfg,
     infoVideo,
@@ -584,8 +1014,9 @@ async function renderPotongan(params: {
   const enc = await pilihEncoderVideo(cfg);
   const jumlahFrame = Math.max(1, Math.round(butuhDetik * cfg.fps));
   const stopDur = Math.max(10, Math.floor(butuhDetik) + 5);
-  const slowmo = rantaiSlowmo(faktor, variasiUlang, cfg);
+  const slowmo = rantaiSlowmo(faktor, variasiUlang, slotIdx, peranAlur, cfg);
   const modeBingkai = String(cfg.mode_bingkai || "crop").toLowerCase();
+  const isHook = peranAlur === "Hook";
 
   // Real HDR-to-SDR tone mapping when iPhone/HDR footage is detected
   const hdrPrefix =
@@ -593,9 +1024,15 @@ async function renderPotongan(params: {
       ? "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p,"
       : "";
 
-  // Subtle affiliate color harmonization
+  // Hook & CTA Hero shots get crisp pop while keeping affiliate color consistency
   let colorFilter = "";
-  if (cfg.warna_konsisten) {
+  if (isHook && cfg.hook_visual_pop) {
+    const brightAdj = kecemerlangan < 0.44 ? 0.05 : kecemerlangan > 0.82 ? -0.02 : 0.02;
+    colorFilter = `,eq=contrast=1.08:saturation=1.10:brightness=${brightAdj.toFixed(2)},unsharp=5:5:0.75:5:5:0.0`;
+  } else if (peranAlur === "CTA" && cfg.warna_konsisten) {
+    const brightAdj = kecemerlangan < 0.44 ? 0.04 : kecemerlangan > 0.82 ? -0.02 : 0.015;
+    colorFilter = `,eq=contrast=1.05:saturation=1.07:brightness=${brightAdj.toFixed(2)},unsharp=5:5:0.45:5:5:0.0`;
+  } else if (cfg.warna_konsisten) {
     const brightAdj = kecemerlangan < 0.44 ? 0.04 : kecemerlangan > 0.82 ? -0.03 : 0.01;
     colorFilter = `,eq=contrast=1.04:saturation=1.06:brightness=${brightAdj.toFixed(2)}`;
   }
@@ -630,7 +1067,15 @@ async function renderPotongan(params: {
     return;
   }
 
-  const effZoom = variasiUlang === "zoom_ketat" ? 0.14 : 0;
+  const hookZoom = isHook
+    ? Math.max(0.08, Math.min(0.24, kekuatanZoom || cfg.zoom_hook || 0.18))
+    : 0;
+  const smoothZoom =
+    !isHook && cfg.zoom_halus
+      ? Math.max(0.06, Math.min(0.14, kekuatanZoom || cfg.zoom_maks || 0.1))
+      : 0;
+  const effZoom =
+    hookZoom > 0 ? hookZoom : variasiUlang === "zoom_ketat" ? 0.14 : smoothZoom;
   const w0 = effZoom > 0 ? Math.round((cfg.lebar * (1 + effZoom)) / 2) * 2 : cfg.lebar;
   const h0 = effZoom > 0 ? Math.round((cfg.tinggi * (1 + effZoom)) / 2) * 2 : cfg.tinggi;
 
@@ -649,7 +1094,25 @@ async function renderPotongan(params: {
     "setsar=1",
     `tpad=stop_mode=clone:stop_duration=${stopDur}`,
   ];
-  if (effZoom > 0) vfParts.push(`crop=${cfg.lebar}:${cfg.tinggi}`);
+  if (isHook && effZoom > 0) {
+    const durSnap = Math.min(0.45, Math.max(0.25, butuhDetik * 0.55));
+    const easeOut = `1-pow(1-min(t/${durSnap.toFixed(2)}\\,1)\\,3)`;
+    const factorExpr = slotIdx === 0 || arahZoom === "out" ? `(${easeOut})` : `(1-(${easeOut}))`;
+    vfParts.push(
+      `crop='w=${cfg.lebar}+(${w0}-${cfg.lebar})*${factorExpr}:h=${cfg.tinggi}+(${h0}-${cfg.tinggi})*${factorExpr}:x=(iw-ow)/2:y=(ih-oh)/2'`,
+      `scale=${cfg.lebar}:${cfg.tinggi}:flags=bilinear`
+    );
+  } else if (cfg.zoom_halus && smoothZoom > 0) {
+    const durSeg = Math.max(0.5, butuhDetik).toFixed(2);
+    const linT = `min(t/${durSeg}\\,1)`;
+    const factorExpr = arahZoom === "out" ? `(${linT})` : `(1-(${linT}))`;
+    vfParts.push(
+      `crop='w=${cfg.lebar}+(${w0}-${cfg.lebar})*${factorExpr}:h=${cfg.tinggi}+(${h0}-${cfg.tinggi})*${factorExpr}:x=(iw-ow)/2:y=(ih-oh)/2'`,
+      `scale=${cfg.lebar}:${cfg.tinggi}:flags=bilinear`
+    );
+  } else if (effZoom > 0) {
+    vfParts.push(`crop=${cfg.lebar}:${cfg.tinggi}`);
+  }
   if (colorFilter) vfParts.push(colorFilter.replace(/^,/, ""));
   vfParts.push("setsar=1", "format=yuv420p");
   const vf = vfParts.join(",");
@@ -681,17 +1144,24 @@ function pilihTitikSfxTransisi(
   for (let i = 1; i < slots.length; i++) {
     const sCur = slots[i];
     const sPrev = slots[i - 1];
+    const roleShift = Boolean(sCur.peran_alur && sPrev.peran_alur && sCur.peran_alur !== sPrev.peran_alur);
     const isPadat = Boolean(sCur.padat || sPrev.padat || Number(sCur.durasi) < 1.8);
     let vol: number;
-    if (isPadat) {
+    if (roleShift) {
+      hitungPadat = 0;
+      vol = Math.min(0.65, cfg.volume_sfx_transisi * 1.05);
+    } else if (isPadat) {
       hitungPadat++;
-      if (cfg.sfx_padat_interval > 1 && hitungPadat % cfg.sfx_padat_interval === 1) {
+      if (!(i === 1 && sCur.peran_alur === "Hook") && cfg.sfx_padat_interval > 1 && hitungPadat % cfg.sfx_padat_interval === 1) {
         continue;
       }
       vol = cfg.volume_sfx_transisi * cfg.sfx_padat_skala_volume;
     } else {
       hitungPadat = 0;
       vol = cfg.volume_sfx_transisi;
+    }
+    if (i === 1 && sCur.peran_alur === "Hook") {
+      vol = Math.min(0.65, vol * 1.25);
     }
     titik.push({
       waktu: Number(sCur.mulai),
@@ -768,6 +1238,10 @@ export async function rakitDariRencana(params: {
           focusY,
           kecemerlangan,
           variasiUlang,
+          slotIdx: i,
+          peranAlur: s.peran_alur ?? null,
+          arahZoom: s.arah_zoom || (i % 2 === 0 ? "out" : "in"),
+          kekuatanZoom: Number(s.kekuatan_zoom || 0),
           cfg,
           useVideoToolbox: enc.useVideoToolbox,
         });
@@ -791,6 +1265,10 @@ export async function rakitDariRencana(params: {
             focusY,
             kecemerlangan,
             variasiUlang,
+            slotIdx: i,
+            peranAlur: s.peran_alur ?? null,
+            arahZoom: s.arah_zoom || (i % 2 === 0 ? "out" : "in"),
+            kekuatanZoom: Number(s.kekuatan_zoom || 0),
             outPath: outP,
             cfg,
             infoVideo: iv,
@@ -812,27 +1290,45 @@ export async function rakitDariRencana(params: {
       "utf8"
     );
 
+    const sfxAktif = cfg.sfx_aktif !== false;
     const { sfxAwal } = await buatSfx(folderProyek, FOLDER_UTAMA);
     const sfxTransAll = await kumpulkanSfxTransisi(folderProyek, FOLDER_UTAMA);
-    const { sfxKetik, sfxTing } = await siapkanSfxOverlay(folderProyek, FOLDER_UTAMA);
+    const { sfxKetik, sfxTing, sfxHookPop } = await siapkanSfxOverlay(folderProyek, FOLDER_UTAMA);
 
-    let bgmPath = bgmOverride || overlayInfo.bgm_file || cariBgm(folderProyek, cfg);
+    let bgmPath =
+      cfg.bgm_aktif === false
+        ? null
+        : bgmOverride || overlayInfo.bgm_file || cariBgm(folderProyek, cfg);
     if (bgmPath && !fs.existsSync(bgmPath)) bgmPath = null;
 
     let assFilename: string | null = null;
-    if (overlayInfo.subtitle_aktif || (overlayInfo.hook_aktif && overlayInfo.hook_text && cfg.hook_animasi_ketik)) {
+    const hasProofAss = Boolean(
+      overlayInfo.proof_callout_aktif && (overlayInfo.proof_callouts || []).length > 0
+    );
+    const hasCtaReasonAss = Boolean(
+      overlayInfo.cta_aktif &&
+        overlayInfo.cta_alasan_aktif !== false &&
+        overlayInfo.cta_alasan_text &&
+        (overlayInfo.cta_gaya_visual || cfg.cta_gaya_visual) !== "pill_minimal"
+    );
+    if (
+      overlayInfo.subtitle_aktif ||
+      hasProofAss ||
+      hasCtaReasonAss ||
+      (overlayInfo.hook_aktif && overlayInfo.hook_text && cfg.hook_animasi_ketik)
+    ) {
       const assPath = path.join(folderTemp, "subtitles.ass");
       if (bangunFileAss(slots, cfg, assPath, overlayInfo)) {
         assFilename = "subtitles.ass";
       }
     }
 
-    const titik = pilihTitikSfxTransisi(slots, sfxTransAll.length, cfg);
+    const titik = sfxAktif ? pilihTitikSfxTransisi(slots, sfxTransAll.length, cfg) : [];
     const ketikTimings =
-      overlayInfo.hook_aktif && (overlayInfo.hook_ketik_timings || []).length
+      sfxAktif && overlayInfo.hook_aktif && (overlayInfo.hook_ketik_timings || []).length
         ? overlayInfo.hook_ketik_timings.slice(0, 12)
         : [];
-    const ctaTingWaktu = overlayInfo.cta_aktif ? Number(overlayInfo.cta_mulai || 0) : null;
+    const ctaTingWaktu = sfxAktif && overlayInfo.cta_aktif ? Number(overlayInfo.cta_mulai || 0) : null;
 
     const cmd: string[] = [
       "-y",
@@ -844,9 +1340,10 @@ export async function rakitDariRencana(params: {
       "daftar.txt",
       "-i",
       fileAudio,
-      "-i",
-      path.resolve(sfxAwal),
     ];
+    if (sfxAktif) {
+      cmd.push("-i", path.resolve(sfxAwal));
+    }
 
     const audioParts: string[] = [];
     const apad = outroDetik > 0.01 ? `,apad=pad_dur=${(outroDetik + 0.05).toFixed(3)}` : "";
@@ -863,79 +1360,98 @@ export async function rakitDariRencana(params: {
       audioParts.push("[voice_base]anull[voice]");
     }
     const labelMix = ["[voice]"];
-    audioParts.push(
-      `[2:a]aformat=sample_rates=44100:channel_layouts=stereo,volume=${cfg.volume_sfx_awal}[sa]`
-    );
-    labelMix.push("[sa]");
+    let nextInp = 2;
 
-    let nextInp = 3;
-
-    const perSfxIdx = new Map<number, Array<{ ti: number; waktu: number; volume: number }>>();
-    titik.forEach((item, ti) => {
-      const list = perSfxIdx.get(item.sfxIdx) || [];
-      list.push({ ti, waktu: item.waktu, volume: item.volume });
-      perSfxIdx.set(item.sfxIdx, list);
-    });
-    for (const [sfxI, list] of perSfxIdx.entries()) {
-      const inpIdx = nextInp++;
-      cmd.push("-i", path.resolve(sfxTransAll[sfxI]));
-      if (list.length > 1) {
-        const splitLbls = list.map((_, k) => `[ts_${sfxI}_${k}]`).join("");
-        audioParts.push(
-          `[${inpIdx}:a]aformat=sample_rates=44100:channel_layouts=stereo,asplit=${list.length}${splitLbls}`
-        );
-        list.forEach((it, k) => {
-          const ms = Math.max(0, Math.round((it.waktu - cfg.sfx_maju) * 1000));
-          audioParts.push(`[ts_${sfxI}_${k}]volume=${it.volume},adelay=${ms}|${ms}[dt_${it.ti}]`);
-          labelMix.push(`[dt_${it.ti}]`);
-        });
-      } else {
-        const it = list[0];
-        const ms = Math.max(0, Math.round((it.waktu - cfg.sfx_maju) * 1000));
-        audioParts.push(
-          `[${inpIdx}:a]aformat=sample_rates=44100:channel_layouts=stereo,volume=${it.volume},adelay=${ms}|${ms}[dt_${it.ti}]`
-        );
-        labelMix.push(`[dt_${it.ti}]`);
-      }
-    }
-
-    if (ketikTimings.length && fs.existsSync(sfxKetik)) {
-      const ketikInp = nextInp++;
-      cmd.push("-i", path.resolve(sfxKetik));
-      if (ketikTimings.length > 1) {
-        const splitK = ketikTimings.map((_, i) => `[sk_${i}]`).join("");
-        audioParts.push(
-          `[${ketikInp}:a]aformat=sample_rates=44100:channel_layouts=stereo,volume=${cfg.volume_sfx_ketik},asplit=${ketikTimings.length}${splitK}`
-        );
-        ketikTimings.forEach((tk, i) => {
-          const ms = Math.max(0, Math.round(tk * 1000));
-          audioParts.push(`[sk_${i}]adelay=${ms}|${ms}[dk_${i}]`);
-          labelMix.push(`[dk_${i}]`);
-        });
-      } else {
-        const ms = Math.max(0, Math.round(ketikTimings[0] * 1000));
-        audioParts.push(
-          `[${ketikInp}:a]aformat=sample_rates=44100:channel_layouts=stereo,volume=${cfg.volume_sfx_ketik},adelay=${ms}|${ms}[dk_0]`
-        );
-        labelMix.push("[dk_0]");
-      }
-    }
-
-    if (ctaTingWaktu !== null && fs.existsSync(sfxTing)) {
-      const tingInp = nextInp++;
-      cmd.push("-i", path.resolve(sfxTing));
-      const msTing = Math.max(0, Math.round(ctaTingWaktu * 1000));
+    if (sfxAktif) {
+      nextInp = 3;
       audioParts.push(
-        `[${tingInp}:a]aformat=sample_rates=44100:channel_layouts=stereo,volume=${cfg.volume_sfx_ting},adelay=${msTing}|${msTing}[d_ting]`
+        `[2:a]aformat=sample_rates=44100:channel_layouts=stereo,volume=${cfg.volume_sfx_awal}[sa]`
       );
-      labelMix.push("[d_ting]");
+      labelMix.push("[sa]");
+
+      const perSfxIdx = new Map<number, Array<{ ti: number; waktu: number; volume: number }>>();
+      titik.forEach((item, ti) => {
+        const list = perSfxIdx.get(item.sfxIdx) || [];
+        list.push({ ti, waktu: item.waktu, volume: item.volume });
+        perSfxIdx.set(item.sfxIdx, list);
+      });
+      for (const [sfxI, list] of perSfxIdx.entries()) {
+        const inpIdx = nextInp++;
+        cmd.push("-i", path.resolve(sfxTransAll[sfxI]));
+        if (list.length > 1) {
+          const splitLbls = list.map((_, k) => `[ts_${sfxI}_${k}]`).join("");
+          audioParts.push(
+            `[${inpIdx}:a]aformat=sample_rates=44100:channel_layouts=stereo,asplit=${list.length}${splitLbls}`
+          );
+          list.forEach((it, k) => {
+            const ms = Math.max(0, Math.round((it.waktu - cfg.sfx_maju) * 1000));
+            audioParts.push(`[ts_${sfxI}_${k}]volume=${it.volume},adelay=${ms}|${ms}[dt_${it.ti}]`);
+            labelMix.push(`[dt_${it.ti}]`);
+          });
+        } else {
+          const it = list[0];
+          const ms = Math.max(0, Math.round((it.waktu - cfg.sfx_maju) * 1000));
+          audioParts.push(
+            `[${inpIdx}:a]aformat=sample_rates=44100:channel_layouts=stereo,volume=${it.volume},adelay=${ms}|${ms}[dt_${it.ti}]`
+          );
+          labelMix.push(`[dt_${it.ti}]`);
+        }
+      }
+
+      const hookAnimMode = overlayInfo.hook_animasi_mode || cfg.hook_animasi_mode || "instant_pop";
+      if (hookAnimMode === "instant_pop" && ketikTimings.length && fs.existsSync(sfxHookPop)) {
+        const popInp = nextInp++;
+        cmd.push("-i", path.resolve(sfxHookPop));
+        const msPop = Math.max(0, Math.round(ketikTimings[0] * 1000));
+        const volPop = Math.max(cfg.volume_sfx_ketik, 0.42);
+        audioParts.push(
+          `[${popInp}:a]aformat=sample_rates=44100:channel_layouts=stereo,volume=${volPop},adelay=${msPop}|${msPop}[d_hpop]`
+        );
+        labelMix.push("[d_hpop]");
+      } else if (ketikTimings.length && fs.existsSync(sfxKetik)) {
+        const ketikInp = nextInp++;
+        cmd.push("-i", path.resolve(sfxKetik));
+        if (ketikTimings.length > 1) {
+          const splitK = ketikTimings.map((_, i) => `[sk_${i}]`).join("");
+          audioParts.push(
+            `[${ketikInp}:a]aformat=sample_rates=44100:channel_layouts=stereo,volume=${cfg.volume_sfx_ketik},asplit=${ketikTimings.length}${splitK}`
+          );
+          ketikTimings.forEach((tk, i) => {
+            const ms = Math.max(0, Math.round(tk * 1000));
+            audioParts.push(`[sk_${i}]adelay=${ms}|${ms}[dk_${i}]`);
+            labelMix.push(`[dk_${i}]`);
+          });
+        } else {
+          const ms = Math.max(0, Math.round(ketikTimings[0] * 1000));
+          audioParts.push(
+            `[${ketikInp}:a]aformat=sample_rates=44100:channel_layouts=stereo,volume=${cfg.volume_sfx_ketik},adelay=${ms}|${ms}[dk_0]`
+          );
+          labelMix.push("[dk_0]");
+        }
+      }
+
+      if (ctaTingWaktu !== null && fs.existsSync(sfxTing)) {
+        const tingInp = nextInp++;
+        cmd.push("-i", path.resolve(sfxTing));
+        const msTing = Math.max(0, Math.round((ctaTingWaktu - 0.04) * 1000));
+        audioParts.push(
+          `[${tingInp}:a]aformat=sample_rates=44100:channel_layouts=stereo,volume=${cfg.volume_sfx_ting},adelay=${msTing}|${msTing}[d_ting]`
+        );
+        labelMix.push("[d_ting]");
+      }
     }
 
     if (bgmPath) {
       const bgmInp = nextInp++;
-      cmd.push("-stream_loop", "-1", "-i", path.resolve(bgmPath));
+      const bgmOffset = Math.max(0, Number(overlayInfo.bgm_start_offset || 0));
+      if (cfg.bgm_auto_energy_start && bgmOffset > 0.2) {
+        cmd.push("-ss", bgmOffset.toFixed(2), "-stream_loop", "-1", "-i", path.resolve(bgmPath));
+      } else {
+        cmd.push("-stream_loop", "-1", "-i", path.resolve(bgmPath));
+      }
       const fadeIn = Math.min(cfg.bgm_fade_in, durTotalVideo * 0.25);
-      const fadeOut = Math.min(cfg.bgm_fade_out, durTotalVideo * 0.4);
+      const fadeOutCap = overlayInfo.cta_aktif ? 0.45 : cfg.bgm_fade_out;
+      const fadeOut = Math.min(fadeOutCap, cfg.bgm_fade_out, durTotalVideo * 0.35);
       const stOut = Math.max(0, durTotalVideo - fadeOut);
       audioParts.push(
         `[${bgmInp}:a]aformat=sample_rates=44100:channel_layouts=stereo,atrim=0:${durTotalVideo.toFixed(3)},asetpts=PTS-STARTPTS,volume=${cfg.bgm_volume},afade=t=in:st=0:d=${fadeIn.toFixed(3)},afade=t=out:st=${stOut.toFixed(3)}:d=${fadeOut.toFixed(3)}[bgm_prep]`

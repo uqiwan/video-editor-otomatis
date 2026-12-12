@@ -12,11 +12,18 @@
         "tau nggak",
         "tahu nggak",
         "jangan skip",
+        "jangan beli",
+        "stop pakai",
         "wajib tau",
         "masih pakai",
         "kenapa sih",
         "capai nggak",
-        "capek nggak"
+        "capek nggak",
+        "rugi kalau",
+        "ternyata ini",
+        "baru tau",
+        "lihat sendiri",
+        "cek dulu"
       ],
       "kata_kunci": [
         "capai",
@@ -33,7 +40,19 @@
         "perhatian",
         "bingung",
         "siapa",
-        "pernah"
+        "pernah",
+        "jangan",
+        "nyesel",
+        "rugi",
+        "pantesan",
+        "ternyata",
+        "serius",
+        "beneran",
+        "parah",
+        "tes",
+        "ditarik",
+        "disiram",
+        "under"
       ]
     },
     "Masalah": {
@@ -210,10 +229,17 @@
         "langsung cek",
         "cek sekarang",
         "check out",
+        "tap keranjang",
+        "klik keranjang",
         "variasi ukuran",
         "variasi ukuranmu",
         "gratis ongkir",
         "stok terbatas",
+        "selagi promo",
+        "mumpung promo",
+        "biar gak kehabisan",
+        "simpan video",
+        "ikuti akun",
         "link di bio"
       ],
       "kata_kunci": [
@@ -222,17 +248,26 @@
         "checkout",
         "cek",
         "klik",
+        "tap",
+        "pencet",
         "beli",
         "order",
         "pesan",
         "buruan",
         "mumpung",
+        "selagi",
         "promo",
         "diskon",
+        "gratis",
+        "terbatas",
         "sekarang",
         "langsung",
         "amankan",
-        "miliki"
+        "miliki",
+        "follow",
+        "ikuti",
+        "simpan",
+        "hemat"
       ]
     }
   },

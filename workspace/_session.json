@@ -1,6 +1,12 @@
 {
-  "last_campaign_id": "smoke_test_tmp",
+  "last_campaign_id": "smoke_project_settings",
   "last_video_id": null,
   "last_proyek_key": null,
-  "updated_at": "2026-12-11T21:24:04.424Z"
+  "output_dir": null,
+  "studio_settings": {
+    "output_naming_format": "id",
+    "render_quality_preset": "standar_1080p",
+    "jumlah_worker_render": 2
+  },
+  "updated_at": "2026-12-12T01:47:38.316Z"
 }

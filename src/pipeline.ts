@@ -4,12 +4,15 @@ import {
   BOBOT_KRITERIA_PERAN,
   buatKonfigurasiDefault,
   terapkanOverride,
+  terapkanPresetKualitas,
+  terapkanPresetRitme,
 } from "./config.js";
 import { eksporFinal } from "./edl.js";
 import {
   analisisSinyalUnitVideo,
   cariBgm,
   deteksiAdeganVideo,
+  deteksiAwalEnergiBgm,
   deteksiBeatBgm,
   durasiFile,
   rapikanAudioVoOtomatis,
@@ -32,6 +35,7 @@ import type {
   KonfigurasiData,
   LoudnessInfo,
   Rencana,
+  StrategiHook,
   VisualUnitAnalysis,
 } from "./types.js";
 
@@ -101,22 +105,32 @@ function skorUnitDasar(params: {
   durasiVideo: number[];
   cfg: KonfigurasiData;
   videoRole?: "detail" | "demo" | "umum";
+  strategiHook?: StrategiHook;
 }): ScoredCandidate {
-  const { slotIdx, slotInfo, unit, durasiVideo, cfg, videoRole } = params;
+  const { slotIdx, slotInfo, unit, durasiVideo, cfg, videoRole, strategiHook = "auto" } = params;
   const butuh = Math.max(0.25, Number(slotInfo.akhir) - Number(slotInfo.mulai));
-  const panjang = Math.min(butuh, unit.durasi);
-  const faktor = butuh / Math.max(0.1, panjang);
   const peran = String(slotInfo.peran_alur || (slotIdx === 0 ? "Hook" : "Bukti"));
+
+  // For Hook slots, start directly at peak motion window if enough duration remains
+  let startOffset = unit.a;
+  if (peran === "Hook" && unit.peak_motion_offset != null && unit.peak_motion_offset > unit.a) {
+    const maxSafeStart = Math.max(unit.a, unit.b - Math.max(0.7, Math.min(butuh, unit.durasi * 0.75)));
+    startOffset = Math.min(unit.peak_motion_offset, maxSafeStart);
+  }
+  const availFromOffset = Math.max(0.25, unit.b - startOffset);
+  const panjang = Math.min(butuh, availFromOffset);
+  const faktor = butuh / Math.max(0.1, panjang);
   const bobot = BOBOT_KRITERIA_PERAN[peran] || BOBOT_KRITERIA_PERAN.Bukti;
 
   const jenisBidikan = unit.jenis_bidikan || "medium";
   const gerakan = unit.gerak;
+  const gerakAwal = unit.gerak_awal ?? gerakan;
   const kejelasan = Number(((unit.kontras_ketajaman * 0.6) + (unit.kecemerlangan * 0.4)).toFixed(3));
 
-  // Role-specific affinity based on real visual metrics
+  // Role-specific affinity based on real visual metrics (Hook prioritizes immediate initial motion)
   let dayaTarik = Number((0.45 * gerakReward(peran, gerakan) + 0.55 * kejelasan).toFixed(3));
   if (peran === "Hook") {
-    dayaTarik = Number((0.6 * gerakan + 0.4 * kejelasan).toFixed(3));
+    dayaTarik = Number((0.42 * gerakAwal + 0.23 * gerakan + 0.35 * kejelasan).toFixed(3));
   }
 
   let bukti = (slotInfo.label_bukti || []).length ? 0.58 : 0.62;
@@ -133,19 +147,28 @@ function skorUnitDasar(params: {
     (bobot.daya_tarik || 0.2) * dayaTarik +
     (bobot.narasi || 0.2) * narasi +
     (bobot.kejelasan || 0.2) * kejelasan +
-    (bobot.gerakan || 0.1) * gerakan +
+    (bobot.gerakan || 0.1) * (peran === "Hook" ? gerakAwal : gerakan) +
     (bobot.informasi || 0.1) * informasi +
     (bobot.bukti || 0.2) * bukti;
 
-  // Penalize static/blurry/dark Hook clips, reward dynamic well-lit Hook clips
+  // Penalize static/blurry/dark Hook clips, reward high-energy dynamic Hook openings
   if (peran === "Hook") {
-    if (gerakan < cfg.ambang_gerak_hook_min) {
+    if (gerakAwal < cfg.ambang_gerak_hook_min) {
       dasar -= cfg.penalti_hook_statis;
-    } else if (gerakan >= 0.65 && kejelasan >= 0.62) {
+    } else if (gerakAwal >= 0.62 && kejelasan >= 0.6) {
       dasar += cfg.bonus_hook_atraktif;
     }
-    if (jenisBidikan === "close-up" && gerakan < 0.38) {
+    if (jenisBidikan === "close-up" && gerakAwal < 0.38) {
       dasar -= cfg.penalti_hook_closeup_lambat;
+    }
+    // Differentiate opening visual emphasis across distinct per-video Hook strategies
+    if ((strategiHook === "bukti_ekstrem" || strategiHook === "value_anchor") && slotIdx === 0) {
+      if (videoRole === "detail" || jenisBidikan === "close-up") dasar += 0.13;
+    } else if (
+      (strategiHook === "pain_callout" || strategiHook === "larangan" || strategiHook === "before_after") &&
+      slotIdx === 0
+    ) {
+      if (videoRole === "demo" || jenisBidikan === "action") dasar += 0.13;
     }
   }
 
@@ -164,6 +187,37 @@ function skorUnitDasar(params: {
     }
   }
 
+  // Visual-tag & proof alignment boost
+  const tagsVis = unit.tags_visual || [];
+  const labelBuktiList: string[] = slotInfo.label_bukti || [];
+  const needDetail = labelBuktiList.some((lb) =>
+    ["bahan", "jahitan", "detail_produk", "brand_kemasan", "ukuran", "lebar_pinggang"].includes(lb)
+  );
+  const needDemo = labelBuktiList.some((lb) =>
+    ["dikenakan_model", "tampilan_keseluruhan", "ajakan_pembelian"].includes(lb)
+  );
+  if (needDetail && tagsVis.includes("close_up_tajam")) dasar += 0.1;
+  if (needDemo && (tagsVis.includes("gerak_tinggi") || tagsVis.includes("demo_jelas"))) dasar += 0.1;
+  if (peran === "Keinginan" && tagsVis.includes("cerah")) dasar += 0.08;
+  if ((peran === "Masalah" || peran === "Solusi") && tagsVis.includes("aksi_cepat")) dasar += 0.07;
+
+  if (peran === "CTA") {
+    if (unit.kontras_ketajaman >= 0.52 && unit.kecemerlangan >= 0.36 && unit.kecemerlangan <= 0.8) {
+      dasar += 0.14;
+    }
+    if (unit.focus_y >= 0.24 && unit.focus_y <= 0.62) {
+      dasar += 0.12;
+    } else if (unit.focus_y > 0.74) {
+      dasar -= 0.1;
+    }
+    if (gerakan > 0.82) {
+      dasar -= 0.1;
+    }
+    if (tagsVis.includes("close_up_tajam") || tagsVis.includes("demo_jelas")) {
+      dasar += 0.08;
+    }
+  }
+
   // Penalize heavy slow-motion mismatch
   if (faktor > cfg.slowmo_maks) {
     dasar -= 0.18 * (faktor - cfg.slowmo_maks);
@@ -171,19 +225,19 @@ function skorUnitDasar(params: {
 
   const durV = Math.max(1, durasiVideo[unit.video] || 1);
   const numBin = Math.max(3, Math.round(durV / 6));
-  const tengah = unit.a + panjang / 2;
+  const tengah = startOffset + panjang / 2;
   const bin = Math.min(numBin - 1, Math.floor((tengah / durV) * numBin));
 
   const roleTag = videoRole ? ` [${videoRole.toUpperCase()}]` : "";
   return {
     unit: unit.unit,
     video: unit.video,
-    mulai: unit.a,
+    mulai: startOffset,
     panjang,
     faktor,
     level: 1,
     bin,
-    frame_tengah: Math.round((unit.a + panjang * 0.5) / Math.max(0.1, cfg.step_sampel)),
+    frame_tengah: Math.round((startOffset + panjang * 0.5) / Math.max(0.1, cfg.step_sampel)),
     jenis_bidikan: jenisBidikan,
     isi_utama:
       videoRole === "detail"
@@ -218,8 +272,11 @@ function skorUnitDasar(params: {
 }
 
 function gerakReward(peran: string, gerak: number): number {
-  if (peran === "Hook" || peran === "Keinginan") return gerak;
-  if (peran === "Bukti") return 1 - Math.abs(gerak - 0.45);
+  if (peran === "Hook") return gerak;
+  if (peran === "Masalah" || peran === "Keinginan") return 0.85 * gerak + 0.15 * 0.7;
+  if (peran === "Bukti" || peran === "Solusi") {
+    return 0.55 * gerak + 0.45 * (1 - Math.abs(gerak - 0.52));
+  }
   return 0.7 * gerak + 0.3 * 0.65;
 }
 
@@ -230,8 +287,9 @@ function pilihKlipGlobalOptimal(params: {
   cfg: KonfigurasiData;
   videoRoles?: Array<"detail" | "demo" | "umum" | undefined>;
   strictNoReuse?: boolean;
+  strategiHook?: StrategiHook;
 }): { chosenPerSlot: ScoredCandidate[]; scoredMatrix: ScoredCandidate[][] } {
-  const { slots, analyzedUnits, durasiVideo, cfg, videoRoles, strictNoReuse } = params;
+  const { slots, analyzedUnits, durasiVideo, cfg, videoRoles, strictNoReuse, strategiHook = "auto" } = params;
   const nSlots = slots.length;
 
   const hasDetailAndDemo =
@@ -251,13 +309,14 @@ function pilihKlipGlobalOptimal(params: {
         durasiVideo,
         cfg,
         videoRole: videoRoles?.[u.video],
+        strategiHook,
       })
     );
     list.sort((a, b) => b.skor_detail.total - a.skor_detail.total);
     return list;
   });
 
-  // Global Beam Search so early slots do not greedily steal the best Bukti/CTA unit
+  // Global Beam Search with 3-slot sliding-window anti-repetition
   interface BeamState {
     score: number;
     indices: number[]; // chosen candidate index per slot in scoredMatrix[i]
@@ -265,6 +324,9 @@ function pilihKlipGlobalOptimal(params: {
     lastShot: string | null;
     lastVideo: number | null;
     lastRole: string | null;
+    recentVideos: number[];
+    recentShots: string[];
+    recentBins: string[];
   }
 
   let beams: BeamState[] = [
@@ -275,6 +337,9 @@ function pilihKlipGlobalOptimal(params: {
       lastShot: null,
       lastVideo: null,
       lastRole: null,
+      recentVideos: [],
+      recentShots: [],
+      recentBins: [],
     },
   ];
 
@@ -284,24 +349,47 @@ function pilihKlipGlobalOptimal(params: {
   for (let i = 0; i < nSlots; i++) {
     const cands = scoredMatrix[i].slice(0, Math.min(TOP_BRANCH, scoredMatrix[i].length));
     const nextBeams: BeamState[] = [];
+    const isHookMicroCut = i > 0 && slots[i].peran_alur === "Hook";
 
     for (const beam of beams) {
       cands.forEach((cand, candIdx) => {
         const useCnt = beam.usedUnits.get(cand.unit) || 0;
         let adj = cand.skor_detail.total;
+        const binKey = `${cand.video}:${cand.bin}`;
 
         if (useCnt > 0) {
-          adj -= (strictNoReuse ? 0.65 : 0.28) * useCnt;
+          adj -= (strictNoReuse ? 0.65 : 0.32) * useCnt;
         }
         if (beam.lastShot && beam.lastShot === cand.jenis_bidikan) {
-          adj -= cand.jenis_bidikan === "close-up" ? cfg.penalti_closeup_berturut : cfg.penalti_bidikan_berturut * 0.5;
+          adj -= cand.jenis_bidikan === "close-up" ? cfg.penalti_closeup_berturut : cfg.penalti_bidikan_berturut * 0.55;
+        } else if (beam.lastShot && beam.lastShot !== cand.jenis_bidikan) {
+          // Reward visual framing contrast across cuts (stronger in Hook micro-cuts, steady across mid-video)
+          adj += isHookMicroCut ? 0.22 : 0.08;
         }
         if (beam.lastVideo !== null && beam.lastVideo === cand.video && durasiVideo.length > 1) {
-          adj -= 0.1;
+          adj -= isHookMicroCut ? 0.65 : 0.32;
+        } else if (
+          durasiVideo.length > 2 &&
+          beam.recentVideos.slice(-2).includes(cand.video)
+        ) {
+          adj -= 0.18;
         }
-        // Encourage alternating between Detail Produk & Demo Pemakaian when both exist
+        if (beam.recentBins.slice(-3).includes(binKey)) {
+          adj -= 0.25;
+        }
+        // Encourage alternating between Detail Produk & Demo Pemakaian
         if (hasDetailAndDemo && beam.lastRole && cand.kategori_media && beam.lastRole === cand.kategori_media) {
-          adj -= 0.08;
+          adj -= isHookMicroCut ? 0.5 : 0.14;
+        }
+        // Desire -> CTA Hero Shot contrast: fresh video/shot signals transition to final offer
+        if (
+          i > 0 &&
+          slots[i].peran_alur === "CTA" &&
+          slots[i - 1].peran_alur === "Keinginan" &&
+          beam.lastVideo !== null &&
+          beam.lastVideo !== cand.video
+        ) {
+          adj += 0.1;
         }
 
         const nextUsed = new Map(beam.usedUnits);
@@ -313,6 +401,9 @@ function pilihKlipGlobalOptimal(params: {
           lastShot: cand.jenis_bidikan,
           lastVideo: cand.video,
           lastRole: cand.kategori_media || null,
+          recentVideos: [...beam.recentVideos, cand.video].slice(-3),
+          recentShots: [...beam.recentShots, cand.jenis_bidikan].slice(-3),
+          recentBins: [...beam.recentBins, binKey].slice(-3),
         });
       });
     }
@@ -387,6 +478,12 @@ export async function jalankanPipeline(params: {
   if (params.preset) terapkanPresetProyek(infoProyek, params.preset);
   terapkanOverride(cfg, infoProyek.pengaturan);
   if (params.cliOverrides) terapkanOverride(cfg, params.cliOverrides);
+  terapkanPresetRitme(cfg, cfg.ritme_editing);
+  terapkanPresetKualitas(cfg, cfg.render_quality_preset);
+  if (params.cliOverrides?.jumlah_worker_render != null) {
+    const w = Number(params.cliOverrides.jumlah_worker_render);
+    if (Number.isFinite(w)) cfg.jumlah_worker_render = Math.max(1, Math.min(4, Math.round(w)));
+  }
 
   report("Memeriksa suara narasi & video bahan...", 8);
   const { audio: daftarAudio, video: daftarVideo } = cariFileMedia(folderAbs);
@@ -408,7 +505,12 @@ export async function jalankanPipeline(params: {
   const durAudio = voTrim.durasiEfektif;
 
   const bgmDipilih = cariBgm(folderAbs, cfg, params.bgm);
-  const beatsBgm = cfg.beat_sync_bgm ? await deteksiBeatBgm(bgmDipilih, folderCache) : [];
+  const [beatsBgm, bgmStartOffset] = await Promise.all([
+    cfg.beat_sync_bgm ? deteksiBeatBgm(bgmDipilih, folderCache) : Promise.resolve([]),
+    bgmDipilih && cfg.bgm_auto_energy_start
+      ? deteksiAwalEnergiBgm(bgmDipilih, folderCache)
+      : Promise.resolve(0),
+  ]);
 
   // 1-2. Analisis narasi, Whisper lokal (bila tersedia), pause/beat alignment & micro-cuts Hook
   report("Menyusun naskah & pembagian adegan...", 28);
@@ -444,6 +546,7 @@ export async function jalankanPipeline(params: {
   analyzedUnits.sort((a, b) => a.unit - b.unit);
 
   const videoRoles = videoSah.map((v) => infoProyek.media_roles?.[path.basename(v)]);
+  const strategiHookAktif: StrategiHook = infoProyek.strategi_hook || cfg.strategi_hook || "auto";
 
   // 4. Global optimization pemilihan klip + kandidat alternatif
   report("Memilih klip terbaik untuk setiap adegan...", 58);
@@ -454,6 +557,7 @@ export async function jalankanPipeline(params: {
     cfg,
     videoRoles,
     strictNoReuse: Boolean(infoProyek.larang_pakai_ulang_ketat),
+    strategiHook: strategiHookAktif,
   });
 
   let pakaiUlang = 0;
@@ -486,6 +590,7 @@ export async function jalankanPipeline(params: {
   // 5. Hitung overlay & pertahankan slot terkunci dari rencana.json sebelumnya
   const overlayInfo = hitungRencanaOverlay(infoProyek, slots, durAudio, cfg);
   overlayInfo.bgm_file = bgmDipilih;
+  overlayInfo.bgm_start_offset = bgmStartOffset;
 
   const rencanaPath = path.join(folderAbs, "rencana.json");
   let terkunciLama: any[] = [];

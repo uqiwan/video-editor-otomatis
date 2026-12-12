@@ -1,5 +1,29 @@
 export type PeranAlur = "Hook" | "Masalah" | "Solusi" | "Bukti" | "Keinginan" | "CTA";
 
+export type StrategiHook =
+  | "auto"
+  | "pain_callout"
+  | "larangan"
+  | "bukti_ekstrem"
+  | "curiosity_gap"
+  | "before_after"
+  | "value_anchor";
+
+export type StrategiCta =
+  | "auto"
+  | "urgensi_promo"
+  | "manfaat_langsung"
+  | "jaminan_kualitas"
+  | "sosial_follow";
+
+export type RitmeEditing = "santai" | "standar" | "cepat";
+export type SubtitleUkuranPreset = "kecil" | "sedang" | "besar";
+export type SubtitlePosisi = "bawah" | "standar" | "agak_atas";
+export type FontGaya = "tebal_modern" | "rounded" | "minimalis";
+export type WatermarkPosisi = "kiri_atas" | "kanan_atas" | "bawah_kanan";
+export type OutputNamingFormat = "id" | "order_title" | "product_title" | "date_product";
+export type RenderQualityPreset = "cepat_720p" | "standar_1080p" | "tinggi_1080p";
+
 export interface WordTiming {
   kata: string;
   mulai: number;
@@ -60,10 +84,19 @@ export interface KonfigurasiData {
   hook_warna_tekanan: "kuning" | "merah";
   hook_ketik_durasi: number;
   hook_ketik_interval_sfx: number;
+  hook_animasi_mode: "instant_pop" | "ketik_cepat" | "statis";
+  hook_gaya_teks: "box_kontras" | "outline";
+  hook_visual_pop: boolean;
+  hook_speed_boost: number;
+  strategi_hook: StrategiHook;
   cta_aktif: boolean;
   cta_durasi_min: number;
   cta_text_default: string;
   cta_ikon_y_bawah: number;
+  strategi_cta: StrategiCta;
+  cta_alasan_aktif: boolean;
+  cta_alasan_default: string;
+  cta_gaya_visual: "dual_card" | "pill_minimal";
   subtitle_aktif: boolean;
   subtitle_margin_bawah: number;
   subtitle_ukuran_font: number;
@@ -102,7 +135,23 @@ export interface KonfigurasiData {
   hook_animasi_ketik: boolean;
   warna_konsisten: boolean;
   beat_sync_bgm: boolean;
+  bgm_auto_energy_start: boolean;
   platform_target: "tiktok" | "shopee" | "reels" | "shorts";
+  retention_micro_cuts: boolean;
+  retention_progress_bar: boolean;
+  retention_proof_callout: boolean;
+  anti_frozen_outro: boolean;
+  pacing_speed_lift: number;
+  subtitle_highlight_bukti: boolean;
+  ritme_editing: RitmeEditing;
+  sfx_aktif: boolean;
+  subtitle_posisi: SubtitlePosisi;
+  font_gaya: FontGaya;
+  watermark_text: string;
+  watermark_posisi: WatermarkPosisi;
+  watermark_opasitas: number;
+  render_quality_preset: RenderQualityPreset;
+  output_naming_format: OutputNamingFormat;
 }
 
 export interface InfoProyek {
@@ -113,11 +162,14 @@ export interface InfoProyek {
   daftar_bukti: string[];
   hook_text: string | null;
   cta_text: string | null;
+  cta_alasan?: string | null;
   bahasa: string | null;
   pengaturan: Record<string, any>;
   sumber_config: string | null;
   preset: string | null;
   hook_varian: string[];
+  strategi_hook?: StrategiHook | null;
+  strategi_cta?: StrategiCta | null;
   media_roles?: Record<string, MediaRole>;
   larang_pakai_ulang_ketat?: boolean;
 }
@@ -210,6 +262,9 @@ export interface OverlayInfo {
   hook_mulai: number;
   hook_akhir: number;
   hook_ketik_timings: number[];
+  hook_animasi_mode?: "instant_pop" | "ketik_cepat" | "statis";
+  hook_gaya_teks?: "box_kontras" | "outline";
+  strategi_hook?: StrategiHook;
   cta_aktif: boolean;
   cta_text: string;
   cta_sumber: string;
@@ -217,10 +272,25 @@ export interface OverlayInfo {
   cta_posisi_kiri: boolean;
   cta_mulai: number;
   cta_akhir: number;
+  cta_alasan_aktif?: boolean;
+  cta_alasan_text?: string;
+  cta_instruksi_text?: string;
+  strategi_cta?: StrategiCta;
+  cta_gaya_visual?: "dual_card" | "pill_minimal";
   outro_detik: number;
   durasi_video_total: number;
   subtitle_aktif: boolean;
   bgm_file?: string | null;
+  bgm_start_offset?: number;
+  progress_bar_aktif?: boolean;
+  proof_callout_aktif?: boolean;
+  proof_callouts?: Array<{ mulai: number; akhir: number; teks: string; peran: string }>;
+  subtitle_ukuran_font?: number;
+  subtitle_posisi?: SubtitlePosisi;
+  font_gaya?: FontGaya;
+  watermark_text?: string;
+  watermark_posisi?: WatermarkPosisi;
+  watermark_opasitas?: number;
 }
 
 export interface Rencana {
@@ -236,8 +306,11 @@ export interface Rencana {
     daftar_bukti: string[];
     hook_text: string | null;
     cta_text: string | null;
+    cta_alasan?: string | null;
     preset: string | null;
     hook_varian: string[];
+    strategi_hook?: StrategiHook | null;
+    strategi_cta?: StrategiCta | null;
   };
   pengaturan: Record<string, any>;
   ringkasan: Record<string, any>;
@@ -254,6 +327,27 @@ export interface ValidasiResult {
   outro_detik: number;
   durasi_video_total: number;
   peringatan_alur: string[];
+  hook_audit?: {
+    skor: number;
+    status: "kuat" | "cukup" | "lemah";
+    catatan: string[];
+    strategi: StrategiHook;
+  };
+  retensi_audit?: {
+    skor: number;
+    status: "sangat_tinggi" | "tinggi" | "cukup" | "rendah";
+    rata_durasi_cut: number;
+    maks_durasi_cut: number;
+    catatan: string[];
+  };
+  cta_audit?: {
+    skor: number;
+    status: "kuat" | "cukup" | "lemah";
+    alasan_terdeteksi: boolean;
+    instruksi_jelas: boolean;
+    selaras_platform: boolean;
+    catatan: string[];
+  };
 }
 
 export interface InfoVideo {
@@ -288,6 +382,9 @@ export interface VisualUnitAnalysis {
   focus_x: number;
   focus_y: number;
   jenis_bidikan: string;
+  gerak_awal?: number;
+  peak_motion_offset?: number;
+  tags_visual?: string[];
 }
 
 export interface FfmpegCapabilities {
@@ -341,7 +438,10 @@ export interface VideoUnitMeta {
   updated_at: string;
   rendered_at?: string | null;
   output_file?: string | null;
+  output_path?: string | null;
   notes?: string;
+  strategi_hook?: StrategiHook;
+  strategi_cta?: StrategiCta;
 }
 
 export interface VideoUnitSummary extends VideoUnitMeta {
@@ -371,12 +471,49 @@ export interface CampaignConfig {
   hook_warna_tekanan: "kuning" | "merah";
   cta_text_default: string;
   cta_jenis: "keranjang" | "follow";
+  cta_alasan_default?: string;
+  variasi_strategi_cta?: boolean;
+  cta_gaya_visual?: "dual_card" | "pill_minimal";
   subtitle_aktif: boolean;
   larang_pakai_ulang_ketat: boolean;
+  variasi_strategi_hook?: boolean;
+  hook_gaya_teks?: "box_kontras" | "outline";
+  hook_animasi_mode?: "instant_pop" | "ketik_cepat" | "statis";
+  progress_bar_aktif?: boolean;
+  proof_callout_aktif?: boolean;
+  ritme_editing?: RitmeEditing;
+  pacing_speed_lift?: number;
+  bgm_aktif?: boolean;
+  bgm_volume?: number;
+  sfx_aktif?: boolean;
+  trim_hening_vo?: boolean;
+  subtitle_ukuran?: SubtitleUkuranPreset;
+  subtitle_posisi?: SubtitlePosisi;
+  font_gaya?: FontGaya;
+  watermark_text?: string;
+  watermark_posisi?: WatermarkPosisi;
+  autopair_wajib_detail_demo?: boolean;
+  autopair_min_detail?: number;
+  autopair_min_demo?: number;
+  autopair_rasio_durasi?: number;
   order: number;
   archived?: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export interface StudioSettings {
+  output_naming_format: OutputNamingFormat;
+  render_quality_preset: RenderQualityPreset;
+  jumlah_worker_render: number;
+}
+
+export interface ProjectTemplate {
+  id: string;
+  name: string;
+  created_at: string;
+  updated_at: string;
+  settings: Partial<CampaignConfig>;
 }
 
 export interface CampaignSummary extends CampaignConfig {

@@ -1,6 +1,9 @@
+import { execFile } from "node:child_process";
 import express, { type Request, type Response } from "express";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
+import { promisify } from "node:util";
 import {
   EKSTENSI_AUDIO,
   EKSTENSI_SKRIP,
@@ -8,7 +11,10 @@ import {
   buatKonfigurasiDefault,
   resolusiOutputDefault,
   resolusiWorkspaceDefault,
+  terapkanPresetKualitas,
 } from "./src/config.js";
+
+const execFileAsync = promisify(execFile);
 import {
   eksporFinal,
   eksporPreviewCepat,
@@ -42,6 +48,7 @@ import {
   removeOrSkipQueueJob,
   retryFailedJobs,
   setAntiSleepEnabled,
+  setQueueOutputDir,
   startOrResumeQueue,
   subscribeQueue,
 } from "./src/queue_worker.js";
@@ -54,25 +61,36 @@ import {
   createCampaign,
   createVideoUnitFromEntries,
   deleteBankBahanAsset,
+  deleteProjectTemplate,
+  expandAndValidateOutputDir,
   getSession,
+  getStudioSettings,
   getVideoNeighbors,
   listCampaignVideos,
   listCampaigns,
+  listProjectTemplates,
+  loadCampaignConfig,
   loadLedger,
   markProyekKeyConsumed,
   prepareUploadToBankBahan,
   previewAutoPair,
   releaseOrDeleteVideoUnit,
   reorderCampaignVideos,
+  resolveCampaignVideoOutputs,
+  resolveInitialOutputDir,
   resolveProyekFolder,
   resolveVideoOutputPath,
+  saveProjectTemplate,
   saveSession,
+  saveStudioSettings,
+  slugAman,
   summarizeCampaign,
   syncEditorMediaToCampaignVideo,
   updateCampaign,
   updateVideoUnitMeta,
 } from "./src/studio_manager.js";
 import type { AssetBucket, QueueMode, Rencana } from "./src/types.js";
+import { streamZipStoreArchive } from "./src/zip_stream.js";
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = "0.0.0.0";
@@ -85,9 +103,11 @@ interface AppState {
   durasiCache: Map<string, number | null>;
 }
 
+const initialWorkspaceDir = path.resolve(resolusiWorkspaceDefault());
+
 const appState: AppState = {
-  folderUtama: path.resolve(resolusiWorkspaceDefault()),
-  folderOutput: path.resolve(resolusiOutputDefault()),
+  folderUtama: initialWorkspaceDir,
+  folderOutput: resolveInitialOutputDir(initialWorkspaceDir),
   durasiCache: new Map<string, number | null>(),
 };
 
@@ -230,7 +250,12 @@ function kirimJson(res: Response, status: number, payload: unknown): void {
   res.status(status).json(payload);
 }
 
-function kirimFileMedia(req: Request, res: Response, pathFile: string): void {
+function kirimFileMedia(
+  req: Request,
+  res: Response,
+  pathFile: string,
+  downloadFilename?: string | null
+): void {
   if (!pathFile || !fs.existsSync(pathFile) || !fs.statSync(pathFile).isFile()) {
     kirimJson(res, 404, { error: "File media belum tersedia." });
     return;
@@ -240,6 +265,9 @@ function kirimFileMedia(req: Request, res: Response, pathFile: string): void {
   const ukuran = stat.size;
   const ctype = mimeFromPath(pathFile);
   const rng = req.headers.range;
+  const dispHeader = downloadFilename
+    ? { "Content-Disposition": `attachment; filename="${bersihkanNamaFile(downloadFilename, "video.mp4")}"` }
+    : {};
 
   if (typeof rng === "string") {
     const m = rng.trim().match(/^bytes=(\d+)-(\d*)$/);
@@ -253,6 +281,7 @@ function kirimFileMedia(req: Request, res: Response, pathFile: string): void {
           "Accept-Ranges": "bytes",
           "Content-Range": `bytes ${start}-${end}/${ukuran}`,
           "Content-Length": String(panjang),
+          ...dispHeader,
         });
         fs.createReadStream(pathFile, { start, end }).pipe(res);
         return;
@@ -264,6 +293,7 @@ function kirimFileMedia(req: Request, res: Response, pathFile: string): void {
     "Content-Type": ctype,
     "Accept-Ranges": "bytes",
     "Content-Length": String(ukuran),
+    ...dispHeader,
   });
   fs.createReadStream(pathFile).pipe(res);
 }
@@ -401,13 +431,30 @@ app.get("/api/rencana", async (req: Request, res: Response) => {
   try {
     const proyekQ = getQueryString(req.query.proyek);
     const payload = await withLock(async () => {
-      const { nama, folder } = selesaikanProyek(proyekQ);
+      const { nama, folder, campaignId, videoId } = selesaikanProyek(proyekQ);
       const media = await ringkasanMediaProyek(folder);
+      let hasOutput: boolean;
+      let outputFile: string | null;
+      if (campaignId && videoId) {
+        const unit = listCampaignVideos(campaignId, appState.folderUtama, appState.folderOutput).find(
+          (v) => v.id === videoId
+        );
+        hasOutput = Boolean(unit?.has_output);
+        outputFile = unit?.output_file || null;
+      } else {
+        const pOut = pathOutputProyek(nama, folder, appState.folderOutput, null, null);
+        const pLokal = path.join(folder, `hasil_${nama}.mp4`);
+        const found = fs.existsSync(pOut) ? pOut : fs.existsSync(pLokal) ? pLokal : null;
+        hasOutput = Boolean(found);
+        outputFile = found ? path.basename(found) : null;
+      }
       const rencanaPath = path.join(folder, "rencana.json");
       if (!fs.existsSync(rencanaPath)) {
         return {
           proyek: nama,
           has_rencana: false,
+          has_output: hasOutput,
+          output_file: outputFile,
           media,
           rencana: null,
           validasi: null,
@@ -418,6 +465,8 @@ app.get("/api/rencana", async (req: Request, res: Response) => {
         return {
           proyek: nama,
           has_rencana: true,
+          has_output: hasOutput,
+          output_file: outputFile,
           media,
           rencana,
           validasi: validasiSinkronDanAlur(rencana),
@@ -426,6 +475,8 @@ app.get("/api/rencana", async (req: Request, res: Response) => {
         return {
           proyek: nama,
           has_rencana: false,
+          has_output: hasOutput,
+          output_file: outputFile,
           media,
           rencana: null,
           validasi: null,
@@ -491,7 +542,18 @@ app.get("/api/video", async (req: Request, res: Response) => {
         resolved.campaignSubdir
       );
       const pLokal = path.join(resolved.folder, `hasil_${resolved.nama}.mp4`);
-      pVid = fs.existsSync(pOut) ? pOut : pLokal;
+      if (fs.existsSync(pOut)) {
+        pVid = pOut;
+      } else if (resolved.campaignId && resolved.videoId) {
+        const unit = listCampaignVideos(
+          resolved.campaignId,
+          appState.folderUtama,
+          appState.folderOutput
+        ).find((v) => v.id === resolved.videoId);
+        pVid = unit?.output_path && fs.existsSync(unit.output_path) ? unit.output_path : pLokal;
+      } else {
+        pVid = pLokal;
+      }
     } else if (jenis === "file") {
       const namaFile = bersihkanNamaFile(getQueryString(req.query.file) || "", "");
       if (!namaFile) {
@@ -518,7 +580,11 @@ app.get("/api/video", async (req: Request, res: Response) => {
       pVid = sumber.path;
     }
 
-    kirimFileMedia(req, res, pVid);
+    const wantDownload = getQueryString(req.query.download) === "1";
+    const downloadName = wantDownload
+      ? getQueryString(req.query.filename) || path.basename(pVid || "video.mp4")
+      : null;
+    kirimFileMedia(req, res, pVid, downloadName);
   } catch (err: any) {
     kirimJson(res, 400, { error: String(err?.message || err) });
   }
@@ -614,8 +680,12 @@ app.post("/api/analisis", async (req: Request, res: Response) => {
     proyekKeyForProg = resolved.proyekKey;
     const eksporOtomatis =
       body.ekspor_otomatis !== undefined ? Boolean(body.ekspor_otomatis) : true;
+    const studioCfg = getStudioSettings(appState.folderUtama);
     const cliOv: Record<string, any> = {
       workspace_proyek: appState.folderUtama,
+      render_quality_preset: studioCfg.render_quality_preset,
+      jumlah_worker_render: studioCfg.jumlah_worker_render,
+      output_naming_format: studioCfg.output_naming_format,
     };
     if (appState.folderOutput) {
       cliOv.folder_output = appState.folderOutput;
@@ -763,11 +833,28 @@ app.post("/api/overlay", async (req: Request, res: Response) => {
       perbaruiOverlayRencana(rencana, {
         hookText: body.hook_text,
         ctaText: body.cta_text,
+        ctaAlasan: body.cta_alasan,
+        ctaAlasanAktif: body.cta_alasan_aktif,
+        strategiCta: body.strategi_cta,
+        ctaGayaVisual: body.cta_gaya_visual,
         ctaJenis: body.cta_jenis,
         hookAktif: body.hook_aktif,
         ctaAktif: body.cta_aktif,
         subtitleAktif: body.subtitle_aktif,
+        subtitleUkuranFont: body.subtitle_ukuran_font,
+        subtitlePosisi: body.subtitle_posisi,
+        fontGaya: body.font_gaya,
+        watermarkText: body.watermark_text,
+        watermarkPosisi: body.watermark_posisi,
+        bgmAktif: body.bgm_aktif,
+        bgmVolume: body.bgm_volume,
+        sfxAktif: body.sfx_aktif,
+        progressBarAktif: body.progress_bar_aktif,
+        proofCalloutAktif: body.proof_callout_aktif,
         hookWarnaTekanan: body.hook_warna_tekanan,
+        hookAnimasiMode: body.hook_animasi_mode,
+        hookGayaTeks: body.hook_gaya_teks,
+        strategiHook: body.strategi_hook,
         modeBingkai: body.mode_bingkai,
       });
       simpanRencana(rencana, rencanaPath);
@@ -809,13 +896,27 @@ app.post("/api/ekspor", async (req: Request, res: Response) => {
     const { folder, rencanaPath, rencana } = await withLock(() =>
       muatProyekRencana(proyekQ)
     );
-    const outTarget = pathOutputProyek(
-      resolved.nama,
-      folder,
-      appState.folderOutput,
-      null,
-      resolved.campaignSubdir
-    );
+    const studioCfg = getStudioSettings(appState.folderUtama);
+    rencana.pengaturan = {
+      ...(rencana.pengaturan || {}),
+      render_quality_preset: studioCfg.render_quality_preset,
+      jumlah_worker_render: studioCfg.jumlah_worker_render,
+      output_naming_format: studioCfg.output_naming_format,
+    };
+    const cfgQ = buatKonfigurasiDefault(rencana.pengaturan);
+    terapkanPresetKualitas(cfgQ, studioCfg.render_quality_preset);
+    rencana.pengaturan.lebar = cfgQ.lebar;
+    rencana.pengaturan.tinggi = cfgQ.tinggi;
+    rencana.pengaturan.cta_ikon_y_bawah = cfgQ.cta_ikon_y_bawah;
+    const outTarget = resolved.campaignSubdir
+      ? resolveVideoOutputPath(resolved.proyekKey, appState.folderUtama, appState.folderOutput)
+      : pathOutputProyek(
+          resolved.nama,
+          folder,
+          appState.folderOutput,
+          null,
+          resolved.campaignSubdir
+        );
     setLiveProgress(proyekKeyForProg, true, "Merender & menyimpan video akhir...", 65);
     const hasil = await eksporFinal(rencana, folder, rencanaPath, outTarget);
     setLiveProgress(proyekKeyForProg, true, "Mengunci bahan agar tidak dipakai ulang...", 95);
@@ -851,13 +952,279 @@ app.post("/api/session", (req: Request, res: Response) => {
   }
 });
 
+app.get("/api/settings/output-dir", (_req: Request, res: Response) => {
+  try {
+    const sess = getSession(appState.folderUtama);
+    const studioCfg = getStudioSettings(appState.folderUtama);
+    const defaultDir = path.resolve(resolusiOutputDefault());
+    kirimJson(res, 200, {
+      output_dir: appState.folderOutput,
+      default_output_dir: defaultDir,
+      workspace_dir: appState.folderUtama,
+      is_custom: Boolean(sess.output_dir),
+      is_macos: process.platform === "darwin",
+      home_dir: os.homedir(),
+      studio_settings: studioCfg,
+      presets: [
+        { label: "Folder Bawaan (03 Siap Upload)", path: defaultDir },
+        {
+          label: "Documents / AffiliateMedia",
+          path: path.join(os.homedir(), "Documents", "AffiliateMedia", "03 Siap Upload"),
+        },
+        { label: "Desktop / Video_Affiliate", path: path.join(os.homedir(), "Desktop", "Video_Affiliate") },
+        { label: "Downloads / Video_Affiliate", path: path.join(os.homedir(), "Downloads", "Video_Affiliate") },
+      ],
+    });
+  } catch (err: any) {
+    kirimJson(res, 400, { error: String(err?.message || err) });
+  }
+});
+
+app.get("/api/settings/studio", (_req: Request, res: Response) => {
+  try {
+    const sess = getSession(appState.folderUtama);
+    const studioCfg = getStudioSettings(appState.folderUtama);
+    const defaultDir = path.resolve(resolusiOutputDefault());
+    kirimJson(res, 200, {
+      output_dir: appState.folderOutput,
+      default_output_dir: defaultDir,
+      workspace_dir: appState.folderUtama,
+      is_custom: Boolean(sess.output_dir),
+      is_macos: process.platform === "darwin",
+      home_dir: os.homedir(),
+      studio_settings: studioCfg,
+      presets: [
+        { label: "Folder Bawaan (03 Siap Upload)", path: defaultDir },
+        {
+          label: "Documents / AffiliateMedia",
+          path: path.join(os.homedir(), "Documents", "AffiliateMedia", "03 Siap Upload"),
+        },
+        { label: "Desktop / Video_Affiliate", path: path.join(os.homedir(), "Desktop", "Video_Affiliate") },
+        { label: "Downloads / Video_Affiliate", path: path.join(os.homedir(), "Downloads", "Video_Affiliate") },
+      ],
+    });
+  } catch (err: any) {
+    kirimJson(res, 400, { error: String(err?.message || err) });
+  }
+});
+
+app.post("/api/settings/studio", async (req: Request, res: Response) => {
+  try {
+    const body = (req.body || {}) as Record<string, any>;
+    const result = await withLock(() => {
+      const defaultDir = path.resolve(resolusiOutputDefault());
+      if (body.reset_dir) {
+        fs.mkdirSync(defaultDir, { recursive: true });
+        saveSession({ output_dir: null }, appState.folderUtama);
+        appState.folderOutput = defaultDir;
+        setQueueOutputDir(defaultDir);
+      } else if (typeof body.output_dir === "string" && body.output_dir.trim()) {
+        const validated = expandAndValidateOutputDir(body.output_dir.trim());
+        const isSameAsDefault = validated === defaultDir;
+        saveSession({ output_dir: isSameAsDefault ? null : validated }, appState.folderUtama);
+        appState.folderOutput = validated;
+        setQueueOutputDir(validated);
+      }
+
+      const nextStudio = saveStudioSettings(
+        {
+          output_naming_format: body.output_naming_format,
+          render_quality_preset: body.render_quality_preset,
+          jumlah_worker_render:
+            body.jumlah_worker_render !== undefined ? Number(body.jumlah_worker_render) : undefined,
+        },
+        appState.folderUtama
+      );
+
+      const sess = getSession(appState.folderUtama);
+      return {
+        ok: true,
+        output_dir: appState.folderOutput,
+        default_output_dir: defaultDir,
+        is_custom: Boolean(sess.output_dir),
+        studio_settings: nextStudio,
+      };
+    });
+    kirimJson(res, 200, result);
+  } catch (err: any) {
+    kirimJson(res, 400, { error: String(err?.message || err) });
+  }
+});
+
+app.post("/api/settings/output-dir", async (req: Request, res: Response) => {
+  try {
+    const body = (req.body || {}) as Record<string, any>;
+    const rawDir = typeof body.output_dir === "string" ? body.output_dir.trim() : "";
+    const resetToDefault = Boolean(body.reset) || !rawDir;
+
+    const result = await withLock(() => {
+      const defaultDir = path.resolve(resolusiOutputDefault());
+      if (resetToDefault) {
+        fs.mkdirSync(defaultDir, { recursive: true });
+        saveSession({ output_dir: null }, appState.folderUtama);
+        appState.folderOutput = defaultDir;
+        setQueueOutputDir(defaultDir);
+        return {
+          ok: true,
+          output_dir: defaultDir,
+          default_output_dir: defaultDir,
+          is_custom: false,
+        };
+      }
+
+      const validated = expandAndValidateOutputDir(rawDir);
+      const isSameAsDefault = validated === defaultDir;
+      saveSession({ output_dir: isSameAsDefault ? null : validated }, appState.folderUtama);
+      appState.folderOutput = validated;
+      setQueueOutputDir(validated);
+      return {
+        ok: true,
+        output_dir: validated,
+        default_output_dir: defaultDir,
+        is_custom: !isSameAsDefault,
+      };
+    });
+
+    kirimJson(res, 200, result);
+  } catch (err: any) {
+    kirimJson(res, 400, { error: String(err?.message || err) });
+  }
+});
+
+app.get("/api/settings/directories", (req: Request, res: Response) => {
+  try {
+    const requested = getQueryString(req.query.path) || appState.folderOutput || os.homedir();
+    const listed = listLocalDirectories(requested);
+    const defaultDir = path.resolve(resolusiOutputDefault());
+    const shortcuts = [
+      { label: "Home", path: os.homedir() },
+      { label: "Documents", path: path.join(os.homedir(), "Documents") },
+      { label: "Desktop", path: path.join(os.homedir(), "Desktop") },
+      { label: "Downloads", path: path.join(os.homedir(), "Downloads") },
+      { label: "Folder Bawaan", path: defaultDir },
+    ].filter((s) => fs.existsSync(s.path));
+    kirimJson(res, 200, { ...listed, shortcuts });
+  } catch (err: any) {
+    kirimJson(res, 400, { error: String(err?.message || err) });
+  }
+});
+
+app.post("/api/settings/output-dir/open", async (req: Request, res: Response) => {
+  try {
+    const body = (req.body || {}) as Record<string, any>;
+    const rawDir = typeof body.output_dir === "string" && body.output_dir.trim()
+      ? body.output_dir.trim()
+      : appState.folderOutput;
+    const validated = expandAndValidateOutputDir(rawDir);
+
+    if (process.platform === "darwin") {
+      await execFileAsync("open", [validated], { timeout: 10000 });
+      kirimJson(res, 200, { ok: true, path: validated });
+      return;
+    }
+    if (process.platform === "win32") {
+      await execFileAsync("explorer", [validated], { timeout: 10000 });
+      kirimJson(res, 200, { ok: true, path: validated });
+      return;
+    }
+    if (process.env.DISPLAY || process.env.WAYLAND_DISPLAY) {
+      await execFileAsync("xdg-open", [validated], { timeout: 10000 });
+      kirimJson(res, 200, { ok: true, path: validated });
+      return;
+    }
+    kirimJson(res, 200, {
+      ok: false,
+      headless: true,
+      path: validated,
+      message: `Lokasi folder aktif di: ${validated}. Membuka jendela folder otomatis tersedia saat dijalankan di MacBook atau PC lokal.`,
+    });
+  } catch (err: any) {
+    kirimJson(res, 400, { error: String(err?.message || err) });
+  }
+});
+
+app.post("/api/settings/output-dir/browse", async (_req: Request, res: Response) => {
+  if (process.platform !== "darwin") {
+    kirimJson(res, 200, {
+      cancelled: false,
+      unsupported_native: true,
+      path: null,
+    });
+    return;
+  }
+  try {
+    const { stdout } = await execFileAsync(
+      "osascript",
+      ["-e", 'POSIX path of (choose folder with prompt "Pilih Folder Penyimpanan Video Output")'],
+      { timeout: 60000 }
+    );
+    const rawPath = String(stdout || "").trim();
+    if (!rawPath) {
+      kirimJson(res, 200, { cancelled: true, path: null });
+      return;
+    }
+    const cleanPath = rawPath.length > 1 ? rawPath.replace(/\/+$/, "") : rawPath;
+    kirimJson(res, 200, { cancelled: false, path: cleanPath });
+  } catch (err: any) {
+    const msg = String(err?.stderr || err?.message || "");
+    if (msg.includes("User canceled") || msg.includes("-128")) {
+      kirimJson(res, 200, { cancelled: true, path: null });
+      return;
+    }
+    kirimJson(res, 400, { error: "Gagal membuka jendela pemilih folder Finder." });
+  }
+});
+
+app.get("/api/templates", (_req: Request, res: Response) => {
+  try {
+    kirimJson(res, 200, { templates: listProjectTemplates(appState.folderUtama) });
+  } catch (err: any) {
+    kirimJson(res, 400, { error: String(err?.message || err) });
+  }
+});
+
+app.post("/api/templates", async (req: Request, res: Response) => {
+  try {
+    const body = (req.body || {}) as Record<string, any>;
+    const tpl = await withLock(() => {
+      let settings = body.settings || {};
+      if (body.campaign_id) {
+        settings = loadCampaignConfig(String(body.campaign_id), appState.folderUtama);
+      }
+      return saveProjectTemplate(
+        {
+          name: String(body.name || ""),
+          settings,
+        },
+        appState.folderUtama
+      );
+    });
+    kirimJson(res, 200, tpl);
+  } catch (err: any) {
+    kirimJson(res, 400, { error: String(err?.message || err) });
+  }
+});
+
+app.delete("/api/templates/:id", async (req: Request, res: Response) => {
+  try {
+    const tid = String(req.params.id || "");
+    await withLock(() => deleteProjectTemplate(tid, appState.folderUtama));
+    kirimJson(res, 200, { ok: true });
+  } catch (err: any) {
+    kirimJson(res, 400, { error: String(err?.message || err) });
+  }
+});
+
 app.get("/api/campaigns", (_req: Request, res: Response) => {
   try {
     const campaigns = listCampaigns(appState.folderUtama, false, appState.folderOutput);
     const session = getSession(appState.folderUtama);
+    const templates = listProjectTemplates(appState.folderUtama);
     kirimJson(res, 200, {
       campaigns,
       session,
+      templates,
+      studio_settings: getStudioSettings(appState.folderUtama),
       workspace: appState.folderUtama,
       output_dir: appState.folderOutput,
     });
@@ -880,8 +1247,31 @@ app.post("/api/campaigns", async (req: Request, res: Response) => {
           hook_text_default: body.hook_text_default,
           hook_warna_tekanan: body.hook_warna_tekanan,
           cta_text_default: body.cta_text_default,
+          cta_alasan_default: body.cta_alasan_default,
           cta_jenis: body.cta_jenis,
+          cta_gaya_visual: body.cta_gaya_visual,
+          variasi_strategi_cta: body.variasi_strategi_cta,
           subtitle_aktif: body.subtitle_aktif,
+          progress_bar_aktif: body.progress_bar_aktif,
+          proof_callout_aktif: body.proof_callout_aktif,
+          variasi_strategi_hook: body.variasi_strategi_hook,
+          hook_gaya_teks: body.hook_gaya_teks,
+          hook_animasi_mode: body.hook_animasi_mode,
+          ritme_editing: body.ritme_editing,
+          pacing_speed_lift: body.pacing_speed_lift,
+          bgm_aktif: body.bgm_aktif,
+          bgm_volume: body.bgm_volume,
+          sfx_aktif: body.sfx_aktif,
+          trim_hening_vo: body.trim_hening_vo,
+          subtitle_ukuran: body.subtitle_ukuran,
+          subtitle_posisi: body.subtitle_posisi,
+          font_gaya: body.font_gaya,
+          watermark_text: body.watermark_text,
+          watermark_posisi: body.watermark_posisi,
+          autopair_wajib_detail_demo: body.autopair_wajib_detail_demo,
+          autopair_min_detail: body.autopair_min_detail,
+          autopair_min_demo: body.autopair_min_demo,
+          autopair_rasio_durasi: body.autopair_rasio_durasi,
         },
         appState.folderUtama
       )
@@ -890,6 +1280,47 @@ app.post("/api/campaigns", async (req: Request, res: Response) => {
     kirimJson(res, 200, created);
   } catch (err: any) {
     kirimJson(res, 400, { error: String(err?.message || err) });
+  }
+});
+
+app.get("/api/campaigns/:id/download-all", async (req: Request, res: Response) => {
+  try {
+    const cid = String(req.params.id || "");
+    const cfg = loadCampaignConfig(cid, appState.folderUtama);
+    const outputs = resolveCampaignVideoOutputs(cid, appState.folderUtama, appState.folderOutput);
+    if (!outputs.length) {
+      kirimJson(res, 404, { error: "Belum ada video selesai untuk diunduh di project ini." });
+      return;
+    }
+
+    const zipFilename = `${slugAman(cfg.title || cfg.id, cid)}_videos.zip`;
+    res.setHeader("Content-Type", "application/zip");
+    res.setHeader("Content-Disposition", `attachment; filename="${zipFilename}"`);
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Video-Count", String(outputs.length));
+
+    if (req.method === "HEAD") {
+      res.status(200).end();
+      return;
+    }
+
+    res.status(200);
+    await streamZipStoreArchive(
+      outputs.map((item) => ({
+        archiveName: item.archive_name,
+        filePath: item.file_path,
+        sizeBytes: item.size_bytes,
+        mtime: item.mtime,
+      })),
+      res
+    );
+    res.end();
+  } catch (err: any) {
+    if (!res.headersSent) {
+      kirimJson(res, 400, { error: String(err?.message || err) });
+    } else {
+      res.destroy();
+    }
   }
 });
 
