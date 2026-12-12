@@ -205,9 +205,13 @@ export function validasiSinkronDanAlur(rencana: Rencana): ValidasiResult {
 
   const ov = rencana.overlay;
   const outro = Number(ov?.outro_detik || 0);
+  const fps = Math.max(1, Number(rencana.pengaturan?.fps || 30));
+  const frameTol = 1 / fps + 0.03;
   const durTotalOv = Number(ov?.durasi_video_total || durAudio + outro);
-  const sinkronOutro = Math.abs(durTotalOv - (durAudio + outro)) <= 0.03;
-  const sinkron = Boolean(slots.length) && selisih <= 0.03 && kontinu && sinkronOutro;
+  const sinkronOutro =
+    durTotalOv + 0.005 >= durAudio + outro &&
+    Math.abs(durTotalOv - (durAudio + outro)) <= frameTol;
+  const sinkron = Boolean(slots.length) && selisih <= frameTol && kontinu && sinkronOutro;
 
   const peringatan: string[] = [];
   if (!sinkron) {
@@ -239,6 +243,11 @@ export function validasiSinkronDanAlur(rencana: Rencana): ValidasiResult {
         urutanMaks = Math.max(urutanMaks, rank);
       }
     });
+  }
+
+  const ringkasan = (rencana.ringkasan || {}) as Record<string, any>;
+  if (typeof ringkasan.transkrip_peringatan === "string" && ringkasan.transkrip_peringatan.trim()) {
+    peringatan.push(ringkasan.transkrip_peringatan.trim());
   }
 
   const hookSlots = slots.filter((s) => s.peran_alur === "Hook");
@@ -463,6 +472,13 @@ export function validasiSinkronDanAlur(rencana: Rencana): ValidasiResult {
       selaras_platform: selarasPlatform,
       catatan: ctaCatatan,
     },
+    transkrip_status: ringkasan.transkrip_status || undefined,
+    transkrip_sumber: ringkasan.transkrip_sumber || undefined,
+    transkrip_peringatan: ringkasan.transkrip_peringatan ?? null,
+    transkrip_kemiripan_skrip:
+      typeof ringkasan.transkrip_kemiripan_skrip === "number"
+        ? ringkasan.transkrip_kemiripan_skrip
+        : null,
   };
 }
 
@@ -524,9 +540,10 @@ export function ubahMulaiDanDurasiSlot(
     slotIdx: number;
     sumberMulai?: number | null;
     durasiSlot?: number | null;
+    peranAlur?: string | null;
   }
 ): Rencana {
-  const { slotIdx, sumberMulai, durasiSlot } = params;
+  const { slotIdx, sumberMulai, durasiSlot, peranAlur } = params;
   const slots = rencana.slot;
   if (slotIdx < 0 || slotIdx >= slots.length) {
     throw new Error(`Indeks slot tidak valid: ${slotIdx}`);
@@ -552,6 +569,13 @@ export function ubahMulaiDanDurasiSlot(
     s.sumber_durasi = Number(
       Math.min(durBaru, Math.max(0.3, durVid - Number(s.sumber_mulai))).toFixed(6)
     );
+  }
+  if (
+    peranAlur &&
+    ["Hook", "Masalah", "Solusi", "Bukti", "Keinginan", "CTA"].includes(peranAlur)
+  ) {
+    s.peran_alur = peranAlur;
+    s.metode_peran = "manual";
   }
 
   rehitungTimelineSlot(rencana, cfgAktif);
@@ -907,6 +931,7 @@ function kunciCachePotongan(params: {
   kekuatanZoom: number;
   cfg: KonfigurasiData;
   useVideoToolbox: boolean;
+  jumlahFrame?: number;
 }): string {
   const st = fs.existsSync(params.videoPath) ? fs.statSync(params.videoPath) : null;
   const isHook = params.peranAlur === "Hook";
@@ -916,6 +941,7 @@ function kunciCachePotongan(params: {
     mtime: st?.mtimeMs || 0,
     m: Number(params.sumberMulai.toFixed(3)),
     b: Number(params.butuhDetik.toFixed(3)),
+    jf: params.jumlahFrame ?? Math.max(1, Math.round(params.butuhDetik * params.cfg.fps)),
     f: Number(params.faktorSlowmo.toFixed(4)),
     fx: Number(params.focusX.toFixed(2)),
     fy: Number(params.focusY.toFixed(2)),
@@ -1006,6 +1032,7 @@ async function renderPotongan(params: {
   outPath: string;
   cfg: KonfigurasiData;
   infoVideo: InfoVideo;
+  jumlahFrameOverride?: number;
 }): Promise<void> {
   const {
     fileVideo,
@@ -1023,11 +1050,12 @@ async function renderPotongan(params: {
     outPath,
     cfg,
     infoVideo,
+    jumlahFrameOverride,
   } = params;
 
   const caps = await deteksiKapabilitasFfmpeg();
   const enc = await pilihEncoderVideo(cfg);
-  const jumlahFrame = Math.max(1, Math.round(butuhDetik * cfg.fps));
+  const jumlahFrame = Math.max(1, jumlahFrameOverride ?? Math.round(butuhDetik * cfg.fps));
   const stopDur = Math.max(10, Math.floor(butuhDetik) + 5);
   const slowmo = rantaiSlowmo(faktor, variasiUlang, slotIdx, peranAlur, cfg);
   const modeBingkai = String(cfg.mode_bingkai || "crop").toLowerCase();
@@ -1207,7 +1235,32 @@ export async function rakitDariRencana(params: {
   const fileAudio = path.resolve(rencana.audio);
   const overlayInfo = rencana.overlay || hitungRencanaOverlay(null, slots, durAudio, cfg);
   const outroDetik = Number(overlayInfo.outro_detik || 0);
-  const durTotalVideo = Number(overlayInfo.durasi_video_total || durAudio + outroDetik);
+  const durTotalTarget = Math.max(
+    durAudio + outroDetik,
+    Number(overlayInfo.durasi_video_total || durAudio + outroDetik)
+  );
+  const targetTotalFrames = Math.max(
+    slots.length,
+    Math.ceil((durTotalTarget - 1e-6) * cfg.fps)
+  );
+  const durTotalVideo = Number((targetTotalFrames / cfg.fps).toFixed(6));
+
+  const slotFrameTargets: number[] = [];
+  let prevCumFrames = 0;
+  for (let i = 0; i < slots.length; i++) {
+    const cumFrames =
+      i === slots.length - 1
+        ? targetTotalFrames
+        : Math.max(
+            prevCumFrames + 1,
+            Math.min(
+              targetTotalFrames - (slots.length - 1 - i),
+              Math.round(Number(slots[i].akhir) * cfg.fps)
+            )
+          );
+    slotFrameTargets.push(cumFrames - prevCumFrames);
+    prevCumFrames = cumFrames;
+  }
 
   try {
     const infoCache = new Map<string, InfoVideo>();
@@ -1233,10 +1286,8 @@ export async function rakitDariRencana(params: {
       slots,
       cfg.jumlah_worker_render || 2,
       async (s, i) => {
-        let butuh = Number(s.akhir) - Number(s.mulai);
-        if (i === slots.length - 1 && outroDetik > 0) {
-          butuh += outroDetik;
-        }
+        const slotFrames = slotFrameTargets[i];
+        const butuh = Number((slotFrames / cfg.fps).toFixed(6));
         const vp = path.resolve(s.video_path);
         const iv = infoCache.get(vp)!;
         const focusX = Number(s.focus_x ?? 0.5);
@@ -1248,6 +1299,7 @@ export async function rakitDariRencana(params: {
           videoPath: vp,
           sumberMulai: Number(s.sumber_mulai),
           butuhDetik: butuh,
+          jumlahFrame: slotFrames,
           faktorSlowmo: Number(s.faktor_slowmo),
           focusX,
           focusY,
@@ -1275,6 +1327,7 @@ export async function rakitDariRencana(params: {
             fileVideo: vp,
             mulaiSumber: Number(s.sumber_mulai),
             butuhDetik: butuh,
+            jumlahFrameOverride: slotFrames,
             faktor: Number(s.faktor_slowmo),
             focusX,
             focusY,
@@ -1361,7 +1414,8 @@ export async function rakitDariRencana(params: {
     }
 
     const audioParts: string[] = [];
-    const apad = outroDetik > 0.01 ? `,apad=pad_dur=${(outroDetik + 0.05).toFixed(3)}` : "";
+    const tailPadSec = Math.max(0.2, durTotalVideo - durAudio + outroDetik + 0.15);
+    const apad = `,apad=pad_dur=${tailPadSec.toFixed(3)}`;
     const voMasterChain = cfg.vo_mastering
       ? `,highpass=f=85${caps.hasAfftdn ? ",afftdn=nf=-25" : ""},acompressor=threshold=-18dB:ratio=3:attack=15:release=180:makeup=2,equalizer=f=3000:width_type=h:width=1200:g=2.0`
       : "";

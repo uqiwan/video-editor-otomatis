@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { snapWaktu } from "./config.js";
+import { snapWaktuAtas } from "./config.js";
 import type {
   FontGaya,
   InfoProyek,
@@ -631,10 +631,10 @@ export function hitungRencanaOverlay(
   const durSisa = durAudio - ctaMulai;
   let outroDetik = 0;
   if (cfg.cta_aktif && durSisa < cfg.cta_durasi_min) {
-    const needed = Math.max(0, snapWaktu(cfg.cta_durasi_min - durSisa, cfg.fps));
+    const needed = Math.max(0, snapWaktuAtas(cfg.cta_durasi_min - durSisa, cfg.fps));
     outroDetik = cfg.anti_frozen_outro ? Math.min(0.5, needed) : needed;
   }
-  const durTotalVideo = snapWaktu(durAudio + outroDetik, cfg.fps);
+  const durTotalVideo = snapWaktuAtas(durAudio + outroDetik, cfg.fps);
   const ctaAkhir = durTotalVideo;
   const proofCallouts = cfg.retention_proof_callout
     ? buatProofCallouts(slots, hookAkhir, ctaMulai)
@@ -1104,12 +1104,14 @@ export function bangunFilterOverlayVideo(params: {
   }
 
   if (overlayInfo.progress_bar_aktif) {
-    const durTot = Math.max(1, Number(overlayInfo.durasi_video_total || 10)).toFixed(3);
+    const durTotNum = Math.max(1, Number(overlayInfo.durasi_video_total || 10));
+    const durTot = durTotNum.toFixed(3);
+    const durBarSrc = (durTotNum + 0.25).toFixed(3);
     const barH = Math.max(4, Math.round(6 * skala));
     const barCol = overlayInfo.hook_warna_tekanan === "merah" ? "#FF3232@0.95" : "#FFE600@0.95";
     const nxtBar = "[v_prog]";
     bagian.push(
-      `color=c=${barCol}:s=${cfg.lebar}x${barH}:r=${cfg.fps}:d=${durTot}[v_pbar_src];` +
+      `color=c=${barCol}:s=${cfg.lebar}x${barH}:r=${cfg.fps}:d=${durBarSrc}[v_pbar_src];` +
         `${cur}[v_pbar_src]overlay=x='-W+W*min(t/${durTot}\\,1)':y=0:shortest=1${nxtBar}`
     );
     cur = nxtBar;

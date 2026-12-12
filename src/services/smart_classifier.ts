@@ -287,6 +287,7 @@ async function analyzeStagedItem(params: {
     relativePath: params.relativePath,
     durasi: dur,
     outThumbPath: thumbPath,
+    sha256: params.sha256,
     hints: params.hints,
   });
 
@@ -331,14 +332,16 @@ async function runPostScanEnrichment(job: InternalSmartJob): Promise<void> {
   markIntraBatchDuplicates(job.items);
   const cfg = loadCampaignConfig(job.campaign_id, job.ws_root);
 
-  // Phase 2: Gemini Vision AI for video contact sheets
+  // Phase 2: Gemini Vision AI for video contact sheets (skip items already pinned by sha256 manual override)
+  const shaOverrides = cfg.smart_classifier_hints?.sha256_overrides || {};
   if (job.ai_vision_requested && isGeminiConfigured()) {
     const videoCandidates = job.items.filter(
       (it) =>
         it.media_kind === "video" &&
         it.preview_thumb_ready &&
         it.thumb_path &&
-        !it.duplicate_of
+        !it.duplicate_of &&
+        !shaOverrides[it.sha256]
     );
 
     if (videoCandidates.length) {
@@ -386,38 +389,63 @@ async function runPostScanEnrichment(job: InternalSmartJob): Promise<void> {
     existingLedgerVos: ledger.entries,
   });
 
-  // Optional Phase 2/3 transcript matching when scripts are still unpaired and AI is enabled
+  // Optional AI speech verification:
+  // 1) disambiguate uncertain audio files (needs_review: VO vs BGM) even without scripts
+  // 2) match unpaired scripts against unpaired VOs via actual spoken words
   const stillUnpairedScripts = scriptItems.filter(
     (s) => !s.paired_vo_item_id && !s.paired_vo_existing_filename
   );
   const pairedVoIds = new Set(scriptItems.map((s) => s.paired_vo_item_id).filter(Boolean));
   const stillUnpairedVos = voItems.filter((v) => !pairedVoIds.has(v.item_id));
+  const ambiguousAudios = job.items.filter(
+    (it) => it.media_kind === "audio" && !it.duplicate_of && it.needs_review
+  );
 
-  if (
-    job.ai_vision_requested &&
-    isGeminiConfigured() &&
-    stillUnpairedScripts.length > 0 &&
-    stillUnpairedVos.length > 0
-  ) {
+  const audioToInspectMap = new Map<string, InternalSmartItem>();
+  for (const it of ambiguousAudios) audioToInspectMap.set(it.item_id, it);
+  if (stillUnpairedScripts.length > 0) {
+    for (const vo of stillUnpairedVos) audioToInspectMap.set(vo.item_id, vo);
+  }
+  const audioToInspect = Array.from(audioToInspectMap.values()).slice(0, 8);
+
+  if (job.ai_vision_requested && isGeminiConfigured() && audioToInspect.length > 0) {
     const voTranscriptTokens = new Map<string, string[]>();
-    for (const vo of stillUnpairedVos.slice(0, 6)) {
-      const { transcript, warning } = await transcribeShortVoWithGemini(vo.source_path);
+    const bDir = stagingBatchDir(job.campaign_id, job.batch_id, job.ws_root);
+    const cacheDir = path.join(bDir, "stt_cache");
+    for (const aud of audioToInspect) {
+      const { transcript, warning } = await transcribeShortVoWithGemini(aud.source_path, {
+        productName: cfg.nama_produk || cfg.title,
+        folderCache: cacheDir,
+      });
       if (warning && !job.ai_warning) job.ai_warning = warning;
-      if (transcript && transcript !== "[MUSIK_SAJA]") {
-        const toks = transcript
+      if (!transcript) continue;
+      if (transcript.trim().toUpperCase() === "[MUSIK_SAJA]") {
+        aud.detected_bucket = "bgm";
+        aud.confidence = 90;
+        aud.needs_review = false;
+        aud.ai_used = true;
+        aud.reasons = ["AI Audio: terdeteksi musik tanpa ucapan"];
+      } else {
+        const allWords = transcript
           .toLowerCase()
           .split(/[^a-z0-9\u00c0-\u024f]+/i)
-          .filter((w) => w.length >= 3);
-        voTranscriptTokens.set(vo.item_id, toks);
-      } else if (transcript === "[MUSIK_SAJA]") {
-        vo.detected_bucket = "bgm";
-        vo.confidence = 90;
-        vo.needs_review = false;
-        vo.ai_used = true;
-        vo.reasons = ["AI Audio: terdeteksi musik tanpa ucapan"];
+          .filter(Boolean);
+        if (allWords.length >= 3) {
+          aud.detected_bucket = "vo";
+          aud.confidence = Math.max(aud.confidence, 88);
+          aud.needs_review = false;
+          aud.ai_used = true;
+          const excerpt = transcript.trim().replace(/\s+/g, " ").slice(0, 52);
+          aud.reasons = [
+            `AI Audio: "${excerpt}${transcript.length > 52 ? "..." : ""}"`,
+            ...aud.reasons.filter((r) => !r.startsWith("AI Audio:")),
+          ].slice(0, 3);
+        }
+        const toks = allWords.filter((w) => w.length >= 3);
+        if (toks.length) voTranscriptTokens.set(aud.item_id, toks);
       }
     }
-    if (voTranscriptTokens.size > 0) {
+    if (voTranscriptTokens.size > 0 && stillUnpairedScripts.length > 0) {
       pairScriptsToVos({
         scriptItems,
         scriptCleanTexts,
@@ -758,8 +786,15 @@ function learnHintsFromCorrection(
   const hints: SmartClassifierHints = {
     folder_tokens: { ...(cfg.smart_classifier_hints?.folder_tokens || {}) },
     prefix_tokens: { ...(cfg.smart_classifier_hints?.prefix_tokens || {}) },
+    sha256_overrides: { ...(cfg.smart_classifier_hints?.sha256_overrides || {}) },
   };
   let learned = 0;
+
+  if (item.sha256 && hints.sha256_overrides![item.sha256] !== finalBucket) {
+    hints.sha256_overrides![item.sha256] = finalBucket;
+    learned++;
+  }
+
   const genericWords = new Set(["bahan", "folder", "asset", "assets", "media", "file", "files", "raw", "new"]);
 
   const directFolder = folderSlugs.length ? folderSlugs[folderSlugs.length - 1] : null;
@@ -804,6 +839,7 @@ export function commitSmartImportBatch(params: {
   scripts_linked: number;
   learned_hints_count: number;
   by_bucket: Record<AssetBucket | "script", number>;
+  committed_video_paths: string[];
 } {
   const { campaignId, batchId, decisions, skipDuplicate, wsRoot } = params;
   const key = jobKey(campaignId, batchId);
@@ -830,6 +866,7 @@ export function commitSmartImportBatch(params: {
   let skippedDuplicates = 0;
   let scriptsLinked = 0;
   let learnedHintsCount = 0;
+  const committedVideoPaths: string[] = [];
 
   const decisionMap = new Map(decisions.map((d) => [d.item_id, d]));
   const batchVoIdToFinalName = new Map<string, string>();
@@ -896,6 +933,9 @@ export function commitSmartImportBatch(params: {
       };
       ledger.entries.push(entry);
       byBucket[target]++;
+      if (target === "detail" || target === "demo" || target === "umum") {
+        committedVideoPaths.push(dest.path);
+      }
 
       if (target === "vo") {
         batchVoIdToFinalName.set(item.item_id, dest.filename);
@@ -964,6 +1004,7 @@ export function commitSmartImportBatch(params: {
       scripts_linked: scriptsLinked,
       learned_hints_count: learnedHintsCount,
       by_bucket: byBucket,
+      committed_video_paths: committedVideoPaths,
     };
   } catch (err) {
     job.status = "ready";

@@ -7,7 +7,9 @@ import {
   EKSTENSI_SKRIP,
   EKSTENSI_VIDEO,
   buatKonfigurasiDefault,
+  terapkanOverride,
   terapkanPresetKualitas,
+  terapkanPresetRitme,
 } from "../config.js";
 import {
   daftarKandidatSlot,
@@ -18,17 +20,29 @@ import {
   kunciSlot,
   perbaruiOverlayRencana,
   pindahSlot,
+  rehitungTimelineSlot,
   ubahMulaiDanDurasiSlot,
   validasiSinkronDanAlur,
 } from "../edl.js";
-import { ambilThumbnailSlot, cleanupWebThumbCache } from "../ffmpeg.js";
+import {
+  ambilThumbnailSlot,
+  cleanupWebThumbCache,
+  durasiFile,
+  rapikanAudioVoOtomatis,
+  stripAudioFromVideoLossless,
+} from "../ffmpeg.js";
+import { analisisNarasi, type TranskripMeta } from "../narration.js";
 import { jalankanPipeline } from "../pipeline.js";
 import {
+  bacaSkripNarasi,
   bersihkanNamaFile,
   cariFileMedia,
+  muatInfoProyek,
   muatRencana,
   pathOutputProyek,
+  selesaikanAudio,
   simpanRencana,
+  terapkanPresetProyek,
 } from "../project.js";
 import {
   getStudioSettings,
@@ -93,6 +107,7 @@ const slotWaktuSchema = z.object({
   slot_indeks: z.coerce.number().int().min(0),
   sumber_mulai: z.coerce.number().min(0).nullable().optional(),
   durasi: z.coerce.number().positive().nullable().optional(),
+  peran_alur: z.enum(["Hook", "Masalah", "Solusi", "Bukti", "Keinginan", "CTA"]).nullable().optional(),
 });
 
 const slotPindahSchema = z.object({
@@ -191,15 +206,19 @@ export function createRawMediaUploadRouter(): Router {
         await withProjectLock(lockKeyForProyek(proyekKey), async () => {
           fs.renameSync(streamed.tempPath, tujuan);
           try {
-            await syncEditorMediaToCampaignVideo({
-              proyekKey,
-              action: "upload",
-              filename: namaAman,
-              bucketHint,
-              hash: streamed.sha256,
-              sizeBytes: streamed.sizeBytes,
-              wsRoot: appState.folderUtama,
-            });
+            if (proyekKey.startsWith("c:")) {
+              await syncEditorMediaToCampaignVideo({
+                proyekKey,
+                action: "upload",
+                filename: namaAman,
+                bucketHint,
+                hash: streamed.sha256,
+                sizeBytes: streamed.sizeBytes,
+                wsRoot: appState.folderUtama,
+              });
+            } else if (jenis === "video") {
+              await stripAudioFromVideoLossless(tujuan);
+            }
           } catch (err) {
             if (fs.existsSync(tujuan)) fs.unlinkSync(tujuan);
             throw err;
@@ -447,6 +466,105 @@ export function createEditorMediaRouter(): Router {
     })
   );
 
+  router.post(
+    "/api/vo/transkrip",
+    asyncHandler(async (req: Request, res: Response) => {
+      const body = parseWithSchema(proyekBodySchema, req.body);
+      const { folder, proyekKey } = selesaikanProyek(body.proyek);
+      const folderCache = path.join(folder, "_cache");
+      const cfg = buatKonfigurasiDefault();
+      const infoProyek = muatInfoProyek(folder);
+      if (infoProyek.preset) terapkanPresetProyek(infoProyek, infoProyek.preset);
+      terapkanOverride(cfg, infoProyek.pengaturan);
+      terapkanPresetRitme(cfg, cfg.ritme_editing);
+
+      const { audio: daftarAudio } = cariFileMedia(folder);
+      const fileAudioAsli = selesaikanAudio(daftarAudio, folder);
+      const durAudioAsli = Number((await durasiFile(fileAudioAsli)).toFixed(4));
+      const voTrim = await rapikanAudioVoOtomatis({
+        fileAudio: fileAudioAsli,
+        durAudio: durAudioAsli,
+        folderCache,
+        cfg,
+      });
+
+      const { path: skripPath, teks: skripTeks } = bacaSkripNarasi(folder);
+      let transkripMeta: TranskripMeta | null = null;
+      const slots = await analisisNarasi({
+        fileAudio: voTrim.audioEfektif,
+        durAudio: voTrim.durasiEfektif,
+        cfg,
+        infoProyek,
+        skripTeks,
+        skripPath,
+        folderCache,
+        voKeepSegments: voTrim.keepSegments,
+        onTranskripInfo: (meta) => {
+          transkripMeta = meta;
+        },
+      });
+
+      const metaObj = transkripMeta as TranskripMeta | null;
+      const teksGabung =
+        metaObj?.teks_transkrip_vo ||
+        slots
+          .map((s) => String(s.teks_asli || "").trim())
+          .filter(Boolean)
+          .join(" ");
+
+      const rencanaPath = path.join(folder, "rencana.json");
+      if (fs.existsSync(rencanaPath)) {
+        await withProjectLock(lockKeyForProyek(proyekKey), () => {
+          try {
+            const rencana = muatRencana(rencanaPath);
+            if (!rencana.ringkasan) rencana.ringkasan = {};
+            if (metaObj) {
+              rencana.ringkasan.transkrip_status = metaObj.status;
+              rencana.ringkasan.transkrip_sumber = metaObj.sumber;
+              rencana.ringkasan.transkrip_peringatan = metaObj.peringatan;
+              rencana.ringkasan.transkrip_kemiripan_skrip = metaObj.kemiripan_skrip;
+              rencana.ringkasan.transkrip_vo_teks = teksGabung;
+            }
+            if (rencana.slot.length === slots.length) {
+              rencana.slot = rencana.slot.map((s, idx) => ({
+                ...s,
+                teks_asli: slots[idx]?.teks_asli ?? s.teks_asli,
+                teks_terjemahan: slots[idx]?.teks_terjemahan || s.teks_terjemahan,
+                kata: slots[idx]?.kata || s.kata,
+                peran_alur: slots[idx]?.peran_alur || s.peran_alur,
+                metode_peran: slots[idx]?.metode_peran || s.metode_peran,
+                label_bukti: slots[idx]?.label_bukti || s.label_bukti,
+                overlay: {
+                  ...s.overlay,
+                  subtitle: rencana.overlay?.subtitle_aktif ? (slots[idx]?.teks_asli ?? null) : null,
+                },
+              }));
+            }
+            rehitungTimelineSlot(rencana, buatKonfigurasiDefault(rencana.pengaturan));
+            simpanRencana(rencana, rencanaPath);
+          } catch {
+            // ignore if rencana does not exist or is incomplete
+          }
+        });
+      }
+
+      kirimJson(res, 200, {
+        ok: true,
+        teks_transkrip: teksGabung,
+        sumber: metaObj?.sumber || "tanpa_teks",
+        status: metaObj?.status || "tanpa_teks",
+        kemiripan_skrip: metaObj?.kemiripan_skrip ?? null,
+        peringatan: metaObj?.peringatan ?? null,
+        segmen: slots.map((s) => ({
+          mulai: s.mulai,
+          akhir: s.akhir,
+          teks: String(s.teks_asli || ""),
+          peran_alur: s.peran_alur || undefined,
+        })),
+      });
+    })
+  );
+
   router.get("/api/analisis/progress", (req: Request, res: Response) => {
     const proyekQ = getQueryString(req.query.proyek) || "";
     const st = liveTaskProgress.get(proyekQ) || {
@@ -552,6 +670,7 @@ export function createEditorMediaRouter(): Router {
           slotIdx: body.slot_indeks,
           sumberMulai: body.sumber_mulai ?? null,
           durasiSlot: body.durasi ?? null,
+          peranAlur: body.peran_alur ?? null,
         });
         simpanRencana(rencana, rencanaPath);
         return validasiSinkronDanAlur(rencana);

@@ -12,7 +12,7 @@ import {
   ukuranFontDariPreset,
 } from "./config.js";
 import { validasiSinkronDanAlur } from "./edl.js";
-import { durasiFile } from "./ffmpeg.js";
+import { durasiFile, stripAudioFromVideoLossless } from "./ffmpeg.js";
 import {
   bersihkanNamaFile,
   pathOutputProyek,
@@ -765,6 +765,7 @@ export function createCampaign(
     bgm_volume?: number;
     sfx_aktif?: boolean;
     trim_hening_vo?: boolean;
+    bisukan_audio_footage?: boolean;
     subtitle_ukuran?: SubtitleUkuranPreset;
     subtitle_posisi?: SubtitlePosisi;
     font_gaya?: FontGaya;
@@ -821,6 +822,7 @@ export function createCampaign(
       : 0.22,
     sfx_aktif: params.sfx_aktif !== false,
     trim_hening_vo: params.trim_hening_vo !== false,
+    bisukan_audio_footage: params.bisukan_audio_footage !== false,
     subtitle_ukuran: params.subtitle_ukuran || "sedang",
     subtitle_posisi: params.subtitle_posisi || "standar",
     font_gaya: params.font_gaya || "tebal_modern",
@@ -1208,6 +1210,19 @@ export async function prepareStreamedUploadToBankBahan(params: {
     };
   }
 
+  let effectiveSize = sizeBytes;
+  if (bucket === "detail" || bucket === "demo" || bucket === "umum") {
+    const campCfg = loadCampaignConfig(campaignId, wsRoot);
+    if (campCfg.bisukan_audio_footage !== false) {
+      await stripAudioFromVideoLossless(tempPath);
+      try {
+        effectiveSize = fs.statSync(tempPath).size;
+      } catch {
+        // keep original sizeBytes
+      }
+    }
+  }
+
   let dur: number | null;
   try {
     dur = Number((await durasiFile(tempPath)).toFixed(2));
@@ -1224,7 +1239,7 @@ export async function prepareStreamedUploadToBankBahan(params: {
     isBgm: false,
     hash: sha256,
     durasi: dur,
-    sizeBytes,
+    sizeBytes: effectiveSize,
     tempPath,
   };
 }
@@ -1268,6 +1283,19 @@ export async function prepareUploadToBankBahan(params: {
   }
   fs.writeFileSync(tempPath, buffer);
 
+  let effectiveSize = buffer.length;
+  if (bucket === "detail" || bucket === "demo" || bucket === "umum") {
+    const campCfg = loadCampaignConfig(campaignId, wsRoot);
+    if (campCfg.bisukan_audio_footage !== false) {
+      await stripAudioFromVideoLossless(tempPath);
+      try {
+        effectiveSize = fs.statSync(tempPath).size;
+      } catch {
+        // keep original buffer size
+      }
+    }
+  }
+
   let dur: number | null;
   try {
     dur = Number((await durasiFile(tempPath)).toFixed(2));
@@ -1284,7 +1312,7 @@ export async function prepareUploadToBankBahan(params: {
     isBgm: false,
     hash,
     durasi: dur,
-    sizeBytes: buffer.length,
+    sizeBytes: effectiveSize,
     tempPath,
   };
 }
@@ -1456,6 +1484,58 @@ export function deleteBankBahanAsset(
   if (fs.existsSync(p)) fs.unlinkSync(p);
   ledger.entries.splice(idx, 1);
   saveLedger(ledger, wsRoot);
+}
+
+export function moveBankBahanAssetBucket(params: {
+  campaignId: string;
+  entryId: string;
+  targetBucket: Extract<AssetBucket, "detail" | "demo" | "umum">;
+  wsRoot?: string | null;
+}): LedgerEntry {
+  const { campaignId, entryId, targetBucket, wsRoot } = params;
+  const cDir = campaignDir(campaignId, wsRoot);
+  ensureCampaignDirs(cDir);
+  const ledger = loadLedger(campaignId, wsRoot);
+  const entry = ledger.entries.find((e) => e.id === entryId);
+  if (!entry) throw new Error("Bahan tidak ditemukan di Stok Bahan.");
+  if (entry.status !== "available") {
+    throw new Error(
+      `Bahan '${entry.filename}' berstatus '${entry.status}' dan tidak dapat dipindahkan kategorinya.`
+    );
+  }
+  if (entry.bucket !== "detail" && entry.bucket !== "demo" && entry.bucket !== "umum") {
+    throw new Error("Hanya klip video (Detail / Demo / Umum) yang dapat dipindahkan kategorinya.");
+  }
+  if (entry.bucket === targetBucket) {
+    return entry;
+  }
+
+  const srcPath = path.join(cDir, "_bank_bahan", entry.bucket, entry.filename);
+  if (!fs.existsSync(srcPath)) {
+    throw new Error(`Berkas fisik '${entry.filename}' tidak ditemukan di _bank_bahan/${entry.bucket}.`);
+  }
+  const destDir = path.join(cDir, "_bank_bahan", targetBucket);
+  const dest = uniqueDestPath(destDir, entry.filename);
+  moveFileSafely(srcPath, dest.path);
+
+  entry.bucket = targetBucket;
+  entry.filename = dest.filename;
+  saveLedger(ledger, wsRoot);
+
+  // Persist user's explicit correction for future imports of the same clip
+  if (entry.sha256) {
+    const cfg = loadCampaignConfig(campaignId, wsRoot);
+    cfg.smart_classifier_hints = {
+      ...(cfg.smart_classifier_hints || {}),
+      sha256_overrides: {
+        ...(cfg.smart_classifier_hints?.sha256_overrides || {}),
+        [entry.sha256]: targetBucket,
+      },
+    };
+    saveCampaignConfig(cfg, wsRoot);
+  }
+
+  return entry;
 }
 
 /* ---------------- Video Unit Creation, Auto-Pair, & Lifecycle ---------------- */
@@ -2169,6 +2249,19 @@ export async function syncEditorMediaToCampaignVideo(params: {
     const alreadySelf = ledger.entries.find(
       (e) => e.sha256 === hash && e.assigned_video_id === videoId
     );
+    let finalSizeBytes = sizeBytes;
+    if (
+      !alreadySelf &&
+      (bucket === "detail" || bucket === "demo" || bucket === "umum") &&
+      campCfg.bisukan_audio_footage !== false
+    ) {
+      await stripAudioFromVideoLossless(filePath);
+      try {
+        finalSizeBytes = fs.statSync(filePath).size;
+      } catch {
+        // ignore stat error
+      }
+    }
     if (!alreadySelf) {
       let dur: number | null;
       try {
@@ -2183,7 +2276,7 @@ export async function syncEditorMediaToCampaignVideo(params: {
         bucket,
         status: "reserved",
         durasi: dur,
-        size_bytes: sizeBytes,
+        size_bytes: finalSizeBytes,
         assigned_video_id: videoId,
         added_at: nowIso(),
         reserved_at: nowIso(),
@@ -2335,6 +2428,7 @@ export function extractReusableTemplateSettings(cfg: Partial<CampaignConfig>): P
     bgm_volume: Number(cfg.bgm_volume ?? 0.22),
     sfx_aktif: cfg.sfx_aktif !== false,
     trim_hening_vo: cfg.trim_hening_vo !== false,
+    bisukan_audio_footage: cfg.bisukan_audio_footage !== false,
     subtitle_ukuran: cfg.subtitle_ukuran || "sedang",
     subtitle_posisi: cfg.subtitle_posisi || "standar",
     font_gaya: cfg.font_gaya || "tebal_modern",

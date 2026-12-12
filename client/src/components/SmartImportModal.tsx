@@ -610,7 +610,7 @@ export const SmartImportModal: React.FC<SmartImportModalProps> = ({
                               <>
                                 <span aria-hidden="true">·</span>
                                 <span className="text-slate-600 dark:text-slate-300">
-                                  {item.reasons[0]}
+                                  {item.reasons.slice(0, 2).join(" · ")}
                                 </span>
                               </>
                             )}
@@ -707,7 +707,7 @@ export const SmartImportModal: React.FC<SmartImportModalProps> = ({
           >
             <div className="px-4 py-2.5 border-b border-[var(--cc-border)] flex items-center justify-between gap-3">
               <span className="text-[12.5px] font-semibold text-slate-900 dark:text-slate-100 truncate">
-                {zoomThumb.name} (Awal · Tengah · Akhir)
+                {zoomThumb.name} (Urutan 4 Frame Awal → Akhir)
               </span>
               <button
                 type="button"

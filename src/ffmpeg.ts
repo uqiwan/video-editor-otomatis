@@ -1,6 +1,7 @@
 import { execFile, execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import {
@@ -292,13 +293,24 @@ export function cleanupWebThumbCache(folderProyek: string, maxFiles = 250): void
 
 export async function deteksiJedaAudio(
   audioPath: string,
-  durAudio: number
+  durAudio: number,
+  opts?: { noiseDb?: number; minDur?: number }
 ): Promise<Array<{ start: number; end: number }>> {
+  const noiseDb = Number.isFinite(opts?.noiseDb) ? Number(opts!.noiseDb) : -38;
+  const minDur = Number.isFinite(opts?.minDur) ? Math.max(0.08, Number(opts!.minDur)) : 0.16;
   const release = await ffmpegSemaphore.acquire();
   try {
     const { stderr } = await execFileAsync(
       "ffmpeg",
-      ["-i", audioPath, "-af", "silencedetect=noise=-32dB:d=0.16", "-f", "null", "-"],
+      [
+        "-i",
+        audioPath,
+        "-af",
+        `silencedetect=noise=${noiseDb}dB:d=${minDur.toFixed(2)}`,
+        "-f",
+        "null",
+        "-",
+      ],
       { maxBuffer: 16 * 1024 * 1024 }
     );
     const silences: Array<{ start: number; end: number }> = [];
@@ -1140,6 +1152,163 @@ export async function analisisSinyalUnitVideo(params: {
   return hasil;
 }
 
+export function remapTimestampAfterTrim(
+  t: number,
+  keepSegments: Array<[number, number]>
+): number {
+  if (!keepSegments.length) return Number(Math.max(0, t).toFixed(4));
+  let acc = 0;
+  for (const [a, b] of keepSegments) {
+    if (t <= a) return Number(acc.toFixed(4));
+    if (t <= b) return Number((acc + (t - a)).toFixed(4));
+    acc += Math.max(0, b - a);
+  }
+  return Number(acc.toFixed(4));
+}
+
+export async function preprosesAudioUntukTranskrip(
+  audioPath: string,
+  folderCache?: string
+): Promise<string> {
+  if (!audioPath || !fs.existsSync(audioPath)) return audioPath;
+  try {
+    const st = fs.statSync(audioPath);
+    if (st.size < 256) return audioPath;
+    const key = crypto
+      .createHash("sha256")
+      .update(`${path.resolve(audioPath)}:${st.size}:${st.mtimeMs}:stt_prep_v1`)
+      .digest("hex")
+      .slice(0, 20);
+    const cacheDir = folderCache || path.join(os.tmpdir(), "clipcut_stt_cache");
+    fs.mkdirSync(cacheDir, { recursive: true });
+    const outWav = path.join(cacheDir, `stt_clean_${key}.wav`);
+    if (fs.existsSync(outWav) && fs.statSync(outWav).size > 2000) {
+      return outWav;
+    }
+
+    const caps = await deteksiKapabilitasFfmpeg();
+    const afChain = [
+      "highpass=f=85",
+      "lowpass=f=7500",
+      caps.hasAfftdn ? "afftdn=nf=-25" : "",
+      "loudnorm=I=-16:TP=-1.5:LRA=11",
+    ]
+      .filter(Boolean)
+      .join(",");
+
+    await jalankanPerintah("ffmpeg", [
+      "-y",
+      "-i",
+      audioPath,
+      "-vn",
+      "-ac",
+      "1",
+      "-ar",
+      "16000",
+      "-af",
+      afChain,
+      "-c:a",
+      "pcm_s16le",
+      outWav,
+    ]);
+    if (fs.existsSync(outWav) && fs.statSync(outWav).size > 2000) {
+      return outWav;
+    }
+  } catch {
+    // Graceful fallback to raw audio (e.g. small test fixtures or unsupported codecs)
+  }
+  return audioPath;
+}
+
+export async function cekAudioStreamsVideo(videoPath: string): Promise<number> {
+  if (!videoPath || !fs.existsSync(videoPath)) return 0;
+  try {
+    const { stdout } = await jalankanPerintah("ffprobe", [
+      "-v",
+      "error",
+      "-select_streams",
+      "a",
+      "-show_entries",
+      "stream=index",
+      "-of",
+      "csv=p=0",
+      videoPath,
+    ]);
+    return stdout
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean).length;
+  } catch {
+    return 0;
+  }
+}
+
+export async function stripAudioFromVideoLossless(
+  videoPath: string
+): Promise<{ stripped: boolean; reason?: string }> {
+  if (!videoPath || !fs.existsSync(videoPath)) {
+    return { stripped: false, reason: "missing_file" };
+  }
+  let tmpPath = "";
+  try {
+    const st = fs.statSync(videoPath);
+    if (!st.isFile() || st.size < 256) {
+      return { stripped: false, reason: "file_too_small" };
+    }
+    const audioCount = await cekAudioStreamsVideo(videoPath);
+    if (audioCount <= 0) {
+      return { stripped: false, reason: "no_audio_stream" };
+    }
+    const dir = path.dirname(videoPath);
+    const ext = path.extname(videoPath) || ".mp4";
+    const base = path.basename(videoPath, ext);
+    tmpPath = path.join(dir, `.${base}_noaudio_${Date.now()}_${Math.random().toString(36).slice(2, 6)}${ext}`);
+
+    await jalankanPerintah("ffmpeg", [
+      "-y",
+      "-i",
+      videoPath,
+      "-map",
+      "0:v",
+      "-c:v",
+      "copy",
+      "-an",
+      "-movflags",
+      "+faststart",
+      tmpPath,
+    ]);
+
+    if (!fs.existsSync(tmpPath) || fs.statSync(tmpPath).size < 256) {
+      try {
+        if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+      } catch {
+        // ignore
+      }
+      return { stripped: false, reason: "empty_output" };
+    }
+
+    const outAudioCount = await cekAudioStreamsVideo(tmpPath);
+    if (outAudioCount > 0) {
+      try {
+        fs.unlinkSync(tmpPath);
+      } catch {
+        // ignore
+      }
+      return { stripped: false, reason: "strip_incomplete" };
+    }
+
+    fs.renameSync(tmpPath, videoPath);
+    return { stripped: true };
+  } catch (err: any) {
+    try {
+      if (tmpPath && fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+    } catch {
+      // ignore
+    }
+    return { stripped: false, reason: err?.message || "ffmpeg_failed" };
+  }
+}
+
 export async function rapikanAudioVoOtomatis(params: {
   fileAudio: string;
   durAudio: number;
@@ -1150,43 +1319,71 @@ export async function rapikanAudioVoOtomatis(params: {
   durasiEfektif: number;
   diTrim: boolean;
   detikDibuang: number;
+  keepSegments: Array<[number, number]>;
 }> {
   const { fileAudio, durAudio, folderCache, cfg } = params;
+  const fullKeep: Array<[number, number]> = durAudio > 0 ? [[0, Number(durAudio.toFixed(4))]] : [];
   if (!cfg.trim_hening_vo || durAudio < 2.2) {
-    return { audioEfektif: fileAudio, durasiEfektif: durAudio, diTrim: false, detikDibuang: 0 };
+    return {
+      audioEfektif: fileAudio,
+      durasiEfektif: durAudio,
+      diTrim: false,
+      detikDibuang: 0,
+      keepSegments: fullKeep,
+    };
   }
 
   let cacheWav: string | null;
+  let cacheMeta: string | null;
   try {
     const st = fs.statSync(fileAudio);
     const key = crypto
       .createHash("sha256")
-      .update(`${path.resolve(fileAudio)}:${st.size}:${st.mtimeMs}:trim_v3`)
+      .update(`${path.resolve(fileAudio)}:${st.size}:${st.mtimeMs}:trim_v5`)
       .digest("hex")
       .slice(0, 20);
     fs.mkdirSync(folderCache, { recursive: true });
     cacheWav = path.join(folderCache, `vo_rapi_${key}.wav`);
-    if (fs.existsSync(cacheWav) && fs.statSync(cacheWav).size > 2000) {
+    cacheMeta = `${cacheWav}.meta.json`;
+    if (fs.existsSync(cacheWav) && fs.statSync(cacheWav).size > 2000 && fs.existsSync(cacheMeta)) {
       const durTrim = await durasiFile(cacheWav);
       const saved = Math.max(0, Number((durAudio - durTrim).toFixed(2)));
+      let cachedKeep: Array<[number, number]> = fullKeep;
+      try {
+        const meta = JSON.parse(fs.readFileSync(cacheMeta, "utf8"));
+        if (Array.isArray(meta?.keepSegments)) cachedKeep = meta.keepSegments;
+      } catch {
+        // ignore
+      }
       return {
         audioEfektif: cacheWav,
         durasiEfektif: Number(durTrim.toFixed(4)),
         diTrim: saved > 0.05,
         detikDibuang: saved,
+        keepSegments: cachedKeep,
       };
     }
   } catch {
     cacheWav = null;
+    cacheMeta = null;
   }
 
-  const silences = await deteksiJedaAudio(fileAudio, durAudio);
+  // Use a strict -44dB dead-silence floor so quiet syllables, breaths, and soft endings are never cut
+  const silences = await deteksiJedaAudio(fileAudio, durAudio, { noiseDb: -44, minDur: 0.22 });
   if (!silences.length) {
-    return { audioEfektif: fileAudio, durasiEfektif: durAudio, diTrim: false, detikDibuang: 0 };
+    return {
+      audioEfektif: fileAudio,
+      durasiEfektif: durAudio,
+      diTrim: false,
+      detikDibuang: 0,
+      keepSegments: fullKeep,
+    };
   }
 
-  // Build keep segments: instant attack at t=0 (>0.035s trimmed to 0.012s),
-  // trim trailing dead air >0.18s, and compress internal pauses >0.24s down to ~0.08s
+  // Non-destructive dead-air trimming:
+  // - Trim leading dead silence (>0.22s), preserving 55ms pre-roll before speech onset
+  // - Only trim long trailing dead silence (>0.45s), keeping 220ms tail margin so endings never chop
+  // - Only compress genuinely long internal pauses (>0.58s) down to ~0.26s, leaving natural pauses untouched
   const keep: Array<[number, number]> = [];
   let cursor = 0;
   let totalTrimmed = 0;
@@ -1196,36 +1393,49 @@ export async function rapikanAudioVoOtomatis(params: {
     const sStart = Math.max(cursor, sil.start);
     const sEnd = Math.min(durAudio, sil.end);
     const sLen = sEnd - sStart;
-    const isLeading = sStart <= 0.08;
-    const isTrailing = sEnd >= durAudio - 0.1;
+    const isLeading = sStart <= 0.05;
+    const isTrailing = sEnd >= durAudio - 0.04;
 
-    if (isLeading && sLen > 0.035) {
-      const newStart = Math.max(0, sEnd - 0.012);
-      if (newStart > cursor + 0.015) {
+    if (isLeading && sLen > 0.22) {
+      const newStart = Math.max(0, sEnd - 0.055);
+      if (newStart > cursor + 0.08) {
         totalTrimmed += newStart - cursor;
         cursor = newStart;
         trimmedLeading = true;
       }
-    } else if (isTrailing && sLen > 0.18) {
-      const segEnd = Math.min(durAudio, sStart + 0.08);
-      if (segEnd - cursor > 0.1) keep.push([cursor, segEnd]);
+    } else if (isTrailing && sLen > 0.45) {
+      const segEnd = Math.min(durAudio, sStart + 0.22);
+      if (segEnd - cursor > 0.05) keep.push([cursor, segEnd]);
       totalTrimmed += durAudio - segEnd;
       cursor = durAudio;
-    } else if (sLen > 0.24) {
-      const keepBefore = Math.min(sEnd, sStart + 0.045);
-      if (keepBefore - cursor > 0.08) keep.push([cursor, keepBefore]);
-      const resumeAt = Math.max(keepBefore, sEnd - 0.035);
+    } else if (!isLeading && !isTrailing && sLen > 0.58) {
+      const keepBefore = Math.min(sEnd, sStart + 0.13);
+      if (keepBefore - cursor > 0.05) keep.push([cursor, keepBefore]);
+      const resumeAt = Math.max(keepBefore, sEnd - 0.13);
       totalTrimmed += resumeAt - keepBefore;
       cursor = resumeAt;
     }
   }
-  if (durAudio - cursor > 0.08) {
+  if (durAudio - cursor > 0.005) {
     keep.push([cursor, durAudio]);
   }
 
-  const minTrimTotal = trimmedLeading ? 0.04 : 0.18;
-  if (totalTrimmed < minTrimTotal || !keep.length || keep.length > 36 || !cacheWav) {
-    return { audioEfektif: fileAudio, durasiEfektif: durAudio, diTrim: false, detikDibuang: 0 };
+  const maxAllowedTrim = Math.max(2.0, durAudio * 0.15);
+  const minTrimTotal = trimmedLeading ? 0.08 : 0.24;
+  if (
+    totalTrimmed < minTrimTotal ||
+    totalTrimmed > maxAllowedTrim ||
+    !keep.length ||
+    keep.length > 36 ||
+    !cacheWav
+  ) {
+    return {
+      audioEfektif: fileAudio,
+      durasiEfektif: durAudio,
+      diTrim: false,
+      detikDibuang: 0,
+      keepSegments: fullKeep,
+    };
   }
 
   try {
@@ -1252,14 +1462,28 @@ export async function rapikanAudioVoOtomatis(params: {
     ]);
     const durTrim = await durasiFile(cacheWav);
     const saved = Math.max(0, Number((durAudio - durTrim).toFixed(2)));
+    if (cacheMeta) {
+      try {
+        fs.writeFileSync(cacheMeta, JSON.stringify({ keepSegments: keep }), "utf8");
+      } catch {
+        // ignore
+      }
+    }
     return {
       audioEfektif: cacheWav,
       durasiEfektif: Number(durTrim.toFixed(4)),
       diTrim: saved > 0.15,
       detikDibuang: saved,
+      keepSegments: keep,
     };
   } catch {
-    return { audioEfektif: fileAudio, durasiEfektif: durAudio, diTrim: false, detikDibuang: 0 };
+    return {
+      audioEfektif: fileAudio,
+      durasiEfektif: durAudio,
+      diTrim: false,
+      detikDibuang: 0,
+      keepSegments: fullKeep,
+    };
   }
 }
 

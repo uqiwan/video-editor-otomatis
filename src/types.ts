@@ -348,6 +348,10 @@ export interface ValidasiResult {
     selaras_platform: boolean;
     catatan: string[];
   };
+  transkrip_status?: string;
+  transkrip_sumber?: string;
+  transkrip_peringatan?: string | null;
+  transkrip_kemiripan_skrip?: number | null;
 }
 
 export interface InfoVideo {
@@ -496,6 +500,7 @@ export interface CampaignConfig {
   bgm_volume?: number;
   sfx_aktif?: boolean;
   trim_hening_vo?: boolean;
+  bisukan_audio_footage?: boolean;
   subtitle_ukuran?: SubtitleUkuranPreset;
   subtitle_posisi?: SubtitlePosisi;
   font_gaya?: FontGaya;
@@ -515,6 +520,7 @@ export interface CampaignConfig {
 export interface SmartClassifierHints {
   folder_tokens?: Record<string, AssetBucket>;
   prefix_tokens?: Record<string, AssetBucket>;
+  sha256_overrides?: Record<string, AssetBucket>;
 }
 
 export type SmartMediaKind = "audio" | "video" | "script" | "unsupported";

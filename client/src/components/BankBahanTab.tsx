@@ -456,6 +456,25 @@ export const BankBahanTab: React.FC<BankBahanTabProps> = ({
     }
   };
 
+  const handleMoveAssetBucket = async (
+    entryId: string,
+    targetBucket: Extract<AssetBucket, "detail" | "demo" | "umum">
+  ) => {
+    try {
+      await api.moveBankAssetBucket(campaign.id, entryId, targetBucket);
+      const label =
+        targetBucket === "demo"
+          ? "Demo Pemakaian"
+          : targetBucket === "detail"
+            ? "Detail Produk"
+            : "Umum";
+      notify(`Video dipindahkan ke ${label} & aturan diingat.`, "success");
+      onRefresh();
+    } catch (err: any) {
+      notify(err.message, "error");
+    }
+  };
+
   const openAutoPairModal = async () => {
     setAutoPairOpen(true);
     try {
@@ -1008,6 +1027,27 @@ export const BankBahanTab: React.FC<BankBahanTabProps> = ({
                         ? "Terkunci"
                         : "Terpakai"}
                   </span>
+                  {entry.status === "available" &&
+                    (entry.bucket === "detail" ||
+                      entry.bucket === "demo" ||
+                      entry.bucket === "umum") && (
+                      <select
+                        aria-label={`Pindahkan kategori ${entry.filename}`}
+                        value={entry.bucket}
+                        onChange={(e) => {
+                          const nextBucket = e.target.value as "detail" | "demo" | "umum";
+                          if (nextBucket !== entry.bucket) {
+                            void handleMoveAssetBucket(entry.id, nextBucket);
+                          }
+                        }}
+                        title="Pindahkan ke kategori lain & ingat pilihan"
+                        className="h-7 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11px] font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
+                      >
+                        <option value="detail">Detail Produk</option>
+                        <option value="demo">Demo Pemakaian</option>
+                        <option value="umum">Umum</option>
+                      </select>
+                    )}
                   {entry.status === "available" && (
                     <button
                       type="button"

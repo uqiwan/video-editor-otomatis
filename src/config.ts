@@ -375,3 +375,9 @@ export function terapkanOverride(
 export function snapWaktu(t: number, fps: number): number {
   return Math.round(t * fps) / fps;
 }
+
+export function snapWaktuAtas(t: number, fps: number): number {
+  if (t <= 0) return 0;
+  return Number((Math.ceil((t - 1e-6) * fps) / fps).toFixed(6));
+}
+

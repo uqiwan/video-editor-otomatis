@@ -103,6 +103,7 @@ export interface CampaignConfig {
   bgm_volume?: number;
   sfx_aktif?: boolean;
   trim_hening_vo?: boolean;
+  bisukan_audio_footage?: boolean;
   subtitle_ukuran?: SubtitleUkuranPreset;
   subtitle_posisi?: SubtitlePosisi;
   font_gaya?: FontGaya;
@@ -329,6 +330,7 @@ export interface Rencana {
   video_sumber: Array<{ id: number; file: string; path: string; durasi: number; role?: string }>;
   slot: SlotRencana[];
   overlay?: OverlayInfo;
+  ringkasan?: Record<string, any>;
 }
 
 export interface ValidasiResult {
@@ -348,6 +350,10 @@ export interface ValidasiResult {
     catatan: string[];
   };
   cta_audit?: { skor: number; status: string; catatan: string[] };
+  transkrip_status?: string;
+  transkrip_sumber?: string;
+  transkrip_peringatan?: string | null;
+  transkrip_kemiripan_skrip?: number | null;
 }
 
 export interface RencanaResponse {

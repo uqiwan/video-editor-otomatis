@@ -56,7 +56,7 @@
       ]
     },
     "Masalah": {
-      "posisi_ideal": [0.05, 0.42],
+      "posisi_ideal": [0.06, 0.30],
       "frasa_kunci": [
         "tapi malah",
         "malah sesak",
@@ -104,16 +104,36 @@
       ]
     },
     "Solusi": {
-      "posisi_ideal": [0.18, 0.55],
+      "posisi_ideal": [0.18, 0.56],
       "frasa_kunci": [
         "ini dia",
         "pilihan tepat",
         "solusi terbaik",
+        "solusinya pakai",
         "wajib punya",
         "wajib kamu punya",
         "rekomen banget",
         "rekomendasi buat",
-        "hadir dengan"
+        "hadir dengan",
+        "sekarang ada",
+        "untungnya ada",
+        "untungnya pakai",
+        "makanya pakai",
+        "makanya pilih",
+        "tenang aja",
+        "nggak usah ribet",
+        "gak usah ribet",
+        "nggak perlu khawatir",
+        "gak perlu khawatir",
+        "cukup pakai",
+        "tinggal pakai",
+        "ganti pakai",
+        "ganti ke",
+        "bisa bantu",
+        "bikin lebih",
+        "dilengkapi dengan",
+        "didesain khusus",
+        "cobain deh"
       ],
       "kata_kunci": [
         "kenalin",
@@ -127,7 +147,29 @@
         "cobain",
         "coba",
         "nih",
-        "pakai"
+        "pakai",
+        "untungnya",
+        "tenang",
+        "makanya",
+        "sekarang",
+        "dilengkapi",
+        "desain",
+        "desainnya",
+        "praktis",
+        "efektif",
+        "ampuh",
+        "ringan",
+        "gampang",
+        "mudah",
+        "anti",
+        "bebas",
+        "teratasi",
+        "mengatasi",
+        "mengurangi",
+        "mencegah",
+        "membantu",
+        "bantu",
+        "fitur"
       ]
     },
     "Bukti": {

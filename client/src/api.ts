@@ -160,6 +160,16 @@ export const api = {
       { method: "DELETE" }
     ),
 
+  moveBankAssetBucket: (
+    campaignId: string,
+    entryId: string,
+    bucket: Extract<AssetBucket, "detail" | "demo" | "umum">
+  ) =>
+    patchJson<{ ok: boolean }>(
+      `/api/campaigns/${encodeURIComponent(campaignId)}/bank/${encodeURIComponent(entryId)}/bucket`,
+      { bucket }
+    ),
+
   // Smart Auto-Intake (1-Folder Mixed Import)
   getSmartCapabilities: (campaignId: string) =>
     requestJson<{ ai_vision_available: boolean }>(
@@ -335,6 +345,17 @@ export const api = {
   saveSkrip: (proyekKey: string, teks: string) =>
     postJson<{ ok: boolean }>("/api/skrip", { proyek: proyekKey, teks }),
 
+  transkripVo: (proyekKey: string) =>
+    postJson<{
+      ok: boolean;
+      teks_transkrip: string;
+      sumber: string;
+      status: string;
+      kemiripan_skrip: number | null;
+      peringatan: string | null;
+      segmen: Array<{ mulai: number; akhir: number; teks: string; peran_alur?: string }>;
+    }>("/api/vo/transkrip", { proyek: proyekKey }),
+
   runAnalisis: (proyekKey: string, eksporOtomatis: boolean) =>
     postJson<{ ok: boolean; waktu_detik: number; output_file: string | null }>("/api/analisis", {
       proyek: proyekKey,
@@ -376,6 +397,7 @@ export const api = {
     slot_indeks: number;
     sumber_mulai?: number | null;
     durasi?: number | null;
+    peran_alur?: string | null;
   }) => postJson<{ ok: boolean }>("/api/slot/waktu", payload),
 
   pindahSlot: (proyek: string, dariIndeks: number, keIndeks: number) =>

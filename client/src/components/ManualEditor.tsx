@@ -140,6 +140,7 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
   // Script & Overlay form state
   const [skripTeks, setSkripTeks] = useState("");
   const [savedScriptSnap, setSavedScriptSnap] = useState("");
+  const [transcribingVo, setTranscribingVo] = useState(false);
   const [hookAktif, setHookAktif] = useState(true);
   const [hookText, setHookText] = useState("");
   const [hookWarna, setHookWarna] = useState<HookWarna>("kuning");
@@ -688,7 +689,7 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
     const v = videoRef.current;
     const next = !isMuted;
     setIsMuted(next);
-    if (v) v.muted = next || (playerMode === "full" && !fullUseFinal && Boolean(voUrl));
+    if (v) v.muted = next || !fullUseFinal;
     if (fullVoAudioRef.current) fullVoAudioRef.current.muted = next;
   };
 
@@ -789,6 +790,34 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
       notify(err.message, "error");
     }
   }, [proyekKey, skripTeks, notify, loadAll]);
+
+  const handleDeteksiUlangVo = useCallback(async () => {
+    if (!data?.media?.audio?.length) {
+      notify("Tambahkan file audio VO terlebih dahulu sebelum mendeteksi transkrip.", "error");
+      return;
+    }
+    setTranscribingVo(true);
+    try {
+      const res = await api.transkripVo(proyekKey);
+      if (res.teks_transkrip.trim()) {
+        setSkripTeks(res.teks_transkrip.trim());
+        await api.saveSkrip(proyekKey, res.teks_transkrip.trim());
+        notify(
+          res.peringatan
+            ? `Transkrip VO dideteksi: ${res.peringatan}`
+            : `Transkrip VO diselaraskan dari audio (${res.sumber}).`,
+          res.peringatan ? "info" : "success"
+        );
+      } else {
+        notify(res.peringatan || "Tidak ada ucapan terdeteksi pada audio VO.", "info");
+      }
+      await loadAll();
+    } catch (err: any) {
+      notify(err.message, "error");
+    } finally {
+      setTranscribingVo(false);
+    }
+  }, [data?.media?.audio?.length, proyekKey, notify, loadAll]);
 
   const runLongTask = async (
     label: string,
@@ -1299,18 +1328,43 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
     </div>
   );
 
-  const renderScriptSection = () => (
+  const renderScriptSection = () => {
+    const transkripPeringatan =
+      data?.validasi?.transkrip_peringatan ||
+      (data?.rencana?.ringkasan?.transkrip_peringatan as string | null | undefined);
+    const transkripSumber =
+      data?.validasi?.transkrip_sumber ||
+      (data?.rencana?.ringkasan?.transkrip_sumber as string | undefined);
+    const transkripKemiripan =
+      data?.validasi?.transkrip_kemiripan_skrip ??
+      (data?.rencana?.ringkasan?.transkrip_kemiripan_skrip as number | null | undefined);
+
+    return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
         <label className="text-[11.5px] font-semibold text-slate-700 dark:text-slate-200">
           Skrip Narasi
         </label>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           {hasUnsavedScript && (
             <span className="text-[10.5px] font-medium text-amber-600 dark:text-amber-400">
               Belum disimpan
             </span>
           )}
+          <button
+            type="button"
+            disabled={transcribingVo || !data?.media?.audio?.length}
+            onClick={() => void handleDeteksiUlangVo()}
+            title="Transkripsi ulang langsung dari audio Voice Over"
+            className="h-7 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-panel)] hover:bg-[var(--cc-elevated)] disabled:opacity-45 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+          >
+            {transcribingVo ? (
+              <Loader2 className="w-3 h-3 animate-spin" />
+            ) : (
+              <RefreshCw className="w-3 h-3" />
+            )}
+            Deteksi VO
+          </button>
           <button
             type="button"
             onClick={() => void handleSaveScript()}
@@ -1320,6 +1374,25 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
           </button>
         </div>
       </div>
+
+      {transkripPeringatan && (
+        <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-2.5 text-[11px] text-amber-800 dark:text-amber-200 flex items-start gap-2">
+          <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+          <span>{transkripPeringatan}</span>
+        </div>
+      )}
+
+      {transkripSumber && (
+        <div className="text-[10.5px] text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
+          <span>Sumber transkrip aktif: {transkripSumber}</span>
+          {typeof transkripKemiripan === "number" && (
+            <span className="font-mono tabular">
+              Kemiripan skrip: {Math.round(transkripKemiripan * 100)}%
+            </span>
+          )}
+        </div>
+      )}
+
       <textarea
         rows={6}
         value={skripTeks}
@@ -1368,7 +1441,8 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
         </div>
       )}
     </div>
-  );
+    );
+  };
 
   const renderAuditSection = () => (
     <div className="space-y-3">
@@ -1470,15 +1544,44 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                   <>
                     <div className="p-3 rounded-lg border border-[var(--cc-border)] bg-[var(--cc-elevated)]/45 space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span
-                          className={`text-[11.5px] font-bold ${
-                            roleAccentClass(activeSlot.peran_alur).text
-                          }`}
-                        >
-                          Adegan #{activeSlot.indeks + 1} ·{" "}
-                          {roleAccentClass(activeSlot.peran_alur).label}
-                        </span>
-                        <span className="text-[11px] font-mono tabular text-slate-500">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span
+                            className={`text-[11.5px] font-bold shrink-0 ${
+                              roleAccentClass(activeSlot.peran_alur).text
+                            }`}
+                          >
+                            Adegan #{activeSlot.indeks + 1} ·
+                          </span>
+                          <select
+                            value={activeSlot.peran_alur || "Solusi"}
+                            onChange={async (e) => {
+                              const nextRole = e.target.value;
+                              try {
+                                await api.ubahWaktuSlot({
+                                  proyek: proyekKey,
+                                  slot_indeks: activeSlot.indeks,
+                                  peran_alur: nextRole,
+                                });
+                                notify(`Peran Adegan #${activeSlot.indeks + 1} diubah ke ${nextRole}.`, "success");
+                                await loadAll();
+                              } catch (err: any) {
+                                notify(err.message || "Gagal mengubah peran adegan.", "error");
+                              }
+                            }}
+                            aria-label="Ubah peran segmen adegan"
+                            className={`h-6 px-1.5 rounded border border-[var(--cc-border-strong)] bg-[var(--cc-panel)] text-[11px] font-bold cursor-pointer ${
+                              roleAccentClass(activeSlot.peran_alur).text
+                            }`}
+                          >
+                            <option value="Hook">Hook</option>
+                            <option value="Masalah">Masalah</option>
+                            <option value="Solusi">Solusi</option>
+                            <option value="Bukti">Bukti</option>
+                            <option value="Keinginan">Keinginan</option>
+                            <option value="CTA">CTA</option>
+                          </select>
+                        </div>
+                        <span className="text-[11px] font-mono tabular text-slate-500 shrink-0">
                           {fmtTimecode(activeSlot.mulai)} – {fmtTimecode(activeSlot.akhir)}
                         </span>
                       </div>
@@ -1860,6 +1963,19 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                     <span className="text-[12px] font-medium">Badge Bukti</span>
                     <ToggleSwitch checked={proofCalloutAktif} onChange={setProofCalloutAktif} />
                   </div>
+                </div>
+
+                <div className="p-3 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.06] space-y-1">
+                  <div className="flex items-center justify-between gap-2 text-[11.5px] font-semibold text-emerald-700 dark:text-emerald-300">
+                    <span className="inline-flex items-center gap-1.5">
+                      <VolumeX className="w-3.5 h-3.5" />
+                      Audio Footage Asli Dibisukan
+                    </span>
+                    <span className="font-mono text-[10.5px]">VO + SFX + BGM</span>
+                  </div>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
+                    Suara asli dari klip video bahan dibisukan sepenuhnya agar hasil video fokus pada Voice Over, SFX, dan BGM.
+                  </p>
                 </div>
               </div>
             )}
@@ -2246,7 +2362,7 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                 <video
                   ref={videoRef}
                   src={playerSrc}
-                  muted={isMuted || (playerMode === "full" && !fullUseFinal && Boolean(voUrl))}
+                  muted={isMuted || !fullUseFinal}
                   playsInline
                   onPlay={() => setIsPlaying(true)}
                   onPause={() => {

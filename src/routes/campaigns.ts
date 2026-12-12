@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { EKSTENSI_AUDIO } from "../config.js";
+import { stripAudioFromVideoLossless } from "../ffmpeg.js";
 import { bersihkanNamaFile } from "../project.js";
 import {
   addAvailableAssetsToVideo,
@@ -22,6 +23,7 @@ import {
   listProjectTemplates,
   loadCampaignConfig,
   loadLedger,
+  moveBankBahanAssetBucket,
   prepareStreamedUploadToBankBahan,
   previewAutoPair,
   releaseOrDeleteVideoUnit,
@@ -83,6 +85,7 @@ const createCampaignSchema = z.object({
   bgm_volume: z.coerce.number().optional(),
   sfx_aktif: z.boolean().optional(),
   trim_hening_vo: z.boolean().optional(),
+  bisukan_audio_footage: z.boolean().optional(),
   subtitle_ukuran: z.enum(["kecil", "sedang", "besar"]).optional(),
   subtitle_posisi: z.enum(["bawah", "standar", "agak_atas"]).optional(),
   font_gaya: z.enum(["tebal_modern", "rounded", "minimalis"]).optional(),
@@ -123,6 +126,10 @@ const templateSaveSchema = z.object({
   name: z.string().trim().min(1, "Nama template tidak boleh kosong."),
   campaign_id: z.string().optional(),
   settings: z.record(z.string(), z.any()).optional(),
+});
+
+const moveBucketSchema = z.object({
+  bucket: z.enum(["detail", "demo", "umum"]),
 });
 
 const smartScanSchema = z.object({
@@ -432,6 +439,24 @@ export function createCampaignsRouter(): Router {
     })
   );
 
+  router.patch(
+    "/api/campaigns/:id/bank/:entryId/bucket",
+    asyncHandler(async (req: Request, res: Response) => {
+      const cid = String(req.params.id || "");
+      const entryId = String(req.params.entryId || "");
+      const body = parseWithSchema(moveBucketSchema, req.body || {});
+      const updated = await withProjectLock(`camp:${cid}`, () =>
+        moveBankBahanAssetBucket({
+          campaignId: cid,
+          entryId,
+          targetBucket: body.bucket,
+          wsRoot: appState.folderUtama,
+        })
+      );
+      kirimJson(res, 200, { ok: true, entry: updated });
+    })
+  );
+
   router.delete(
     "/api/campaigns/:id/bank/:entryId",
     asyncHandler(async (req: Request, res: Response) => {
@@ -534,7 +559,18 @@ export function createCampaignsRouter(): Router {
           wsRoot: appState.folderUtama,
         })
       );
-      kirimJson(res, 200, { ok: true, ...result });
+      let strippedCount = 0;
+      const committedVideos = result.committed_video_paths || [];
+      if (committedVideos.length > 0) {
+        const cfg = loadCampaignConfig(cid, appState.folderUtama);
+        if (cfg.bisukan_audio_footage !== false) {
+          for (const vp of committedVideos) {
+            const st = await stripAudioFromVideoLossless(vp);
+            if (st.stripped) strippedCount++;
+          }
+        }
+      }
+      kirimJson(res, 200, { ok: true, ...result, stripped_videos_count: strippedCount });
     })
   );
 

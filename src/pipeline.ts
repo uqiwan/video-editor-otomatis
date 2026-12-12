@@ -19,7 +19,7 @@ import {
   rapikanAudioVoOtomatis,
   ukurLoudnessEbur128,
 } from "./ffmpeg.js";
-import { analisisNarasi } from "./narration.js";
+import { analisisNarasi, type TranskripMeta } from "./narration.js";
 import { hitungRencanaOverlay } from "./overlay.js";
 import {
   bacaSkripNarasi,
@@ -214,14 +214,18 @@ function skorUnitDasar(params: {
 
   // Role-specific affinity based on explicit asset buckets (Detail Produk vs Demo Pemakaian)
   if (videoRole === "demo") {
-    if (peran === "Masalah" || peran === "Solusi" || peran === "Bukti") {
-      dasar += 0.18;
+    if (peran === "Solusi" || peran === "Bukti") {
+      dasar += 0.2;
+    } else if (peran === "Masalah") {
+      dasar += 0.16;
     } else if (peran === "Hook") {
       dasar += 0.1;
     }
   } else if (videoRole === "detail") {
     if (peran === "Keinginan" || peran === "CTA") {
       dasar += 0.16;
+    } else if (peran === "Solusi") {
+      dasar += 0.14;
     } else if (peran === "Hook" || peran === "Bukti") {
       dasar += 0.09;
     }
@@ -261,18 +265,24 @@ function skorUnitDasar(params: {
   }
 
   if (unit.content_category) {
-    if (unit.content_category === "masalah" && (peran === "Masalah" || peran === "Hook")) {
-      dasar += 0.18;
-    } else if (
-      (unit.content_category === "detail_produk" || unit.content_category === "kemasan") &&
-      (peran === "Bukti" || peran === "Solusi" || peran === "CTA")
-    ) {
-      dasar += 0.16;
-    } else if (
-      unit.content_category === "demo_pemakaian" &&
-      (peran === "Solusi" || peran === "Bukti" || peran === "Hook" || peran === "Masalah")
-    ) {
-      dasar += 0.16;
+    if (unit.content_category === "masalah") {
+      if (peran === "Masalah" || peran === "Hook") {
+        dasar += 0.2;
+      } else if (peran === "Solusi" || peran === "Keinginan" || peran === "CTA") {
+        dasar -= 0.12;
+      }
+    } else if (unit.content_category === "detail_produk" || unit.content_category === "kemasan") {
+      if (peran === "Solusi" || peran === "Bukti" || peran === "CTA") {
+        dasar += 0.18;
+      } else if (peran === "Masalah") {
+        dasar -= 0.06;
+      }
+    } else if (unit.content_category === "demo_pemakaian") {
+      if (peran === "Solusi" || peran === "Bukti") {
+        dasar += 0.2;
+      } else if (peran === "Hook" || peran === "Masalah") {
+        dasar += 0.12;
+      }
     } else if (
       unit.content_category === "hasil" &&
       (peran === "Keinginan" || peran === "Bukti" || peran === "CTA")
@@ -630,8 +640,9 @@ export async function jalankanPipeline(params: {
       : Promise.resolve(0),
   ]);
 
-  // 1-2. Analisis narasi, Whisper lokal (bila tersedia), pause/beat alignment & micro-cuts Hook
+  // 1-2. Analisis narasi, STT AI / Whisper lokal, pause/beat alignment & micro-cuts Hook
   report("Menyusun naskah & pembagian adegan...", 28);
+  const transkripHolder: { meta: TranskripMeta | null } = { meta: null };
   const slots = await analisisNarasi({
     fileAudio,
     durAudio,
@@ -641,6 +652,10 @@ export async function jalankanPipeline(params: {
     skripPath,
     beatsBgm,
     folderCache,
+    voKeepSegments: voTrim.keepSegments,
+    onTranskripInfo: (meta) => {
+      transkripHolder.meta = meta;
+    },
   });
 
   // 3. Deteksi adegan (cached) + analisis sinyal visual nyata (gerak, ketajaman, focal point)
@@ -804,6 +819,17 @@ export async function jalankanPipeline(params: {
       vo_detik_dibuang: voTrim.detikDibuang,
       beat_sync_aktif: beatsBgm.length > 0,
       platform_target: cfg.platform_target,
+      transkrip_status: transkripHolder.meta?.status || null,
+      transkrip_sumber: transkripHolder.meta?.sumber || null,
+      transkrip_peringatan: transkripHolder.meta?.peringatan || null,
+      transkrip_kemiripan_skrip: transkripHolder.meta?.kemiripan_skrip ?? null,
+      teks_transkrip_vo: transkripHolder.meta?.teks_transkrip_vo || null,
+      audio_footage_dibisukan: true,
+      mix_channels: [
+        "VO",
+        ...(cfg.sfx_aktif !== false ? ["SFX"] : []),
+        ...(bgmDipilih ? ["BGM"] : []),
+      ],
     },
     overlayInfo,
   });

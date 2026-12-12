@@ -72,6 +72,7 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
   const [bgmVolume, setBgmVolume] = useState(0.22);
   const [sfxAktif, setSfxAktif] = useState(true);
   const [trimVo, setTrimVo] = useState(true);
+  const [bisukanFootage, setBisukanFootage] = useState(true);
   const [subAktif, setSubAktif] = useState(true);
   const [subUkuran, setSubUkuran] = useState<SubtitleUkuranPreset>("sedang");
   const [subPosisi, setSubPosisi] = useState<SubtitlePosisi>("standar");
@@ -110,6 +111,7 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
     if (s.bgm_volume !== undefined) setBgmVolume(Number(s.bgm_volume));
     if (s.sfx_aktif !== undefined) setSfxAktif(s.sfx_aktif);
     if (s.trim_hening_vo !== undefined) setTrimVo(s.trim_hening_vo);
+    if (s.bisukan_audio_footage !== undefined) setBisukanFootage(s.bisukan_audio_footage);
     if (s.subtitle_aktif !== undefined) setSubAktif(s.subtitle_aktif);
     if (s.subtitle_ukuran) setSubUkuran(s.subtitle_ukuran);
     if (s.subtitle_posisi) setSubPosisi(s.subtitle_posisi);
@@ -154,6 +156,7 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
       setBgmVolume(0.22);
       setSfxAktif(true);
       setTrimVo(true);
+      setBisukanFootage(true);
       setSubAktif(true);
       setSubUkuran("sedang");
       setSubPosisi("standar");
@@ -191,6 +194,7 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
     bgm_volume: bgmVolume,
     sfx_aktif: sfxAktif,
     trim_hening_vo: trimVo,
+    bisukan_audio_footage: bisukanFootage,
     subtitle_aktif: subAktif,
     subtitle_ukuran: subUkuran,
     subtitle_posisi: subPosisi,
@@ -622,6 +626,7 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
                   { label: "BGM Aktif", checked: bgmAktif, set: setBgmAktif },
                   { label: "Efek Suara (SFX)", checked: sfxAktif, set: setSfxAktif },
                   { label: "Trim Hening VO", checked: trimVo, set: setTrimVo },
+                  { label: "Bisukan Audio Footage", checked: bisukanFootage, set: setBisukanFootage },
                   { label: "Progress Bar Atas", checked: progressBar, set: setProgressBar },
                   { label: "Badge Bukti", checked: proofCallout, set: setProofCallout },
                   { label: "Variasi Hook Batch", checked: varHook, set: setVarHook },
