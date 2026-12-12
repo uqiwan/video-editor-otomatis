@@ -1,12 +1,12 @@
 {
-  "last_campaign_id": "smoke_project_settings",
-  "last_video_id": null,
-  "last_proyek_key": null,
+  "last_campaign_id": "smoke_smart_intake_1797065514768",
+  "last_video_id": "v001_skrip_01_-_problem-sol",
+  "last_proyek_key": "c:celana_formal_jumbo_pria:v001_skrip_01_-_problem-sol",
   "output_dir": null,
   "studio_settings": {
     "output_naming_format": "id",
     "render_quality_preset": "standar_1080p",
     "jumlah_worker_render": 2
   },
-  "updated_at": "2026-12-12T01:47:38.316Z"
+  "updated_at": "2026-12-12T08:51:54.781Z"
 }

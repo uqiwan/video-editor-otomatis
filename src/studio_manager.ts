@@ -17,6 +17,7 @@ import {
   bersihkanNamaFile,
   pathOutputProyek,
 } from "./project.js";
+import { atomicWriteJsonSync, hashFileStream } from "./utils/fs_safe.js";
 import type {
   AssetBucket,
   CampaignConfig,
@@ -144,7 +145,7 @@ export function slugAman(teks: string, fallback: string): string {
   return cleaned || fallback;
 }
 
-function nowIso(): string {
+export function nowIso(): string {
   return new Date().toISOString();
 }
 
@@ -153,11 +154,21 @@ function sha256Buffer(buf: Buffer): string {
 }
 
 function sha256File(filePath: string): string {
-  const buf = fs.readFileSync(filePath);
-  return sha256Buffer(buf);
+  const fd = fs.openSync(filePath, "r");
+  const hash = crypto.createHash("sha256");
+  const chunk = Buffer.allocUnsafe(64 * 1024);
+  try {
+    let bytesRead = 0;
+    while ((bytesRead = fs.readSync(fd, chunk, 0, chunk.length, null)) > 0) {
+      hash.update(bytesRead === chunk.length ? chunk : chunk.subarray(0, bytesRead));
+    }
+    return hash.digest("hex");
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
-function moveFileSafely(src: string, dest: string): void {
+export function moveFileSafely(src: string, dest: string): void {
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   try {
     fs.renameSync(src, dest);
@@ -167,7 +178,7 @@ function moveFileSafely(src: string, dest: string): void {
   }
 }
 
-function copyOrHardlinkSafely(src: string, dest: string): void {
+export function copyOrHardlinkSafely(src: string, dest: string): void {
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   if (fs.existsSync(dest)) return;
   try {
@@ -177,7 +188,7 @@ function copyOrHardlinkSafely(src: string, dest: string): void {
   }
 }
 
-function uniqueDestPath(dir: string, filename: string): { path: string; filename: string } {
+export function uniqueDestPath(dir: string, filename: string): { path: string; filename: string } {
   fs.mkdirSync(dir, { recursive: true });
   const ext = path.extname(filename);
   const stem = path.basename(filename, ext);
@@ -361,7 +372,7 @@ export function saveSession(
       : normalizeStudioSettings(prev.studio_settings),
     updated_at: nowIso(),
   };
-  fs.writeFileSync(path.join(base, "_session.json"), JSON.stringify(next, null, 2), "utf8");
+  atomicWriteJsonSync(path.join(base, "_session.json"), next);
   return next;
 }
 
@@ -427,7 +438,7 @@ export function expandAndValidateOutputDir(rawInput: string): string {
   return resolved;
 }
 
-function isForbiddenBrowsePath(resolved: string): boolean {
+export function isForbiddenBrowsePath(resolved: string): boolean {
   for (const root of FORBIDDEN_OUTPUT_ROOTS) {
     if (
       resolved === root ||
@@ -522,7 +533,7 @@ export function resolveInitialOutputDir(wsRoot?: string | null): string {
 
 /* ---------------- Campaign Structure & Ledger Helpers ---------------- */
 
-function ensureCampaignDirs(cDir: string): void {
+export function ensureCampaignDirs(cDir: string): void {
   for (const sub of [
     "_bank_bahan/vo",
     "_bank_bahan/detail",
@@ -549,7 +560,7 @@ export function saveCampaignConfig(cfg: CampaignConfig, wsRoot?: string | null):
   const cDir = campaignDir(cfg.id, wsRoot);
   ensureCampaignDirs(cDir);
   cfg.updated_at = nowIso();
-  fs.writeFileSync(path.join(cDir, "_project.json"), JSON.stringify(cfg, null, 2), "utf8");
+  atomicWriteJsonSync(path.join(cDir, "_project.json"), cfg);
   return cfg;
 }
 
@@ -558,7 +569,7 @@ export function loadLedger(campaignId: string, wsRoot?: string | null): ProjectL
   const lp = path.join(cDir, "_ledger.json");
   if (!fs.existsSync(lp)) {
     const empty: ProjectLedger = { campaign_id: campaignId, entries: [] };
-    fs.writeFileSync(lp, JSON.stringify(empty, null, 2), "utf8");
+    atomicWriteJsonSync(lp, empty);
     return empty;
   }
   const raw = JSON.parse(fs.readFileSync(lp, "utf8")) as ProjectLedger;
@@ -568,7 +579,7 @@ export function loadLedger(campaignId: string, wsRoot?: string | null): ProjectL
 
 export function saveLedger(ledger: ProjectLedger, wsRoot?: string | null): void {
   const cDir = campaignDir(ledger.campaign_id, wsRoot);
-  fs.writeFileSync(path.join(cDir, "_ledger.json"), JSON.stringify(ledger, null, 2), "utf8");
+  atomicWriteJsonSync(path.join(cDir, "_ledger.json"), ledger);
 }
 
 function loadVideoMeta(vDir: string, fallbackOrder = 1): VideoUnitMeta {
@@ -620,7 +631,7 @@ function loadVideoMeta(vDir: string, fallbackOrder = 1): VideoUnitMeta {
 
 function saveVideoMeta(vDir: string, meta: VideoUnitMeta): VideoUnitMeta {
   meta.updated_at = nowIso();
-  fs.writeFileSync(path.join(vDir, "_video_meta.json"), JSON.stringify(meta, null, 2), "utf8");
+  atomicWriteJsonSync(path.join(vDir, "_video_meta.json"), meta);
   return meta;
 }
 
@@ -723,7 +734,7 @@ function writeVideoProyekJson(
       ...(hasCampaignBgm ? { bgm_folder: bgmPoolDir } : {}),
     },
   };
-  fs.writeFileSync(path.join(vDir, "proyek.json"), JSON.stringify(proyekJson, null, 2), "utf8");
+  atomicWriteJsonSync(path.join(vDir, "proyek.json"), proyekJson);
 }
 
 /* ---------------- Campaign CRUD ---------------- */
@@ -1131,6 +1142,93 @@ export interface PreparedBankUpload {
   buffer?: Buffer;
 }
 
+export function validateBankUploadMeta(params: {
+  campaignId: string;
+  bucket: AssetBucket;
+  originalName: string;
+  wsRoot?: string | null;
+}): {
+  cDir: string;
+  namaAman: string;
+  ext: string;
+  isScript: boolean;
+  isBgm: boolean;
+} {
+  const { campaignId, bucket, originalName, wsRoot } = params;
+  const baseRaw = path.basename(String(originalName || "").trim());
+  if (!baseRaw || baseRaw.startsWith(".") || baseRaw.startsWith("._")) {
+    throw new Error(`Berkas sistem '${baseRaw || originalName}' dilewati.`);
+  }
+  const cDir = campaignDir(campaignId, wsRoot);
+  ensureCampaignDirs(cDir);
+
+  const namaAman = bersihkanNamaFile(originalName, "media.bin");
+  const ext = path.extname(namaAman.toLowerCase());
+  const isScript = bucket === "vo" && EKSTENSI_SKRIP.has(ext);
+  const isBgm = bucket === "bgm";
+
+  if (!isScript) {
+    if (bucket === "vo" || bucket === "bgm") {
+      if (!EKSTENSI_AUDIO.has(ext)) {
+        throw new Error(`Format suara tidak didukung: ${ext}`);
+      }
+    } else if (!EKSTENSI_VIDEO.has(ext)) {
+      throw new Error(`Format video tidak didukung: ${ext}`);
+    }
+  }
+
+  return { cDir, namaAman, ext, isScript, isBgm };
+}
+
+export async function prepareStreamedUploadToBankBahan(params: {
+  campaignId: string;
+  bucket: AssetBucket;
+  originalName: string;
+  tempPath: string;
+  sizeBytes: number;
+  sha256: string;
+  wsRoot?: string | null;
+}): Promise<PreparedBankUpload> {
+  const { campaignId, bucket, originalName, tempPath, sizeBytes, sha256, wsRoot } = params;
+  if (!sizeBytes) throw new Error("Berkas unggahan kosong.");
+  const meta = validateBankUploadMeta({ campaignId, bucket, originalName, wsRoot });
+
+  if (meta.isScript || meta.isBgm) {
+    return {
+      campaignId,
+      bucket,
+      namaAman: meta.namaAman,
+      ext: meta.ext,
+      isScript: meta.isScript,
+      isBgm: meta.isBgm,
+      hash: sha256,
+      durasi: null,
+      sizeBytes,
+      tempPath,
+    };
+  }
+
+  let dur: number | null;
+  try {
+    dur = Number((await durasiFile(tempPath)).toFixed(2));
+  } catch {
+    dur = null;
+  }
+
+  return {
+    campaignId,
+    bucket,
+    namaAman: meta.namaAman,
+    ext: meta.ext,
+    isScript: false,
+    isBgm: false,
+    hash: sha256,
+    durasi: dur,
+    sizeBytes,
+    tempPath,
+  };
+}
+
 export async function prepareUploadToBankBahan(params: {
   campaignId: string;
   bucket: AssetBucket;
@@ -1141,51 +1239,16 @@ export async function prepareUploadToBankBahan(params: {
   const { campaignId, bucket, originalName, buffer, wsRoot } = params;
   if (!buffer.length) throw new Error("Berkas unggahan kosong.");
 
-  const baseRaw = path.basename(String(originalName || "").trim());
-  if (baseRaw.startsWith(".") || baseRaw.startsWith("._")) {
-    throw new Error(`Berkas sistem '${baseRaw}' dilewati.`);
-  }
+  const meta = validateBankUploadMeta({ campaignId, bucket, originalName, wsRoot });
 
-  const cDir = campaignDir(campaignId, wsRoot);
-  ensureCampaignDirs(cDir);
-
-  const namaAman = bersihkanNamaFile(originalName, "media.bin");
-  const ext = path.extname(namaAman.toLowerCase());
-
-  if (bucket === "vo" && EKSTENSI_SKRIP.has(ext)) {
+  if (meta.isScript || meta.isBgm) {
     return {
       campaignId,
       bucket,
-      namaAman,
-      ext,
-      isScript: true,
-      isBgm: false,
-      hash: "",
-      durasi: null,
-      sizeBytes: buffer.length,
-      tempPath: "",
-      buffer,
-    };
-  }
-
-  if (bucket === "vo" || bucket === "bgm") {
-    if (!EKSTENSI_AUDIO.has(ext)) {
-      throw new Error(`Format suara tidak didukung: ${ext}`);
-    }
-  } else {
-    if (!EKSTENSI_VIDEO.has(ext)) {
-      throw new Error(`Format video tidak didukung: ${ext}`);
-    }
-  }
-
-  if (bucket === "bgm") {
-    return {
-      campaignId,
-      bucket,
-      namaAman,
-      ext,
-      isScript: false,
-      isBgm: true,
+      namaAman: meta.namaAman,
+      ext: meta.ext,
+      isScript: meta.isScript,
+      isBgm: meta.isBgm,
       hash: "",
       durasi: null,
       sizeBytes: buffer.length,
@@ -1196,9 +1259,9 @@ export async function prepareUploadToBankBahan(params: {
 
   // Probe duration & compute hash outside the ledger lock for fast concurrent uploads
   const hash = sha256Buffer(buffer);
-  const tmpDir = path.join(cDir, "_bank_bahan", "_tmp");
+  const tmpDir = path.join(meta.cDir, "_bank_bahan", "_tmp");
   fs.mkdirSync(tmpDir, { recursive: true });
-  const tmpName = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}_${namaAman}`;
+  const tmpName = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}_${meta.namaAman}`;
   const tempPath = path.resolve(tmpDir, tmpName);
   if (!tempPath.startsWith(path.resolve(tmpDir) + path.sep)) {
     throw new Error("Nama berkas tidak valid.");
@@ -1215,8 +1278,8 @@ export async function prepareUploadToBankBahan(params: {
   return {
     campaignId,
     bucket,
-    namaAman,
-    ext,
+    namaAman: meta.namaAman,
+    ext: meta.ext,
     isScript: false,
     isBgm: false,
     hash,
@@ -1240,9 +1303,14 @@ export function commitPreparedUploadToBankBahan(
   const cDir = campaignDir(prep.campaignId, wsRoot);
 
   try {
-    if (prep.isScript && prep.buffer) {
+    if (prep.isScript && (prep.buffer || prep.tempPath)) {
       const voDir = path.join(cDir, "_bank_bahan", "vo");
-      fs.writeFileSync(path.join(voDir, prep.namaAman), prep.buffer);
+      const targetScript = path.join(voDir, prep.namaAman);
+      if (prep.buffer) {
+        fs.writeFileSync(targetScript, prep.buffer);
+      } else if (prep.tempPath) {
+        moveFileSafely(prep.tempPath, targetScript);
+      }
       const stem = path.basename(prep.namaAman, prep.ext).toLowerCase();
       const ledger = loadLedger(prep.campaignId, wsRoot);
       let matchedVo: string | null = null;
@@ -1259,10 +1327,14 @@ export function commitPreparedUploadToBankBahan(
       return { filename: prep.namaAman, script_attached_to: matchedVo };
     }
 
-    if (prep.isBgm && prep.buffer) {
+    if (prep.isBgm && (prep.buffer || prep.tempPath)) {
       const bgmDir = path.join(cDir, "_bank_bahan", "bgm");
       const dest = uniqueDestPath(bgmDir, prep.namaAman);
-      fs.writeFileSync(dest.path, prep.buffer);
+      if (prep.buffer) {
+        fs.writeFileSync(dest.path, prep.buffer);
+      } else if (prep.tempPath) {
+        moveFileSafely(prep.tempPath, dest.path);
+      }
       return { filename: dest.filename };
     }
 
@@ -2054,6 +2126,8 @@ export async function syncEditorMediaToCampaignVideo(params: {
   filename: string;
   bucketHint?: AssetBucket;
   buffer?: Buffer;
+  hash?: string;
+  sizeBytes?: number;
   wsRoot?: string | null;
 }): Promise<void> {
   const parsed = parseProyekKey(params.proyekKey);
@@ -2066,7 +2140,7 @@ export async function syncEditorMediaToCampaignVideo(params: {
   const vDir = path.join(cDir, "videos", videoId);
   const meta = loadVideoMeta(vDir);
 
-  if (params.action === "upload" && params.buffer) {
+  if (params.action === "upload" && (params.buffer || params.hash)) {
     const ext = path.extname(params.filename.toLowerCase());
     if (EKSTENSI_SKRIP.has(ext)) {
       meta.skrip_file = "skrip.txt";
@@ -2078,7 +2152,12 @@ export async function syncEditorMediaToCampaignVideo(params: {
       : params.bucketHint === "detail" || params.bucketHint === "demo"
         ? params.bucketHint
         : "umum";
-    const hash = sha256Buffer(params.buffer);
+    const filePath = path.join(vDir, params.filename);
+    const hash =
+      params.hash ||
+      (params.buffer ? sha256Buffer(params.buffer) : await hashFileStream(filePath));
+    const sizeBytes =
+      params.sizeBytes ?? (params.buffer ? params.buffer.length : fs.statSync(filePath).size);
     const dup = ledger.entries.find(
       (e) => e.sha256 === hash && e.assigned_video_id !== videoId
     );
@@ -2093,7 +2172,7 @@ export async function syncEditorMediaToCampaignVideo(params: {
     if (!alreadySelf) {
       let dur: number | null;
       try {
-        dur = Number((await durasiFile(path.join(vDir, params.filename))).toFixed(2));
+        dur = Number((await durasiFile(filePath)).toFixed(2));
       } catch {
         dur = null;
       }
@@ -2104,7 +2183,7 @@ export async function syncEditorMediaToCampaignVideo(params: {
         bucket,
         status: "reserved",
         durasi: dur,
-        size_bytes: params.buffer.length,
+        size_bytes: sizeBytes,
         assigned_video_id: videoId,
         added_at: nowIso(),
         reserved_at: nowIso(),
@@ -2301,7 +2380,7 @@ export function saveProjectTemplate(
   } else {
     list.push(tpl);
   }
-  fs.writeFileSync(templatesFilePath(wsRoot), JSON.stringify(list, null, 2), "utf8");
+  atomicWriteJsonSync(templatesFilePath(wsRoot), list);
   return tpl;
 }
 
@@ -2310,6 +2389,6 @@ export function deleteProjectTemplate(templateId: string, wsRoot?: string | null
   if (!safeId) throw new Error("ID template tidak valid.");
   const list = listProjectTemplates(wsRoot);
   const next = list.filter((t) => t.id !== safeId);
-  fs.writeFileSync(templatesFilePath(wsRoot), JSON.stringify(next, null, 2), "utf8");
+  atomicWriteJsonSync(templatesFilePath(wsRoot), next);
 }
 

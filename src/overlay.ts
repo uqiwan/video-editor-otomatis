@@ -129,10 +129,22 @@ export function hitungSafeZonePlatform(cfg: KonfigurasiData): {
   };
 }
 
+const KATA_AKHIR_TERLARANG_HOOK = new Set([
+  "DAN", "ATAU", "TAPI", "TETAPI", "NAMUN", "YANG", "DENGAN", "UNTUK", "BUAT",
+  "DI", "KE", "DARI", "KARENA", "SEHINGGA", "SAAT", "PAS", "KALAU", "KALO",
+  "AGAR", "BIAR", "KURANG", "SANGAT", "TERLALU", "CUKUP", "LEBIH", "PALING",
+  "MAKIN", "TETAP", "TIDAK", "NGGAK", "NGGA", "GA", "GAK", "BANGET",
+]);
+
 function rapikanKalimatMaksKata(teks: string, maksKata: number): string {
   const kata = teks.trim().split(/\s+/).filter(Boolean).slice(0, maksKata);
+  while (kata.length > 2) {
+    const lastClean = kata[kata.length - 1].replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+    if (!KATA_AKHIR_TERLARANG_HOOK.has(lastClean)) break;
+    kata.pop();
+  }
   if (!kata.length) return "";
-  return kata.join(" ").replace(/^[ ,;:-]+|[ ,;:-]+$/g, "").toUpperCase();
+  return kata.join(" ").replace(/^[ ,.;:-]+|[ ,.;:-]+$/g, "").toUpperCase();
 }
 
 export function pilihKataPenekanan(
@@ -172,11 +184,17 @@ export function pilihKataPenekanan(
 }
 
 function bersihkanPengisiKalimat(teks: string): string {
-  return teks
-    .trim()
-    .replace(/^(halo|hai|hi|guys|teman-teman|bestie|sobat|kali ini|jadi|nah|oke|yuk|kalau kamu|buat kamu yang)\s+/i, "")
-    .replace(/^(cari|masih|sering|tapi|kalau)\s+/i, "")
+  const orig = teks.trim();
+  const cleaned = orig
+    .replace(
+      /^(halo|hai|hi|guys|teman-teman|bestie|sobat|kali ini|jadi|nah|oke|yuk|kalau kamu|buat kamu yang|sering banget|pernah gak sih|pernah nggak sih|pernah gak|pernah nggak|sering gak|sering nggak|tau nggak sih|tahu nggak sih)\b[\s,:-]*/i,
+      ""
+    )
+    .replace(/^(cari|masih|sering|tapi|kalau|memang|beneran)\b[\s,:-]*/i, "")
+    .replace(/^(banget|sekali|sangat)\b[\s,:-]*/i, "")
     .trim();
+  const cleanWords = cleaned.split(/\s+/).filter(Boolean);
+  return cleanWords.length >= 2 ? cleaned : orig;
 }
 
 function kataProdukUtama(infoProyek?: Partial<InfoProyek> | null): string {

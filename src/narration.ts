@@ -9,6 +9,7 @@ import {
   deteksiPuncakEnergiVo,
   jalankanPerintah,
 } from "./ffmpeg.js";
+import { isGeminiConfigured, transcribeVoSegmentsWithGemini } from "./services/gemini_client.js";
 import type { InfoProyek, KonfigurasiData, PeranAlur, WordTiming } from "./types.js";
 
 const execFileAsync = promisify(execFile);
@@ -516,25 +517,146 @@ async function transkripWhisperLokal(
   return null;
 }
 
-function snapKeJedaTerdekat(
-  target: number,
-  silences: Array<{ start: number; end: number }>,
-  minT: number,
-  maxT: number,
-  toleransi = 0.55
-): number {
-  let best = target;
-  let bestDist = toleransi;
-  for (const s of silences) {
-    const mid = (s.start + s.end) / 2;
-    if (mid <= minT || mid >= maxT) continue;
-    const dist = Math.abs(mid - target);
-    if (dist < bestDist) {
-      bestDist = dist;
-      best = mid;
+const STOPWORDS_VISUAL = new Set([
+  "yang", "dan", "atau", "tapi", "tetapi", "namun", "karena", "kalau", "kalo",
+  "untuk", "buat", "dari", "dengan", "pada", "dalam", "ini", "itu", "nya",
+  "kamu", "aku", "kita", "kalian", "mereka", "sudah", "udah", "masih", "belum",
+  "bisa", "dapat", "akan", "mau", "harus", "wajib", "banget", "sekali", "sangat",
+  "lebih", "paling", "juga", "aja", "saja", "kok", "sih", "nih", "tuh", "deh", "dong",
+  "yuk", "jadi", "nah", "oke", "pernah", "sering", "nggak", "ngga", "gak", "tidak",
+  "jangan", "stop", "produk", "barang", "satu", "dua", "tiga", "semua", "setiap",
+  "sekarang", "langsung", "mumpung", "selagi", "biar", "supaya", "agar", "saat", "pas",
+]);
+
+export function ekstrakKataVisualNarasi(teks: string, visualCue = ""): string[] {
+  const gabungan = `${teks} ${visualCue}`.toLowerCase();
+  const rawTokens = gabungan
+    .replace(/[^a-z0-9\s-]/g, " ")
+    .split(/\s+/)
+    .map((w) => w.trim())
+    .filter((w) => w.length >= 3 && !STOPWORDS_VISUAL.has(w));
+  const out: string[] = [];
+  for (const tok of rawTokens) {
+    if (!out.includes(tok)) out.push(tok);
+    // Normalize common Indonesian affixes/aliases so VO words match storyboard/filename tokens
+    const stripped = tok.replace(/(nya|ku|mu)$/, "");
+    if (stripped.length >= 4 && !STOPWORDS_VISUAL.has(stripped) && !out.includes(stripped)) {
+      out.push(stripped);
     }
   }
-  return best;
+  return out.slice(0, 14);
+}
+
+export function selaraskanKlausaKeJeda(params: {
+  clauses: string[];
+  durAudio: number;
+  silences: Array<{ start: number; end: number }>;
+  hookMin: number;
+  hookMax: number;
+}): Array<{ mulai: number; akhir: number; teks_asli: string }> {
+  const { clauses, durAudio, silences, hookMin, hookMax } = params;
+  const K = clauses.length;
+  if (K === 0) return [];
+  if (K === 1) return [{ mulai: 0, akhir: durAudio, teks_asli: clauses[0] }];
+
+  const weights = clauses.map((c) => Math.max(3, c.replace(/\s+/g, "").length));
+  const totalW = weights.reduce((a, b) => a + b, 0);
+  const expDur = weights.map((w, idx) => {
+    const raw = (w / totalW) * durAudio;
+    return idx === 0 ? Math.max(hookMin, Math.min(hookMax, raw)) : Math.max(0.55, raw);
+  });
+  const expSum = expDur.reduce((a, b) => a + b, 0);
+  const scale = durAudio / Math.max(expSum, 0.1);
+  const normExpDur = expDur.map((d, i) => (i === 0 ? Math.max(hookMin, Math.min(hookMax, d * scale)) : Math.max(0.55, d * scale)));
+
+  const expBounds: number[] = [0];
+  let acc = 0;
+  for (let i = 0; i < K - 1; i++) {
+    acc += normExpDur[i];
+    const sisaMin = (K - 1 - i) * 0.55;
+    expBounds.push(Math.min(durAudio - sisaMin, Math.max(expBounds[expBounds.length - 1] + 0.55, acc)));
+  }
+  expBounds.push(durAudio);
+
+  // Build candidate boundary timestamps from real speech silence midpoints + expected fallback points
+  const silMids = silences
+    .map((s) => Number(((s.start + s.end) / 2).toFixed(3)))
+    .filter((m) => m >= 0.65 && m <= durAudio - 0.55)
+    .sort((a, b) => a - b);
+
+  // For each internal boundary i in [1..K-1], gather nearby candidate points
+  const candPerBoundary: Array<Array<{ t: number; isSilence: boolean }>> = [[{ t: 0, isSilence: true }]];
+  for (let i = 1; i < K; i++) {
+    const target = expBounds[i];
+    const cands: Array<{ t: number; isSilence: boolean }> = [{ t: Number(target.toFixed(3)), isSilence: false }];
+    for (const mid of silMids) {
+      if (Math.abs(mid - target) <= 1.8) {
+        cands.push({ t: mid, isSilence: true });
+      }
+    }
+    candPerBoundary.push(cands);
+  }
+  candPerBoundary.push([{ t: Number(durAudio.toFixed(3)), isSilence: true }]);
+
+  // DP to choose monotonic boundaries b_0=0 < b_1 < ... < b_K=durAudio minimizing duration error & preferring pauses
+  const dpCost: number[][] = candPerBoundary.map((c) => c.map(() => Infinity));
+  const dpPrev: number[][] = candPerBoundary.map((c) => c.map(() => -1));
+  dpCost[0][0] = 0;
+
+  for (let i = 1; i <= K; i++) {
+    const prevCands = candPerBoundary[i - 1];
+    const curCands = candPerBoundary[i];
+    const minSeg = i === 1 ? Math.min(hookMin, durAudio / K) : 0.55;
+    const maxSeg = i === 1 ? hookMax : 5.5;
+    const targetDur = normExpDur[i - 1];
+
+    for (let ci = 0; ci < curCands.length; ci++) {
+      const cur = curCands[ci];
+      for (let pi = 0; pi < prevCands.length; pi++) {
+        if (!Number.isFinite(dpCost[i - 1][pi])) continue;
+        const prev = prevCands[pi];
+        const segDur = cur.t - prev.t;
+        if (segDur < minSeg || segDur > maxSeg) continue;
+        const durErr = Math.pow(segDur - targetDur, 2) * 0.45;
+        const shiftErr = i < K ? Math.pow(cur.t - expBounds[i], 2) * 0.2 : 0;
+        const pauseBonus = cur.isSilence && i < K ? -1.15 : 0;
+        const total = dpCost[i - 1][pi] + durErr + shiftErr + pauseBonus;
+        if (total < dpCost[i][ci]) {
+          dpCost[i][ci] = total;
+          dpPrev[i][ci] = pi;
+        }
+      }
+    }
+  }
+
+  // Reconstruct if DP found valid path, else fall back to normalized expBounds
+  if (!Number.isFinite(dpCost[K][0])) {
+    return clauses.map((teks, i) => ({
+      mulai: Number(expBounds[i].toFixed(3)),
+      akhir: Number(expBounds[i + 1].toFixed(3)),
+      teks_asli: teks,
+    }));
+  }
+
+  const chosenBounds = new Array<number>(K + 1);
+  let curIdx = 0;
+  for (let i = K; i >= 0; i--) {
+    chosenBounds[i] = candPerBoundary[i][curIdx].t;
+    curIdx = dpPrev[i][curIdx];
+    if (i > 0 && curIdx < 0) {
+      return clauses.map((teks, idx) => ({
+        mulai: Number(expBounds[idx].toFixed(3)),
+        akhir: Number(expBounds[idx + 1].toFixed(3)),
+        teks_asli: teks,
+      }));
+    }
+  }
+
+  return clauses.map((teks, i) => ({
+    mulai: chosenBounds[i],
+    akhir: chosenBounds[i + 1],
+    teks_asli: teks,
+  }));
 }
 
 function selaraskanBatasKeBeat(
@@ -607,6 +729,8 @@ export async function analisisNarasi(params: {
     akhir: number;
     teks_asli: string;
     words?: WordTiming[];
+    peran_preset?: PeranAlur;
+    visual_cue?: string;
   }> = [];
 
   if (skripPath && skripPath.toLowerCase().endsWith(".srt") && skripTeks.trim()) {
@@ -620,7 +744,29 @@ export async function analisisNarasi(params: {
     }
   }
 
-  // Optional local MacBook Whisper transcription when no SRT is provided
+  // Run Gemini VO transcription/alignment when no SRT is provided & GEMINI_API_KEY is available
+  let usedGeminiVo = false;
+  if (!rawSlots.length && isGeminiConfigured()) {
+    const gemVo = await transcribeVoSegmentsWithGemini({
+      audioPath: fileAudio,
+      durAudio,
+      existingScriptText: skripTeks,
+      productName: infoProyek?.nama_produk,
+      folderCache,
+    });
+    if (gemVo.segments.length >= 2) {
+      usedGeminiVo = true;
+      rawSlots = gemVo.segments.map((seg) => ({
+        mulai: seg.start,
+        akhir: seg.end,
+        teks_asli: seg.text,
+        ...(seg.peran_alur ? { peran_preset: seg.peran_alur } : {}),
+        ...(seg.visual_cue ? { visual_cue: seg.visual_cue } : {}),
+      }));
+    }
+  }
+
+  // Optional local Whisper transcription when no SRT & no Gemini VO segments
   let whisperRes: WhisperResult | null = null;
   if (!rawSlots.length) {
     whisperRes = await transkripWhisperLokal(fileAudio, cfg, folderCache);
@@ -629,41 +775,13 @@ export async function analisisNarasi(params: {
   if (!rawSlots.length) {
     const clauses = pecahKalimatSkrip(skripTeks);
     if (clauses.length >= 2) {
-      // Distribute duration proportionally by syllable weight, then snap to real VO pauses!
-      const weights = clauses.map((c) => Math.max(3, c.replace(/\s+/g, "").length));
-      const totalWeight = weights.reduce((a, b) => a + b, 0);
-      let t = 0;
-      for (let i = 0; i < clauses.length; i++) {
-        let durProp = (weights[i] / totalWeight) * durAudio;
-        if (i === 0) {
-          durProp = Math.max(cfg.durasi_hook_min, Math.min(cfg.durasi_hook_maks, durProp));
-        }
-        const sisaMin = Math.max(0.45, (clauses.length - 1 - i) * 0.7);
-        const propAkhir = i === clauses.length - 1 ? durAudio : Math.min(durAudio - sisaMin, t + durProp);
-        const snappedAkhir =
-          i === clauses.length - 1
-            ? durAudio
-            : snapKeJedaTerdekat(
-                propAkhir,
-                silences,
-                t + (i === 0 ? cfg.durasi_hook_min : 0.7),
-                Math.min(
-                  durAudio - sisaMin,
-                  i === 0 ? t + cfg.durasi_hook_maks : propAkhir + 0.65
-                ),
-                0.6
-              );
-
-        rawSlots.push({
-          mulai: t,
-          akhir: Math.max(t + 0.45, snappedAkhir),
-          teks_asli: clauses[i],
-        });
-        t = rawSlots[rawSlots.length - 1].akhir;
-      }
-      if (rawSlots.length) {
-        rawSlots[rawSlots.length - 1].akhir = durAudio;
-      }
+      rawSlots = selaraskanKlausaKeJeda({
+        clauses,
+        durAudio,
+        silences,
+        hookMin: cfg.durasi_hook_min,
+        hookMax: cfg.durasi_hook_maks,
+      });
     } else if (whisperRes && whisperRes.segments.length >= 2) {
       rawSlots = whisperRes.segments.map((seg, idx) => ({
         mulai: idx === 0 ? 0 : seg.start,
@@ -672,7 +790,7 @@ export async function analisisNarasi(params: {
         words: seg.words,
       }));
     } else {
-      // No script or single line without Whisper: detect speech pauses via ffmpeg silencedetect + vocal peaks
+      // No script / no Whisper / no Gemini: detect speech pauses cleanly via ffmpeg silencedetect
       const boundaries: number[] = [0];
       for (const sil of silences) {
         const mid = (sil.start + sil.end) / 2;
@@ -704,12 +822,13 @@ export async function analisisNarasi(params: {
         }
       }
 
+      const prodLabel = infoProyek?.nama_produk ? ` ${infoProyek.nama_produk}` : " produk ini";
       const defaultTexts = [
-        clauses[0] || "Pernah ngalamin masalah ini juga?",
-        "Sering banget produk biasa cepat rusak dan kurang nyaman.",
-        `Ini dia solusi terbaik${infoProyek?.nama_produk ? ` ${infoProyek.nama_produk}` : ""}.`,
-        "Lihat detail bahan, jahitan, dan kualitasnya yang kuat.",
-        "Dipakai seharian tetap rapi, nyaman, dan percaya diri.",
+        clauses[0] || `Kenapa${prodLabel} ramai dicari?`,
+        "Banyak pilihan lain cepat rusak dan kurang nyaman dipakai.",
+        `Ini dia keunggulan${prodLabel} yang bikin beda.`,
+        "Lihat detail bahan, tekstur, dan kualitasnya saat dipakai.",
+        "Dipakai harian tetap rapi, nyaman, dan tahan lama.",
         "Cek keranjang kiri bawah sekarang mumpung masih promo!",
       ];
       rawSlots = refined.map(([a, b], idx) => ({
@@ -754,6 +873,7 @@ export async function analisisNarasi(params: {
         ? rawSlots[i].words!
         : bangunWordTimingsSilabel(teksAsli, a, b);
     const labelBukti = ekstrakLabelBukti(teksAsli, kataKunci, daftarBuktiProyek);
+    const kataVisual = ekstrakKataVisualNarasi(teksAsli, rawSlots[i].visual_cue || "");
 
     slots.push({
       mulai: a,
@@ -764,30 +884,41 @@ export async function analisisNarasi(params: {
       padat,
       kepadatan_kata: Number(kepadatan.toFixed(2)),
       kata,
-      peran_alur: null,
-      metode_peran: null,
+      peran_alur: rawSlots[i].peran_preset || null,
+      metode_peran: rawSlots[i].peran_preset ? "gemini_vo" : null,
       label_bukti: labelBukti,
+      kata_visual: kataVisual,
+      visual_cue: rawSlots[i].visual_cue || "",
     });
   }
 
-  const peranLlm = await klasifikasiPeranLlm(
-    slots as Array<{ mulai: number; akhir: number; teks_asli: string }>,
-    cfg,
-    infoProyek
-  );
-  const metode = peranLlm ? "llm" : whisperRes ? "whisper+aturan" : "aturan";
-  const peranList =
-    peranLlm ||
-    klasifikasiPeranAturan(
-      slots as Array<{ mulai: number; akhir: number; teks_asli: string; label_bukti: string[] }>,
-      durAudio,
-      kataKunci
+  const allHavePreset = slots.length > 0 && slots.every((s) => Boolean(s.peran_alur));
+  if (!allHavePreset) {
+    const peranLlm = await klasifikasiPeranLlm(
+      slots as Array<{ mulai: number; akhir: number; teks_asli: string }>,
+      cfg,
+      infoProyek
     );
+    const metode = usedGeminiVo
+      ? "gemini_vo+aturan"
+      : peranLlm
+        ? "llm"
+        : whisperRes
+          ? "whisper+aturan"
+          : "aturan";
+    const peranList =
+      peranLlm ||
+      klasifikasiPeranAturan(
+        slots as Array<{ mulai: number; akhir: number; teks_asli: string; label_bukti: string[] }>,
+        durAudio,
+        kataKunci
+      );
 
-  slots.forEach((s, i) => {
-    s.peran_alur = peranList[i];
-    s.metode_peran = metode;
-  });
+    slots.forEach((s, i) => {
+      if (!s.peran_alur) s.peran_alur = peranList[i];
+      if (!s.metode_peran) s.metode_peran = metode;
+    });
+  }
 
   // Affiliate Hook Micro-Cuts: split Hook (>= 1.55s) into 2 cuts, or (>= 2.45s) into 3 fast visual cuts
   if (cfg.hook_micro_cuts && slots.length >= 2) {
@@ -810,6 +941,7 @@ export async function analisisNarasi(params: {
 
     const buatSubSlot = (a: number, b: number, words: string[]) => {
       const teksSub = words.join(" ") || String(s0.teks_asli || "");
+      const subVis = ekstrakKataVisualNarasi(teksSub, String(s0.visual_cue || ""));
       return {
         ...s0,
         mulai: a,
@@ -821,6 +953,7 @@ export async function analisisNarasi(params: {
         kata: bangunWordTimingsSilabel(teksSub, a, b),
         peran_alur: "Hook",
         label_bukti: ekstrakLabelBukti(teksSub, kataKunci, daftarBuktiProyek),
+        kata_visual: subVis.length ? subVis : s0.kata_visual || [],
       };
     };
 
@@ -880,6 +1013,7 @@ export async function analisisNarasi(params: {
       const buatMidSubSlot = (a: number, b: number, subWords: string[]) => {
         const teksSub = subWords.join(" ") || String(s.teks_asli || "");
         const extracted = ekstrakLabelBukti(teksSub, kataKunci, daftarBuktiProyek);
+        const extractedVisual = ekstrakKataVisualNarasi(teksSub, String(s.visual_cue || ""));
         return {
           ...s,
           mulai: a,
@@ -890,6 +1024,7 @@ export async function analisisNarasi(params: {
           kepadatan_kata: Number((Math.max(1, subWords.length) / Math.max(0.2, b - a)).toFixed(2)),
           kata: bangunWordTimingsSilabel(teksSub, a, b),
           label_bukti: extracted.length ? extracted : s.label_bukti || [],
+          kata_visual: extractedVisual.length ? extractedVisual : s.kata_visual || [],
         };
       };
 

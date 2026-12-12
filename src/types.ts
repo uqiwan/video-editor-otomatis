@@ -384,7 +384,16 @@ export interface VisualUnitAnalysis {
   jenis_bidikan: string;
   gerak_awal?: number;
   peak_motion_offset?: number;
+  peak_sharpness_offset?: number;
+  sharpness_center?: number;
+  shake_ratio?: number;
+  is_unusable?: boolean;
   tags_visual?: string[];
+  visual_summary?: string;
+  content_category?: string;
+  visual_tags?: string[];
+  fit_roles?: string[];
+  vision_score?: number;
 }
 
 export interface FfmpegCapabilities {
@@ -496,8 +505,56 @@ export interface CampaignConfig {
   autopair_min_detail?: number;
   autopair_min_demo?: number;
   autopair_rasio_durasi?: number;
+  smart_classifier_hints?: SmartClassifierHints;
   order: number;
   archived?: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SmartClassifierHints {
+  folder_tokens?: Record<string, AssetBucket>;
+  prefix_tokens?: Record<string, AssetBucket>;
+}
+
+export type SmartMediaKind = "audio" | "video" | "script" | "unsupported";
+export type SmartBucketTarget = AssetBucket | "script" | "ignore";
+
+export interface SmartClassifiedItem {
+  item_id: string;
+  original_name: string;
+  relative_path: string;
+  media_kind: SmartMediaKind;
+  detected_bucket: SmartBucketTarget;
+  confidence: number;
+  needs_review: boolean;
+  reasons: string[];
+  durasi: number | null;
+  size_bytes: number;
+  sha256: string;
+  duplicate_of: string | null;
+  preview_thumb_ready: boolean;
+  preview_audio_ready: boolean;
+  script_excerpt?: string | null;
+  paired_vo_item_id?: string | null;
+  paired_vo_existing_filename?: string | null;
+  ai_used?: boolean;
+  ai_warning?: string | null;
+}
+
+export interface SmartImportJobSummary {
+  batch_id: string;
+  campaign_id: string;
+  source_mode: "local_scan" | "upload";
+  source_label: string;
+  status: "scanning" | "ready" | "committing" | "committed" | "failed";
+  total_files: number;
+  processed_files: number;
+  ai_vision_requested: boolean;
+  ai_vision_available: boolean;
+  ai_warning: string | null;
+  error: string | null;
+  items: SmartClassifiedItem[];
   created_at: string;
   updated_at: string;
 }

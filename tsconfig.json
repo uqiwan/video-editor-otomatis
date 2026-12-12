@@ -12,5 +12,5 @@
     "resolveJsonModule": true
   },
   "include": ["server.ts", "src/**/*.ts"],
-  "exclude": ["node_modules", "dist", "workspace", "output"]
+  "exclude": ["node_modules", "dist", "workspace", "output", "client", "tests"]
 }

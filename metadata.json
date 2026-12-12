@@ -1,5 +1,8 @@
 {
   "name": "AI Affiliate Video Editor — Studio",
   "description": "Aplikasi otomatisasi edit video affiliate vertikal 9:16 (TikTok, Reels, Shorts) dengan alur Hook -> Masalah -> Solusi -> Bukti -> Keinginan -> CTA.",
-  "requestFramePermissions": []
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

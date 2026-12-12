@@ -19,6 +19,7 @@ import {
   resolveProyekFolder,
   resolveVideoOutputPath,
 } from "./studio_manager.js";
+import { atomicWriteJsonSync } from "./utils/fs_safe.js";
 import type { QueueJob, QueueMode, QueueState } from "./types.js";
 
 type QueueListener = (state: QueueState) => void;
@@ -29,6 +30,9 @@ let stateCache: QueueState | null = null;
 let workerActive = false;
 let caffeinateProc: ChildProcess | null = null;
 const listeners = new Set<QueueListener>();
+let lastDiskFlushMs = 0;
+let flushTimer: ReturnType<typeof setTimeout> | null = null;
+const DISK_FLUSH_INTERVAL_MS = 1500;
 
 function queueFilePath(): string {
   return path.join(wsRootGlobal, "_queue.json");
@@ -38,11 +42,19 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
-function persistQueueState(): void {
+function writeQueueFileNow(): void {
   if (!stateCache) return;
-  stateCache.updated_at = nowIso();
+  if (flushTimer) {
+    clearTimeout(flushTimer);
+    flushTimer = null;
+  }
   fs.mkdirSync(wsRootGlobal, { recursive: true });
-  fs.writeFileSync(queueFilePath(), JSON.stringify(stateCache, null, 2), "utf8");
+  atomicWriteJsonSync(queueFilePath(), stateCache);
+  lastDiskFlushMs = Date.now();
+}
+
+function notifyListeners(): void {
+  if (!stateCache) return;
   for (const fn of listeners) {
     try {
       fn(stateCache);
@@ -50,6 +62,21 @@ function persistQueueState(): void {
       // ignore listener error
     }
   }
+}
+
+function persistQueueState(immediate = true): void {
+  if (!stateCache) return;
+  stateCache.updated_at = nowIso();
+  const elapsed = Date.now() - lastDiskFlushMs;
+  if (immediate || elapsed >= DISK_FLUSH_INTERVAL_MS) {
+    writeQueueFileNow();
+  } else if (!flushTimer) {
+    flushTimer = setTimeout(() => {
+      flushTimer = null;
+      writeQueueFileNow();
+    }, Math.max(200, DISK_FLUSH_INTERVAL_MS - elapsed));
+  }
+  notifyListeners();
 }
 
 function startAntiSleepIfNeeded(): void {
@@ -447,12 +474,12 @@ async function runQueueLoop(): Promise<void> {
               onProgress: (step, pct) => {
                 nextJob.step = step;
                 nextJob.progress_pct = pct;
-                persistQueueState();
+                persistQueueState(false);
               },
             });
             nextJob.step = "Mengunci bahan agar tidak dipakai ulang...";
             nextJob.progress_pct = 98;
-            persistQueueState();
+            persistQueueState(true);
             markProyekKeyConsumed(nextJob.proyek_key, res.output_path, wsRootGlobal);
             nextJob.output_file = res.output_path ? path.basename(res.output_path) : null;
           }
@@ -466,7 +493,7 @@ async function runQueueLoop(): Promise<void> {
             onProgress: (step, pct) => {
               nextJob.step = step;
               nextJob.progress_pct = pct;
-              persistQueueState();
+              persistQueueState(false);
             },
           });
           nextJob.output_file = res.rencana_path ? path.basename(res.rencana_path) : null;
@@ -481,7 +508,7 @@ async function runQueueLoop(): Promise<void> {
             onProgress: (step, pct) => {
               nextJob.step = step;
               nextJob.progress_pct = pct;
-              persistQueueState();
+              persistQueueState(false);
             },
           });
           nextJob.step = "Mengunci bahan agar tidak dipakai ulang...";

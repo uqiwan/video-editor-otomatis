@@ -501,6 +501,7 @@ export function gantiKlipSlot(
   s.video_id = Number(sumber.id);
   s.video_file = sumber.file;
   s.video_path = sumber.path;
+  if (sumber.role) s.kategori_media = sumber.role;
   s.sumber_mulai = Number(mulaiBersih.toFixed(6));
   s.sumber_durasi = Number(sumberDur.toFixed(6));
   s.faktor_slowmo = Number(
@@ -827,14 +828,22 @@ export function daftarKandidatSlot(
     throw new Error(`Indeks slot tidak valid: ${slotIdx}`);
   }
   const s = slots[slotIdx];
-  const durSlot = Number(s.durasi);
-  const alternatif = [...(s.kandidat_alternatif || [])];
+  const durSlot = Math.max(0.5, Number(s.durasi || 1.5));
+  const aktifVid = Number(s.video_id);
+  const aktifMulai = Number(s.sumber_mulai || 0);
+  const isCurrentActive = (vid: number, mulai: number) =>
+    vid === aktifVid && Math.abs(mulai - aktifMulai) < 0.45;
+
+  const alternatif = (s.kandidat_alternatif || []).filter(
+    (alt) => !isCurrentActive(Number(alt.video_id), Number(alt.sumber_mulai))
+  );
 
   const semua: KandidatAlternatif[] = [];
   const terlihat = new Set<string>();
   const tambahKandidat = (item: KandidatAlternatif, asal: string) => {
     const vid = Number(item.video_id);
     const mulai = Number(item.sumber_mulai);
+    if (isCurrentActive(vid, mulai)) return;
     const bucket = `${vid}:${Math.round(mulai / 0.75)}`;
     if (terlihat.has(bucket)) return;
     terlihat.add(bucket);
@@ -848,7 +857,8 @@ export function daftarKandidatSlot(
   const sumberList = rencana.video_sumber || [];
   for (const vInfo of sumberList) {
     const durV = Number(vInfo.durasi || 0);
-    const langkah = Math.max(1.5, Math.min(3.0, durSlot));
+    if (durV <= 0.3) continue;
+    const langkah = Math.max(1.2, Math.min(2.4, durSlot));
     let tCur = 0;
     while (tCur < Math.max(0.5, durV - 0.5)) {
       tambahKandidat(
@@ -859,7 +869,8 @@ export function daftarKandidatSlot(
           sumber_mulai: Number(tCur.toFixed(4)),
           sumber_durasi: Number(Math.min(durSlot, Math.max(0.5, durV - tCur)).toFixed(4)),
           jenis_bidikan: "-",
-          isi_utama: "segmen_video",
+          isi_utama: vInfo.role === "demo" ? "produk_demonstrasi" : "detail_produk",
+          ...(vInfo.role ? { kategori_media: vInfo.role } : {}),
           kategori_bukti: [],
           alasan: `${vInfo.file} @ ${tCur.toFixed(1)}s`,
         },
@@ -869,9 +880,13 @@ export function daftarKandidatSlot(
     }
   }
 
+  // Fallback: if slot had no stored alternatives (e.g. after manual swaps), promote distinct source candidates
+  const alternatifFinal =
+    alternatif.length > 0 ? alternatif : semua.slice(0, 6);
+
   return {
     slot_indeks: slotIdx,
-    alternatif,
+    alternatif: alternatifFinal,
     semua_kandidat: semua,
     peta_video: sumberList,
   };

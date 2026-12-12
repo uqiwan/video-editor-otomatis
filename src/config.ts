@@ -17,7 +17,7 @@ export const FOLDER_BGM_DEFAULT = path.join(FOLDER_MEDIA_DEFAULT, "media", "BGM"
 
 export const EKSTENSI_AUDIO = new Set([".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac"]);
 export const EKSTENSI_VIDEO = new Set([".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v"]);
-export const EKSTENSI_SKRIP = new Set([".txt", ".srt", ".md"]);
+export const EKSTENSI_SKRIP = new Set([".txt", ".srt", ".md", ".vtt"]);
 
 export const VERSI_SKEMA_RENCANA = 2;
 
@@ -208,7 +208,7 @@ export function buatKonfigurasiDefault(overrides?: Record<string, any> | null): 
     penalti_hook_statis: 0.35,
     bonus_hook_atraktif: 0.12,
     ambang_bukti_terpenuhi: 0.42,
-    jumlah_kandidat_alternatif: 3,
+    jumlah_kandidat_alternatif: 6,
     hook_text_aktif: true,
     hook_text_durasi_maks: 3.0,
     hook_text_kata_maks: 8,

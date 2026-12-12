@@ -18,20 +18,90 @@ import type {
 
 const execFileAsync = promisify(execFile);
 
+class Semaphore {
+  private active = 0;
+  private maxConcurrent: number;
+  private waiters: Array<() => void> = [];
+
+  constructor(maxConcurrent: number) {
+    this.maxConcurrent = Math.max(1, maxConcurrent);
+  }
+
+  setLimit(limit: number): void {
+    this.maxConcurrent = Math.max(1, Math.min(8, Math.round(limit)));
+    this.drain();
+  }
+
+  private drain(): void {
+    while (this.active < this.maxConcurrent && this.waiters.length > 0) {
+      const next = this.waiters.shift();
+      if (next) next();
+    }
+  }
+
+  async acquire(signal?: AbortSignal): Promise<() => void> {
+    if (signal?.aborted) {
+      throw new Error("Proses dibatalkan.");
+    }
+    if (this.active < this.maxConcurrent) {
+      this.active++;
+      return () => {
+        this.active = Math.max(0, this.active - 1);
+        this.drain();
+      };
+    }
+    await new Promise<void>((resolve, reject) => {
+      const onAbort = () => {
+        const idx = this.waiters.indexOf(grant);
+        if (idx >= 0) this.waiters.splice(idx, 1);
+        reject(new Error("Proses dibatalkan saat menunggu antrean FFmpeg."));
+      };
+      const grant = () => {
+        signal?.removeEventListener("abort", onAbort);
+        resolve();
+      };
+      signal?.addEventListener("abort", onAbort, { once: true });
+      this.waiters.push(grant);
+    });
+    this.active++;
+    return () => {
+      this.active = Math.max(0, this.active - 1);
+      this.drain();
+    };
+  }
+}
+
+const ffmpegSemaphore = new Semaphore(4);
+
+export function setFfmpegMaxConcurrency(limit: number): void {
+  ffmpegSemaphore.setLimit(limit);
+}
+
 export async function jalankanPerintah(
   cmd: string,
   args: string[],
-  cwd?: string
+  cwd?: string,
+  options?: { signal?: AbortSignal; timeoutMs?: number }
 ): Promise<{ stdout: string; stderr: string }> {
+  const usesLimiter = cmd === "ffmpeg" || cmd === "ffprobe";
+  const release = usesLimiter ? await ffmpegSemaphore.acquire(options?.signal) : null;
   try {
     const { stdout, stderr } = await execFileAsync(cmd, args, {
       cwd,
       maxBuffer: 32 * 1024 * 1024,
+      signal: options?.signal,
+      timeout: options?.timeoutMs,
+      killSignal: "SIGKILL",
     });
     return { stdout: stdout ?? "", stderr: stderr ?? "" };
   } catch (err: any) {
+    if (err?.name === "AbortError" || options?.signal?.aborted) {
+      throw new Error(`Proses ${cmd} dibatalkan.`, { cause: err });
+    }
     const stderr = String(err?.stderr || err?.message || "");
     throw new Error(`Perintah gagal (${cmd}): ${stderr.slice(-1500)}`, { cause: err });
+  } finally {
+    if (release) release();
   }
 }
 
@@ -196,10 +266,35 @@ export async function ambilThumbnailSlot(
   return outJpg;
 }
 
+export function cleanupWebThumbCache(folderProyek: string, maxFiles = 250): void {
+  const folderThumb = path.join(folderProyek, "_cache", "web_thumbs");
+  if (!fs.existsSync(folderThumb)) return;
+  try {
+    const entries = fs
+      .readdirSync(folderThumb)
+      .filter((f) => f.endsWith(".jpg"))
+      .map((f) => {
+        const fp = path.join(folderThumb, f);
+        return { fp, mtimeMs: fs.statSync(fp).mtimeMs };
+      })
+      .sort((a, b) => b.mtimeMs - a.mtimeMs);
+    for (let i = maxFiles; i < entries.length; i++) {
+      try {
+        fs.unlinkSync(entries[i].fp);
+      } catch {
+        // ignore
+      }
+    }
+  } catch {
+    // ignore
+  }
+}
+
 export async function deteksiJedaAudio(
   audioPath: string,
   durAudio: number
 ): Promise<Array<{ start: number; end: number }>> {
+  const release = await ffmpegSemaphore.acquire();
   try {
     const { stderr } = await execFileAsync(
       "ffmpeg",
@@ -228,6 +323,8 @@ export async function deteksiJedaAudio(
     return silences;
   } catch {
     return [];
+  } finally {
+    release();
   }
 }
 
@@ -243,7 +340,7 @@ export async function deteksiAdeganVideo(
       const st = fs.statSync(videoPath);
       const key = crypto
         .createHash("sha256")
-        .update(`${path.resolve(videoPath)}:${st.size}:${st.mtimeMs}:${cfg.batas_adegan_panjang}`)
+        .update(`${path.resolve(videoPath)}:${st.size}:${st.mtimeMs}:${cfg.batas_adegan_panjang}:adegan_v2`)
         .digest("hex")
         .slice(0, 20);
       fs.mkdirSync(folderCache, { recursive: true });
@@ -257,7 +354,10 @@ export async function deteksiAdeganVideo(
     }
   }
 
-  let hasil: Array<[number, number]> | null = null;
+  const trimStart = durasi > 3.0 ? 0.25 : 0;
+  const trimEnd = durasi > 3.0 ? Math.max(trimStart + 1.2, durasi - 0.25) : durasi;
+
+  const hardCuts: number[] = [trimStart];
   try {
     const { stderr } = await execFileAsync(
       "ffmpeg",
@@ -265,45 +365,87 @@ export async function deteksiAdeganVideo(
         "-i",
         videoPath,
         "-vf",
-        "select='gt(scene,0.32)',showinfo",
+        "select='gt(scene,0.20)',showinfo",
         "-f",
         "null",
         "-",
       ],
       { maxBuffer: 16 * 1024 * 1024, timeout: 25000 }
     );
-    const cuts: number[] = [0];
     const reTime = /pts_time:([0-9.]+)/g;
     let m: RegExpExecArray | null;
     while ((m = reTime.exec(stderr || "")) !== null) {
       const t = parseFloat(m[1]);
-      if (Number.isFinite(t) && t > 0.6 && t < durasi - 0.6) {
-        if (t - cuts[cuts.length - 1] >= 1.0) {
-          cuts.push(t);
+      if (Number.isFinite(t) && t > trimStart + 0.7 && t < trimEnd - 0.7) {
+        if (t - hardCuts[hardCuts.length - 1] >= 1.0) {
+          hardCuts.push(t);
         }
       }
     }
-    cuts.push(durasi);
-    const segs: Array<[number, number]> = [];
-    for (let i = 0; i < cuts.length - 1; i++) {
-      if (cuts[i + 1] - cuts[i] >= 0.8) {
-        segs.push([cuts[i], cuts[i + 1]]);
+  } catch {
+    // Fallback cleanly to signal-based or uniform splits below
+  }
+  hardCuts.push(trimEnd);
+
+  // Use 48x48 visual signal metrics to split long continuous takes on natural motion valleys
+  const frameMetrics = await ekstrakFrameMetricsVideo(videoPath, cfg, folderCache).catch(() => []);
+  const maxUnitSpan = Math.min(cfg.batas_adegan_panjang || 4.5, 3.6);
+  const refinedSegs: Array<[number, number]> = [];
+
+  for (let i = 0; i < hardCuts.length - 1; i++) {
+    const segA = hardCuts[i];
+    const segB = hardCuts[i + 1];
+    const segDur = segB - segA;
+    if (segDur < 0.75) continue;
+
+    if (segDur <= maxUnitSpan) {
+      refinedSegs.push([Number(segA.toFixed(3)), Number(segB.toFixed(3))]);
+      continue;
+    }
+
+    let cursor = segA;
+    while (segB - cursor > maxUnitSpan) {
+      const target = cursor + Math.min(2.6, maxUnitSpan * 0.72);
+      const minCut = cursor + 1.35;
+      const maxCut = Math.min(segB - 1.25, cursor + maxUnitSpan);
+      let bestCut = Math.max(minCut, Math.min(maxCut, target));
+
+      if (frameMetrics.length && maxCut > minCut + 0.2) {
+        let bestValleyScore = Infinity;
+        for (const fm of frameMetrics) {
+          if (fm.t < minCut || fm.t > maxCut) continue;
+          // Prefer low motion (pause between actions) & clear non-blurred frames near target
+          const distPenalty = Math.abs(fm.t - target) * 0.14;
+          const blurPenalty = fm.sharpness < 0.2 ? -0.15 : 0; // cutting out blurry frame is okay
+          const valleyScore = fm.motion + distPenalty + blurPenalty;
+          if (valleyScore < bestValleyScore) {
+            bestValleyScore = valleyScore;
+            bestCut = fm.t;
+          }
+        }
+      }
+
+      if (bestCut - cursor >= 0.8 && segB - bestCut >= 0.8) {
+        refinedSegs.push([Number(cursor.toFixed(3)), Number(bestCut.toFixed(3))]);
+        cursor = bestCut;
+      } else {
+        break;
       }
     }
-    if (segs.length > 0) hasil = segs;
-  } catch {
-    // Fallback cleanly below
+
+    if (segB - cursor >= 0.75) {
+      refinedSegs.push([Number(cursor.toFixed(3)), Number(segB.toFixed(3))]);
+    }
   }
 
-  if (!hasil) {
-    const step = Math.max(2.5, Math.min(cfg.batas_adegan_panjang, durasi));
+  let hasil: Array<[number, number]> = refinedSegs;
+  if (!hasil.length) {
+    const step = Math.max(2.0, Math.min(maxUnitSpan, durasi));
     const segs: Array<[number, number]> = [];
-    let t = 0;
-    while (t < durasi - 0.5) {
-      const nextT = Math.min(durasi, t + step);
-      if (nextT - t >= 0.8) {
-        segs.push([t, nextT]);
-      }
+    let t = trimStart;
+    while (t < trimEnd - 0.5) {
+      const nextT = Math.min(trimEnd, t + step);
+      if (nextT - t >= 0.75) segs.push([Number(t.toFixed(3)), Number(nextT.toFixed(3))]);
       t = nextT;
     }
     hasil = segs.length ? segs : [[0, Math.max(0.5, durasi)]];
@@ -674,42 +816,45 @@ function jalankanPerintahBuffer(cmd: string, args: string[]): Promise<Buffer> {
   });
 }
 
-export async function analisisSinyalUnitVideo(params: {
-  videoPath: string;
-  videoIndex: number;
-  units: Array<{ unit: number; video: number; a: number; b: number; durasi: number }>;
-  folderCache?: string;
-  cfg: KonfigurasiData;
-}): Promise<VisualUnitAnalysis[]> {
-  const { videoPath, videoIndex, units, folderCache, cfg } = params;
-  const unitsVideo = units.filter((u) => u.video === videoIndex);
-  if (!unitsVideo.length) return [];
+export interface FrameVisualMetric {
+  t: number;
+  luma: number;
+  motion: number;
+  sharpness: number;
+  centerSharpness: number;
+  outerSharpness: number;
+  shake: number;
+  fx: number;
+  fy: number;
+}
 
+export async function ekstrakFrameMetricsVideo(
+  videoPath: string,
+  cfg: KonfigurasiData,
+  folderCache?: string
+): Promise<FrameVisualMetric[]> {
   let cacheFile: string | null = null;
   if (folderCache && cfg.gunakan_cache) {
     try {
       const st = fs.statSync(videoPath);
-      const unitSig = unitsVideo.map((u) => `${u.a.toFixed(2)}-${u.b.toFixed(2)}`).join(",");
       const key = crypto
         .createHash("sha256")
-        .update(`${path.resolve(videoPath)}:${st.size}:${st.mtimeMs}:${unitSig}:v3`)
+        .update(`${path.resolve(videoPath)}:${st.size}:${st.mtimeMs}:frames48_v1`)
         .digest("hex")
         .slice(0, 20);
       fs.mkdirSync(folderCache, { recursive: true });
-      cacheFile = path.join(folderCache, `sinyal_${key}.json`);
+      cacheFile = path.join(folderCache, `frames_${key}.json`);
       if (fs.existsSync(cacheFile)) {
         const cached = JSON.parse(fs.readFileSync(cacheFile, "utf8"));
-        if (Array.isArray(cached) && cached.length === unitsVideo.length) {
-          return cached;
-        }
+        if (Array.isArray(cached) && cached.length) return cached;
       }
     } catch {
       cacheFile = null;
     }
   }
 
-  const W = 16;
-  const H = 16;
+  const W = 48;
+  const H = 48;
   const FPS = 4;
   const frameSize = W * H;
   let buf: Buffer;
@@ -732,14 +877,11 @@ export async function analisisSinyalUnitVideo(params: {
   }
 
   const totalFrames = Math.floor(buf.length / frameSize);
-  const frameMetrics: Array<{
-    t: number;
-    luma: number;
-    motion: number;
-    sharpness: number;
-    fx: number;
-    fy: number;
-  }> = [];
+  const frameMetrics: FrameVisualMetric[] = [];
+  const cxMin = Math.floor(W * 0.2);
+  const cxMax = Math.ceil(W * 0.8);
+  const cyMin = Math.floor(H * 0.2);
+  const cyMax = Math.ceil(H * 0.8);
 
   for (let f = 0; f < totalFrames; f++) {
     const off = f * frameSize;
@@ -747,11 +889,17 @@ export async function analisisSinyalUnitVideo(params: {
     let sumLuma = 0;
     let sumDiff = 0;
     let sumGrad = 0;
+    let sumCenterGrad = 0;
+    let centerCount = 0;
+    let sumOuterGrad = 0;
+    let outerCount = 0;
+    let globalChangedPx = 0;
     let wSum = 0;
     let wx = 0;
     let wy = 0;
 
     for (let y = 0; y < H; y++) {
+      const inCy = y >= cyMin && y <= cyMax;
       for (let x = 0; x < W; x++) {
         const idx = off + y * W + x;
         const val = buf[idx];
@@ -762,14 +910,23 @@ export async function analisisSinyalUnitVideo(params: {
         const grad = (gx + gy) * 0.5;
         sumGrad += grad;
 
+        if (inCy && x >= cxMin && x <= cxMax) {
+          sumCenterGrad += grad;
+          centerCount++;
+        } else {
+          sumOuterGrad += grad;
+          outerCount++;
+        }
+
         let diff = 0;
         if (f > 0) {
           diff = Math.abs(val - buf[prevOff + y * W + x]);
           sumDiff += diff;
+          if (diff >= 12) globalChangedPx++;
         }
 
-        const energy = grad * 0.6 + diff * 1.4;
-        if (energy > 2) {
+        const energy = grad * 0.65 + diff * 1.35;
+        if (energy > 3) {
           wSum += energy;
           wx += ((x + 0.5) / W) * energy;
           wy += ((y + 0.5) / H) * energy;
@@ -778,18 +935,75 @@ export async function analisisSinyalUnitVideo(params: {
     }
 
     const luma = sumLuma / frameSize / 255;
-    // Scale diff against FPS=4 (half step time vs FPS=2, so normalize by ~32)
-    const motion = f > 0 ? Math.min(1, sumDiff / frameSize / 32) : 0;
-    const sharpness = Math.min(1, sumGrad / frameSize / 34);
+    const motion = f > 0 ? Math.min(1, sumDiff / frameSize / 28) : 0;
+    const sharpness = Math.min(1, sumGrad / frameSize / 24);
+    const centerSharpness = centerCount > 0 ? Math.min(1, sumCenterGrad / centerCount / 24) : sharpness;
+    const outerSharpness = outerCount > 0 ? Math.min(1, sumOuterGrad / outerCount / 24) : sharpness;
+    const globalChangedFrac = f > 0 ? globalChangedPx / frameSize : 0;
+    // Whip-pan / camera shake: most of the frame shifts simultaneously while spatial detail drops
+    const shake =
+      f > 0 && motion > 0.25 && globalChangedFrac > 0.68
+        ? Math.min(1, (globalChangedFrac - 0.5) * 1.6 + Math.max(0, 0.32 - sharpness) * 1.4)
+        : 0;
+
     frameMetrics.push({
-      t: f / FPS,
-      luma,
-      motion,
-      sharpness,
-      fx: wSum > 0 ? wx / wSum : 0.5,
-      fy: wSum > 0 ? wy / wSum : 0.5,
+      t: Number((f / FPS).toFixed(3)),
+      luma: Number(luma.toFixed(4)),
+      motion: Number(motion.toFixed(4)),
+      sharpness: Number(sharpness.toFixed(4)),
+      centerSharpness: Number(centerSharpness.toFixed(4)),
+      outerSharpness: Number(outerSharpness.toFixed(4)),
+      shake: Number(shake.toFixed(4)),
+      fx: Number((wSum > 0 ? wx / wSum : 0.5).toFixed(4)),
+      fy: Number((wSum > 0 ? wy / wSum : 0.5).toFixed(4)),
     });
   }
+
+  if (cacheFile && frameMetrics.length) {
+    try {
+      fs.writeFileSync(cacheFile, JSON.stringify(frameMetrics), "utf8");
+    } catch {
+      // ignore
+    }
+  }
+  return frameMetrics;
+}
+
+export async function analisisSinyalUnitVideo(params: {
+  videoPath: string;
+  videoIndex: number;
+  units: Array<{ unit: number; video: number; a: number; b: number; durasi: number }>;
+  folderCache?: string;
+  cfg: KonfigurasiData;
+}): Promise<VisualUnitAnalysis[]> {
+  const { videoPath, videoIndex, units, folderCache, cfg } = params;
+  const unitsVideo = units.filter((u) => u.video === videoIndex);
+  if (!unitsVideo.length) return [];
+
+  let cacheFile: string | null = null;
+  if (folderCache && cfg.gunakan_cache) {
+    try {
+      const st = fs.statSync(videoPath);
+      const unitSig = unitsVideo.map((u) => `${u.a.toFixed(2)}-${u.b.toFixed(2)}`).join(",");
+      const key = crypto
+        .createHash("sha256")
+        .update(`${path.resolve(videoPath)}:${st.size}:${st.mtimeMs}:${unitSig}:v4`)
+        .digest("hex")
+        .slice(0, 20);
+      fs.mkdirSync(folderCache, { recursive: true });
+      cacheFile = path.join(folderCache, `sinyal_${key}.json`);
+      if (fs.existsSync(cacheFile)) {
+        const cached = JSON.parse(fs.readFileSync(cacheFile, "utf8"));
+        if (Array.isArray(cached) && cached.length === unitsVideo.length) {
+          return cached;
+        }
+      }
+    } catch {
+      cacheFile = null;
+    }
+  }
+
+  const frameMetrics = await ekstrakFrameMetricsVideo(videoPath, cfg, folderCache);
 
   const hasil: VisualUnitAnalysis[] = unitsVideo.map((u) => {
     const inUnit = frameMetrics.filter((m) => m.t >= u.a - 0.15 && m.t <= u.b + 0.15);
@@ -799,6 +1013,10 @@ export async function analisisSinyalUnitVideo(params: {
         gerak: 0.55,
         gerak_awal: 0.55,
         peak_motion_offset: Number(u.a.toFixed(3)),
+        peak_sharpness_offset: Number(u.a.toFixed(3)),
+        sharpness_center: 0.65,
+        shake_ratio: 0,
+        is_unusable: false,
         kecemerlangan: 0.68,
         kontras_ketajaman: 0.68,
         focus_x: 0.5,
@@ -811,60 +1029,98 @@ export async function analisisSinyalUnitVideo(params: {
     const avgMotion = inUnit.reduce((a, m) => a + m.motion, 0) / inUnit.length;
     const avgLuma = inUnit.reduce((a, m) => a + m.luma, 0) / inUnit.length;
     const avgSharp = inUnit.reduce((a, m) => a + m.sharpness, 0) / inUnit.length;
+    const avgCenterSharp = inUnit.reduce((a, m) => a + m.centerSharpness, 0) / inUnit.length;
+    const avgOuterSharp = inUnit.reduce((a, m) => a + m.outerSharpness, 0) / inUnit.length;
+    const avgShake = inUnit.reduce((a, m) => a + m.shake, 0) / inUnit.length;
     const avgFx = inUnit.reduce((a, m) => a + m.fx, 0) / inUnit.length;
     const avgFy = inUnit.reduce((a, m) => a + m.fy, 0) / inUnit.length;
 
-    // Find best 0.65s action window inside the unit so Hook clips start immediately on motion
-    let bestOffset = u.a;
-    let bestWinScore = -1;
+    // 1. Best dynamic & crisp action window (for Hook / Masalah / Demo)
+    let bestMotionOffset = u.a;
+    let bestMotionScore = -1;
     let bestWinMotion = avgMotion;
+    // 2. Best crisp & steady product-focus window (for Bukti / Solusi / Keinginan / CTA)
+    let bestSharpOffset = u.a;
+    let bestSharpScore = -1;
+
     const maxOffset = Math.max(u.a, u.b - 1.0);
     for (let tCand = u.a; tCand <= maxOffset + 0.01; tCand += 0.25) {
       const winFrames = inUnit.filter((m) => m.t >= tCand && m.t <= tCand + 0.65);
       if (!winFrames.length) continue;
       const wMot = winFrames.reduce((a, m) => a + m.motion, 0) / winFrames.length;
       const wShp = winFrames.reduce((a, m) => a + m.sharpness, 0) / winFrames.length;
-      const winScore = wMot * 0.68 + wShp * 0.32;
-      if (winScore > bestWinScore) {
-        bestWinScore = winScore;
-        bestOffset = Math.max(u.a, tCand - 0.1);
+      const wCtr = winFrames.reduce((a, m) => a + m.centerSharpness, 0) / winFrames.length;
+      const wShk = winFrames.reduce((a, m) => a + m.shake, 0) / winFrames.length;
+
+      const motScore = wMot * 0.62 + wShp * 0.38 - wShk * 0.55;
+      if (motScore > bestMotionScore) {
+        bestMotionScore = motScore;
+        bestMotionOffset = Math.max(u.a, tCand - 0.1);
         bestWinMotion = wMot;
+      }
+
+      const shpScore = wCtr * 0.55 + wShp * 0.35 - wShk * 0.65 - Math.max(0, wMot - 0.72) * 0.25;
+      if (shpScore > bestSharpScore) {
+        bestSharpScore = shpScore;
+        bestSharpOffset = Math.max(u.a, tCand - 0.05);
       }
     }
 
     // Penalize overly dark (<0.18) or blown-out (>0.90) exposure
     let expScore = 1 - Math.abs(avgLuma - 0.52) * 1.35;
-    if (avgLuma < 0.18 || avgLuma > 0.9) expScore *= 0.65;
-    const kecemerlangan = Number(Math.max(0.2, Math.min(0.98, expScore)).toFixed(3));
-    const gerak = Number(Math.max(0.12, Math.min(0.98, 0.22 + avgMotion * 0.85)).toFixed(3));
-    const gerakAwal = Number(Math.max(0.12, Math.min(0.98, 0.22 + bestWinMotion * 0.85)).toFixed(3));
+    if (avgLuma < 0.16 || avgLuma > 0.91) expScore *= 0.6;
+    const kecemerlangan = Number(Math.max(0.15, Math.min(0.98, expScore)).toFixed(3));
+    const gerak = Number(Math.max(0.12, Math.min(0.98, 0.2 + avgMotion * 0.85)).toFixed(3));
+    const gerakAwal = Number(Math.max(0.12, Math.min(0.98, 0.2 + bestWinMotion * 0.85)).toFixed(3));
     const kontrasKetajaman = Number(
-      Math.max(0.2, Math.min(0.98, 0.25 + avgSharp * 0.8)).toFixed(3)
+      Math.max(0.15, Math.min(0.98, 0.22 + avgSharp * 0.82)).toFixed(3)
     );
+    const sharpnessCenter = Number(
+      Math.max(0.15, Math.min(0.98, 0.22 + avgCenterSharp * 0.82)).toFixed(3)
+    );
+    const shakeRatio = Number(Math.max(0, Math.min(1, avgShake)).toFixed(3));
+
+    const isUnusable =
+      avgLuma < 0.09 ||
+      avgLuma > 0.94 ||
+      avgSharp < 0.12 ||
+      shakeRatio > 0.72;
 
     let jenisBidikan = "medium";
-    if (gerak >= 0.62) {
+    const centerRatio = avgCenterSharp / Math.max(0.05, avgOuterSharp);
+    if (gerak >= 0.58 && shakeRatio < 0.6) {
       jenisBidikan = "action";
-    } else if (kontrasKetajaman >= 0.64 && gerak < 0.52) {
+    } else if (
+      (centerRatio >= 1.18 && sharpnessCenter >= 0.48) ||
+      (kontrasKetajaman >= 0.6 && gerak < 0.52)
+    ) {
       jenisBidikan = "close-up";
-    } else if (gerak < 0.35 && kontrasKetajaman < 0.45) {
+    } else if (gerak < 0.35 && sharpnessCenter < 0.44) {
       jenisBidikan = "wide";
     }
 
     const motionVar =
       inUnit.reduce((a, m) => a + Math.pow(m.motion - avgMotion, 2), 0) / inUnit.length;
     const tagsVisual: string[] = [];
-    if (gerak >= 0.58 || gerakAwal >= 0.65) tagsVisual.push("gerak_tinggi");
-    if (motionVar >= 0.012 || gerakAwal >= 0.72) tagsVisual.push("aksi_cepat");
-    if (kontrasKetajaman >= 0.62 && gerak < 0.54) tagsVisual.push("close_up_tajam");
-    if (avgLuma >= 0.42 && avgLuma <= 0.78) tagsVisual.push("cerah");
-    if (gerak >= 0.42 && kontrasKetajaman >= 0.54) tagsVisual.push("demo_jelas");
+    if (gerak >= 0.56 || gerakAwal >= 0.64) tagsVisual.push("gerak_tinggi");
+    if (motionVar >= 0.012 || gerakAwal >= 0.7) tagsVisual.push("aksi_cepat");
+    if ((kontrasKetajaman >= 0.58 || centerRatio >= 1.18) && gerak < 0.56) {
+      tagsVisual.push("close_up_tajam");
+    }
+    if (centerRatio >= 1.2) tagsVisual.push("fokus_tengah");
+    if (avgLuma >= 0.4 && avgLuma <= 0.78) tagsVisual.push("cerah");
+    if (gerak >= 0.4 && kontrasKetajaman >= 0.52 && !isUnusable) tagsVisual.push("demo_jelas");
+    if (isUnusable) tagsVisual.push("kurang_layak");
 
     return {
       ...u,
       gerak,
       gerak_awal: gerakAwal,
-      peak_motion_offset: Number(bestOffset.toFixed(3)),
+      peak_motion_offset: Number(bestMotionOffset.toFixed(3)),
+      peak_sharpness_offset: Number(bestSharpOffset.toFixed(3)),
+      sharpness_center: sharpnessCenter,
+      shake_ratio: shakeRatio,
+      is_unusable: isUnusable,
       kecemerlangan,
       kontras_ketajaman: kontrasKetajaman,
       focus_x: Number(Math.max(0.15, Math.min(0.85, avgFx)).toFixed(3)),
