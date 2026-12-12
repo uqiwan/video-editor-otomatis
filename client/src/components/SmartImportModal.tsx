@@ -20,7 +20,7 @@ import type {
   SmartCommitDecision,
   SmartImportJobSummary,
 } from "../types";
-import { fmtBytes, fmtDur, Modal } from "./UiPrimitives";
+import { fmtBytes, fmtDur, Modal, StudioProcessAnimation } from "./UiPrimitives";
 
 type ReviewFilter =
   | "all"
@@ -366,30 +366,22 @@ export const SmartImportModal: React.FC<SmartImportModalProps> = ({
         }
       >
         {isScanning ? (
-          <div className="py-10 px-4 max-w-md mx-auto text-center space-y-4">
-            <Loader2 className="w-8 h-8 text-indigo-500 animate-spin mx-auto" />
-            <div>
-              <div className="text-[14px] font-semibold text-slate-900 dark:text-slate-100">
-                {uploadProgress?.finalizing
-                  ? "Menjalankan analisis visual & pemasangan skrip..."
-                  : isUploading
-                    ? `Mengunggah & memeriksa berkas (${uploadProgress?.done ?? 0}/${uploadProgress?.total ?? 0})`
-                    : `Memindai folder & sinyal media (${job?.processed_files ?? 0}/${job?.total_files ?? 0})`}
-              </div>
-              {uploadProgress?.currentName && !uploadProgress.finalizing && (
-                <div className="text-[12px] text-slate-500 dark:text-slate-400 truncate mt-1">
-                  {uploadProgress.currentName}
-                </div>
-              )}
-            </div>
-            <div className="h-2 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-              <div
-                className="h-full bg-indigo-600 transition-all duration-200"
-                style={{ width: `${Math.max(6, scanPct)}%` }}
-              />
-            </div>
-            <div className="text-[11.5px] font-mono tabular text-slate-500">{scanPct}% selesai</div>
-          </div>
+          <StudioProcessAnimation
+            stage={uploadProgress?.finalizing || job?.status === "scanning" ? "scan" : "upload"}
+            title={
+              uploadProgress?.finalizing
+                ? "Menjalankan analisis visual & pemasangan skrip..."
+                : isUploading
+                  ? `Mengunggah & memeriksa berkas (${uploadProgress?.done ?? 0}/${uploadProgress?.total ?? 0})`
+                  : `Memindai folder & sinyal media (${job?.processed_files ?? 0}/${job?.total_files ?? 0})`
+            }
+            subtitle={
+              uploadProgress?.currentName && !uploadProgress.finalizing
+                ? uploadProgress.currentName
+                : "Mengklasifikasi VO, Skrip, Detail Produk, Demo, dan BGM..."
+            }
+            pct={scanPct}
+          />
         ) : isFailed ? (
           <div className="py-8 text-center space-y-2">
             <AlertTriangle className="w-8 h-8 text-rose-500 mx-auto" />
@@ -402,6 +394,14 @@ export const SmartImportModal: React.FC<SmartImportModalProps> = ({
           </div>
         ) : isReady ? (
           <div className="space-y-4">
+            {committing && (
+              <StudioProcessAnimation
+                stage="pair"
+                compact
+                title={`Memasukkan ${counts.readyToImport} bahan ke Bank Bahan...`}
+                subtitle="Menyimpan file terpilih dan menghubungkan skrip ke Voice Over."
+              />
+            )}
             {/* Summary Strip */}
             <div className="grid grid-cols-3 sm:grid-cols-6 border border-[var(--cc-border)] rounded-lg divide-y sm:divide-y-0 sm:divide-x divide-[var(--cc-border)] bg-[var(--cc-canvas)]">
               {[
@@ -430,7 +430,7 @@ export const SmartImportModal: React.FC<SmartImportModalProps> = ({
 
             {/* Filter & Batch Controls */}
             <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-[var(--cc-canvas)] border border-[var(--cc-border)]">
+              <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-indigo-500/[0.05] border border-indigo-500/20">
                 {(
                   [
                     ["all", `Semua (${items.length})`],
@@ -446,10 +446,10 @@ export const SmartImportModal: React.FC<SmartImportModalProps> = ({
                     key={key}
                     type="button"
                     onClick={() => setFilter(key)}
-                    className={`h-7 px-2.5 rounded-md text-[11.5px] font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                    className={`h-7 px-2.5 rounded-md text-[11.5px] font-medium whitespace-nowrap cursor-pointer transition-colors border ${
                       filter === key
-                        ? "bg-[var(--cc-elevated)] text-slate-900 dark:text-white shadow-xs"
-                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                        ? "bg-indigo-500/18 text-indigo-700 dark:text-indigo-200 border-indigo-500/35 font-semibold"
+                        : "border-transparent text-slate-600 dark:text-slate-400 hover:bg-indigo-500/10 hover:text-indigo-700 dark:hover:text-indigo-200"
                     }`}
                   >
                     {label}

@@ -26,7 +26,15 @@ import type {
 } from "../types";
 import { DirBrowserModal } from "./DirBrowserModal";
 import { SmartImportModal, type SmartUploadProgressState } from "./SmartImportModal";
-import { fmtBytes, fmtDur, Modal, SegmentedControl, ToggleSwitch } from "./UiPrimitives";
+import {
+  fmtBytes,
+  fmtDur,
+  MiniEqualizer,
+  Modal,
+  SegmentedControl,
+  StudioProcessAnimation,
+  ToggleSwitch,
+} from "./UiPrimitives";
 
 interface BankBahanTabProps {
   detail: CampaignDetailResponse;
@@ -565,63 +573,7 @@ export const BankBahanTab: React.FC<BankBahanTabProps> = ({
   const currentMeta = BUCKET_META.find((b) => b.key === activeBucket)!;
 
   return (
-    <div className="space-y-4">
-      {/* Top Readiness & Stock Bar */}
-      <div className="rounded-xl border border-[var(--cc-border)] bg-[var(--cc-panel)] p-4 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-6 text-[12px]">
-          <div>
-            <div className="text-slate-400 dark:text-slate-500">VO Tersedia</div>
-            <div className="font-mono text-[15px] font-bold text-slate-900 dark:text-slate-100 tabular">
-              {campaign.stok.vo_tersedia}
-            </div>
-          </div>
-          <div>
-            <div className="text-slate-400 dark:text-slate-500">Detail Produk</div>
-            <div className="font-mono text-[15px] font-bold text-slate-900 dark:text-slate-100 tabular">
-              {campaign.stok.detail_tersedia}{" "}
-              <span className="text-[11px] font-normal text-slate-400">
-                ({campaign.stok.durasi_detail_tersedia}s)
-              </span>
-            </div>
-          </div>
-          <div>
-            <div className="text-slate-400 dark:text-slate-500">Demo Pemakaian</div>
-            <div className="font-mono text-[15px] font-bold text-slate-900 dark:text-slate-100 tabular">
-              {campaign.stok.demo_tersedia}{" "}
-              <span className="text-[11px] font-normal text-slate-400">
-                ({campaign.stok.durasi_demo_tersedia}s)
-              </span>
-            </div>
-          </div>
-          <div>
-            <div className="text-slate-400 dark:text-slate-500">Umum / BGM</div>
-            <div className="font-mono text-[15px] font-bold text-slate-900 dark:text-slate-100 tabular">
-              {campaign.stok.umum_tersedia} / {campaign.stok.bgm_tersedia}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setManualOpen(true)}
-            disabled={!availVo.length || !availClips.length}
-            className="h-9 px-3.5 rounded-lg border border-[var(--cc-border-strong)] hover:bg-[var(--cc-elevated)] disabled:opacity-40 text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-          >
-            <Plus className="w-4 h-4" />
-            Susun Manual
-          </button>
-          <button
-            type="button"
-            onClick={openAutoPairModal}
-            className="h-9 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-          >
-            <Sparkles className="w-4 h-4" />
-            Pasangkan Otomatis ({auto_pair_preview.ringkasan.akan_dibuat})
-          </button>
-        </div>
-      </div>
-
+    <div className="flex-1 flex flex-col gap-4">
       {/* Intake Mode Container (Smart 1-Folder vs Manual per Kategori) */}
       <div className="rounded-xl border border-[var(--cc-border)] bg-[var(--cc-panel)] overflow-hidden">
         <div className="px-4 py-3 border-b border-[var(--cc-border)] flex flex-wrap items-center justify-between gap-3">
@@ -747,18 +699,10 @@ export const BankBahanTab: React.FC<BankBahanTabProps> = ({
                 <button
                   type="button"
                   onClick={() => setSmartDirBrowserOpen(true)}
-                  className="h-9 px-3.5 rounded-lg bg-slate-900 text-white dark:bg-white dark:text-slate-900 text-[12.5px] font-semibold inline-flex items-center gap-1.5 hover:opacity-90 cursor-pointer whitespace-nowrap"
+                  className="h-9 px-3 rounded-lg border border-[var(--cc-border-strong)] bg-[var(--cc-panel)] text-[12.5px] font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 hover:bg-[var(--cc-elevated)] cursor-pointer whitespace-nowrap"
                 >
                   <FolderSearch className="w-4 h-4" />
                   Scan Folder Lokal
-                </button>
-                <button
-                  type="button"
-                  onClick={() => smartFolderInputRef.current?.click()}
-                  className="h-9 px-3 rounded-lg border border-[var(--cc-border-strong)] bg-[var(--cc-panel)] text-[12.5px] font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 hover:bg-[var(--cc-elevated)] cursor-pointer whitespace-nowrap"
-                >
-                  <FolderUp className="w-4 h-4" />
-                  Pilih Folder
                 </button>
                 <button
                   type="button"
@@ -766,6 +710,14 @@ export const BankBahanTab: React.FC<BankBahanTabProps> = ({
                   className="h-9 px-3 rounded-lg border border-[var(--cc-border-strong)] bg-[var(--cc-panel)] text-[12.5px] font-medium text-slate-700 dark:text-slate-200 hover:bg-[var(--cc-elevated)] cursor-pointer whitespace-nowrap"
                 >
                   Pilih Banyak File
+                </button>
+                <button
+                  type="button"
+                  onClick={() => smartFolderInputRef.current?.click()}
+                  className="h-9 px-4 rounded-lg bg-black hover:bg-neutral-800 text-white border border-neutral-800 dark:border-white/25 text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shadow-xs transition-colors"
+                >
+                  <FolderUp className="w-4 h-4" />
+                  Pilih Folder
                 </button>
               </div>
             </div>
@@ -832,14 +784,14 @@ export const BankBahanTab: React.FC<BankBahanTabProps> = ({
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="h-9 px-3.5 rounded-lg bg-slate-900 text-white dark:bg-white dark:text-slate-900 text-[12.5px] font-semibold hover:opacity-90 cursor-pointer whitespace-nowrap"
+                    className="h-9 px-3.5 rounded-lg border border-[var(--cc-border-strong)] bg-[var(--cc-panel)] text-[12.5px] font-medium text-slate-700 dark:text-slate-200 hover:bg-[var(--cc-elevated)] cursor-pointer whitespace-nowrap"
                   >
                     Pilih Berkas
                   </button>
                   <button
                     type="button"
                     onClick={() => folderInputRef.current?.click()}
-                    className="h-9 px-3 rounded-lg border border-[var(--cc-border-strong)] bg-[var(--cc-panel)] text-[12.5px] font-medium inline-flex items-center gap-1.5 hover:bg-[var(--cc-elevated)] cursor-pointer whitespace-nowrap"
+                    className="h-9 px-4 rounded-lg bg-black hover:bg-neutral-800 text-white border border-neutral-800 dark:border-white/25 text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shadow-xs transition-colors"
                   >
                     <FolderUp className="w-4 h-4" />
                     Pilih Folder
@@ -855,8 +807,11 @@ export const BankBahanTab: React.FC<BankBahanTabProps> = ({
       {uploadTasks.length > 0 && (
         <div className="rounded-xl border border-[var(--cc-border)] bg-[var(--cc-panel)] overflow-hidden">
           <div className="px-4 py-2 border-b border-[var(--cc-border)] flex items-center justify-between text-[12px]">
-            <span className="font-semibold text-slate-700 dark:text-slate-200">
-              Progres Unggahan ({uploadTasks.length})
+            <span className="font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-2">
+              {uploadTasks.some((t) => t.state === "uploading") && (
+                <MiniEqualizer active className="text-indigo-500" />
+              )}
+              <span>Progres Unggahan ({uploadTasks.length})</span>
             </span>
             <button
               type="button"
@@ -874,7 +829,7 @@ export const BankBahanTab: React.FC<BankBahanTabProps> = ({
                 ) : t.state === "error" ? (
                   <XCircle className="w-4 h-4 text-rose-500 shrink-0" />
                 ) : (
-                  <Layers className="w-4 h-4 text-indigo-500 shrink-0" />
+                  <Layers className="w-4 h-4 text-indigo-500 cc-float-bob shrink-0" />
                 )}
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
@@ -884,10 +839,10 @@ export const BankBahanTab: React.FC<BankBahanTabProps> = ({
                     </span>
                   </div>
                   {t.state === "uploading" && (
-                    <div className="h-1 w-full bg-slate-200 dark:bg-slate-800 rounded-full mt-1 overflow-hidden">
+                    <div className="h-1.5 w-full bg-indigo-500/15 rounded-full mt-1 overflow-hidden">
                       <div
-                        className="h-full bg-indigo-500 transition-all"
-                        style={{ width: `${t.pct}%` }}
+                        className="h-full bg-indigo-600 cc-shimmer-bar transition-all"
+                        style={{ width: `${Math.max(8, t.pct)}%` }}
                       />
                     </div>
                   )}
@@ -900,8 +855,8 @@ export const BankBahanTab: React.FC<BankBahanTabProps> = ({
 
       {/* Bucket Selector + Bank Inventory List */}
       <div className="rounded-xl border border-[var(--cc-border)] bg-[var(--cc-panel)] overflow-hidden">
-        {/* Bucket Tabs */}
-        <div className="px-4 pt-3 border-b border-[var(--cc-border)] flex items-center gap-1.5 overflow-x-auto">
+        {/* Bucket Tabs (Transparent blue menu style) */}
+        <div className="px-4 py-2.5 border-b border-[var(--cc-border)] flex items-center gap-1.5 overflow-x-auto">
           {BUCKET_META.map((b) => {
             const active = activeBucket === b.key;
             return (
@@ -909,10 +864,10 @@ export const BankBahanTab: React.FC<BankBahanTabProps> = ({
                 key={b.key}
                 type="button"
                 onClick={() => setActiveBucket(b.key)}
-                className={`pb-2.5 px-2.5 border-b-2 text-[12.5px] font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                className={`h-8 px-3 rounded-lg border text-[12px] font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   active
-                    ? "border-indigo-500 text-indigo-600 dark:text-indigo-400 font-semibold"
-                    : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                    ? "bg-indigo-500/18 text-indigo-700 dark:text-indigo-200 border-indigo-500/35 font-semibold"
+                    : "border-transparent text-slate-600 dark:text-slate-400 hover:bg-indigo-500/10 hover:text-indigo-700 dark:hover:text-indigo-200"
                 }`}
               >
                 <span>{b.title}</span>
@@ -1065,6 +1020,62 @@ export const BankBahanTab: React.FC<BankBahanTabProps> = ({
         )}
       </div>
 
+      {/* Floating Bottom Stock & Auto-Pair Footer */}
+      <div className="mt-auto sticky bottom-0 sm:bottom-2 z-20 rounded-xl border border-indigo-500/30 bg-[var(--cc-panel)]/95 backdrop-blur-md shadow-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[12px]">
+          <div>
+            <span className="text-slate-400 dark:text-slate-500 mr-1.5">VO Tersedia</span>
+            <span className="font-mono text-[14px] font-bold text-slate-900 dark:text-slate-100 tabular">
+              {campaign.stok.vo_tersedia}
+            </span>
+          </div>
+          <div>
+            <span className="text-slate-400 dark:text-slate-500 mr-1.5">Detail Produk</span>
+            <span className="font-mono text-[14px] font-bold text-slate-900 dark:text-slate-100 tabular">
+              {campaign.stok.detail_tersedia}{" "}
+              <span className="text-[11px] font-normal text-slate-400">
+                ({campaign.stok.durasi_detail_tersedia}s)
+              </span>
+            </span>
+          </div>
+          <div>
+            <span className="text-slate-400 dark:text-slate-500 mr-1.5">Demo Pemakaian</span>
+            <span className="font-mono text-[14px] font-bold text-slate-900 dark:text-slate-100 tabular">
+              {campaign.stok.demo_tersedia}{" "}
+              <span className="text-[11px] font-normal text-slate-400">
+                ({campaign.stok.durasi_demo_tersedia}s)
+              </span>
+            </span>
+          </div>
+          <div>
+            <span className="text-slate-400 dark:text-slate-500 mr-1.5">Umum / BGM</span>
+            <span className="font-mono text-[14px] font-bold text-slate-900 dark:text-slate-100 tabular">
+              {campaign.stok.umum_tersedia} / {campaign.stok.bgm_tersedia}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 ml-auto">
+          <button
+            type="button"
+            onClick={() => setManualOpen(true)}
+            disabled={!availVo.length || !availClips.length}
+            className="h-9 px-3.5 rounded-lg border border-indigo-500/25 bg-indigo-500/12 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-200 disabled:opacity-40 text-[12.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            Susun Manual
+          </button>
+          <button
+            type="button"
+            onClick={openAutoPairModal}
+            className="h-9 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors shadow-xs"
+          >
+            <Sparkles className="w-4 h-4" />
+            Pasangkan Otomatis ({auto_pair_preview.ringkasan.akan_dibuat})
+          </button>
+        </div>
+      </div>
+
       {/* Auto-Pair Modal */}
       <Modal
         open={autoPairOpen}
@@ -1095,6 +1106,14 @@ export const BankBahanTab: React.FC<BankBahanTabProps> = ({
         }
       >
         <div className="space-y-4">
+          {apRunning && (
+            <StudioProcessAnimation
+              stage="pair"
+              compact
+              title={`Memasangkan ${apPreview.siap_dibuat.length} video otomatis...`}
+              subtitle="Menghubungkan VO dengan klip unik sesuai durasi & alur."
+            />
+          )}
           <div className="grid grid-cols-3 gap-3 text-center p-3 rounded-lg border border-[var(--cc-border)] bg-[var(--cc-elevated)]/60">
             <div>
               <div className="text-[11px] text-slate-500">Akan Dibuat</div>
@@ -1212,6 +1231,14 @@ export const BankBahanTab: React.FC<BankBahanTabProps> = ({
         }
       >
         <div className="space-y-4">
+          {manCreating && (
+            <StudioProcessAnimation
+              stage="pair"
+              compact
+              title="Menyusun video manual..."
+              subtitle="Menyiapkan paket bahan ke daftar video."
+            />
+          )}
           <div className="space-y-1">
             <label className="text-[12px] font-semibold">Judul Video (Opsional)</label>
             <input

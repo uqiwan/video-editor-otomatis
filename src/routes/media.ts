@@ -136,6 +136,12 @@ const overlaySchema = z.object({
   strategi_cta: z.any().optional(),
   cta_gaya_visual: z.any().optional(),
   cta_jenis: z.any().optional(),
+  cta_posisi: z.any().optional(),
+  cta_warna_tema: z.any().optional(),
+  cta_ikon: z.any().optional(),
+  cta_animasi: z.any().optional(),
+  cta_sfx_preset: z.any().optional(),
+  platform_target: z.any().optional(),
   hook_aktif: z.boolean().optional(),
   cta_aktif: z.boolean().optional(),
   subtitle_aktif: z.boolean().optional(),
@@ -384,6 +390,28 @@ export function createEditorMediaRouter(): Router {
         const kandidatOut = outDirCamp ? path.join(outDirCamp, namaFile) : "";
         const kandidatLokal = path.join(resolved.folder, namaFile);
         pVid = kandidatOut && fs.existsSync(kandidatOut) ? kandidatOut : kandidatLokal;
+      } else if (jenis === "vo") {
+        const rencanaPath = path.join(resolved.folder, "rencana.json");
+        let audioTarget = "";
+        if (fs.existsSync(rencanaPath)) {
+          try {
+            const rawRencana = JSON.parse(fs.readFileSync(rencanaPath, "utf8")) as Partial<Rencana>;
+            if (rawRencana.audio && fs.existsSync(rawRencana.audio)) {
+              audioTarget = rawRencana.audio;
+            }
+          } catch {
+            // fallback to raw media audio
+          }
+        }
+        if (!audioTarget) {
+          const media = cariFileMedia(resolved.folder);
+          if (!media.audio.length) {
+            kirimJson(res, 404, { error: "Audio VO tidak ada" });
+            return;
+          }
+          audioTarget = media.audio[0];
+        }
+        pVid = audioTarget;
       } else {
         const { rencana } = await withProjectLock(lockKeyForProyek(proyekQ), () =>
           muatProyekRencana(proyekQ)
@@ -734,6 +762,12 @@ export function createEditorMediaRouter(): Router {
           strategiCta: body.strategi_cta,
           ctaGayaVisual: body.cta_gaya_visual,
           ctaJenis: body.cta_jenis,
+          ctaPosisi: body.cta_posisi,
+          ctaWarnaTema: body.cta_warna_tema,
+          ctaIkon: body.cta_ikon,
+          ctaAnimasi: body.cta_animasi,
+          ctaSfxPreset: body.cta_sfx_preset,
+          platformTarget: body.platform_target,
           hookAktif: body.hook_aktif,
           ctaAktif: body.cta_aktif,
           subtitleAktif: body.subtitle_aktif,

@@ -1,14 +1,40 @@
 export type AssetBucket = "vo" | "detail" | "demo" | "umum" | "bgm";
 export type MediaRole = "detail" | "demo" | "umum";
 export type AssetStatus = "available" | "reserved" | "consumed";
-export type PlatformTarget = "tiktok" | "shopee" | "reels" | "shorts";
+export type PlatformTarget = "universal" | "tiktok" | "shopee" | "reels" | "shorts";
 export type ModeBingkai = "crop" | "blur";
 export type HookWarna = "kuning" | "merah";
 export type HookGaya = "box_kontras" | "outline";
 export type HookAnimasi = "instant_pop" | "ketik_cepat" | "statis";
-export type CtaJenis = "keranjang" | "follow";
-export type CtaGaya = "dual_card" | "pill_minimal";
+export type CtaJenis = "produk" | "promo" | "follow" | "komentar" | "keranjang";
+export type CtaGaya =
+  | "floating_pill"
+  | "dual_card"
+  | "center_spotlight"
+  | "glass_banner"
+  | "promo_ribbon"
+  | "cursor_tap"
+  | "pill_minimal";
+export type CtaPosisi = "auto" | "atas" | "tengah" | "bawah";
+export type CtaWarnaTema =
+  | "neutral_contrast"
+  | "dark_glass"
+  | "emerald_trust"
+  | "coral_amber"
+  | "gold_accent";
+export type CtaIkon = "auto" | "bag" | "link" | "tag" | "tap" | "follow" | "comment" | "cart" | "none";
+export type CtaAnimasi = "shimmer_pop" | "tap_pulse" | "slide_arrow" | "halo_pulse" | "statis";
+export type CtaSfxPreset = "whoosh_click" | "ting_pop" | "promo_sparkle" | "silent";
 export type RitmeEditing = "santai" | "standar" | "cepat";
+export type EditStylePreset =
+  | "custom"
+  | "flash_promo"
+  | "review_jujur"
+  | "problem_solusi"
+  | "ugc_natural"
+  | "estetik_premium";
+export type ColorLookPreset = "natural_crisp" | "clean_bright" | "warm_cozy" | "vivid_promo";
+export type TransisiGaya = "none" | "key_flash" | "soft_dissolve";
 export type SubtitleUkuranPreset = "kecil" | "sedang" | "besar";
 export type SubtitlePosisi = "bawah" | "standar" | "agak_atas";
 export type FontGaya = "tebal_modern" | "rounded" | "minimalis";
@@ -61,6 +87,9 @@ export interface VideoUnitSummary {
   notes?: string;
   strategi_hook?: string;
   strategi_cta?: string;
+  variant_of?: string | null;
+  is_variant?: boolean;
+  hook_text_override?: string | null;
   campaign_id: string;
   proyek_key: string;
   status: VideoUnitStatus;
@@ -90,6 +119,11 @@ export interface CampaignConfig {
   cta_alasan_default?: string;
   variasi_strategi_cta?: boolean;
   cta_gaya_visual?: CtaGaya;
+  cta_posisi?: CtaPosisi;
+  cta_warna_tema?: CtaWarnaTema;
+  cta_ikon?: CtaIkon;
+  cta_animasi?: CtaAnimasi;
+  cta_sfx_preset?: CtaSfxPreset;
   subtitle_aktif: boolean;
   larang_pakai_ulang_ketat: boolean;
   variasi_strategi_hook?: boolean;
@@ -113,6 +147,13 @@ export interface CampaignConfig {
   autopair_min_detail?: number;
   autopair_min_demo?: number;
   autopair_rasio_durasi?: number;
+  gaya_edit?: EditStylePreset;
+  profil_warna?: ColorLookPreset;
+  transisi_gaya?: TransisiGaya;
+  efek_vignette?: boolean;
+  vo_mastering?: boolean;
+  promo_badge_text?: string;
+  variasi_anti_duplikat?: boolean;
   order: number;
   archived?: boolean;
   created_at: string;
@@ -289,6 +330,7 @@ export interface OverlayInfo {
   cta_aktif: boolean;
   cta_text: string;
   cta_jenis: CtaJenis;
+  cta_posisi?: CtaPosisi;
   cta_mulai: number;
   cta_akhir: number;
   cta_alasan_aktif?: boolean;
@@ -296,6 +338,11 @@ export interface OverlayInfo {
   cta_instruksi_text?: string;
   strategi_cta?: string;
   cta_gaya_visual?: CtaGaya;
+  cta_warna_tema?: CtaWarnaTema;
+  cta_ikon?: CtaIkon;
+  cta_animasi?: CtaAnimasi;
+  cta_sfx_preset?: CtaSfxPreset;
+  cta_tap_timing?: number;
   outro_detik: number;
   durasi_video_total: number;
   subtitle_aktif: boolean;
@@ -309,6 +356,13 @@ export interface OverlayInfo {
   watermark_text?: string;
   watermark_posisi?: WatermarkPosisi;
   watermark_opasitas?: number;
+  gaya_edit?: EditStylePreset;
+  profil_warna?: ColorLookPreset;
+  transisi_gaya?: TransisiGaya;
+  efek_vignette?: boolean;
+  vo_mastering?: boolean;
+  promo_badge_text?: string;
+  variasi_anti_duplikat?: boolean;
 }
 
 export interface Rencana {

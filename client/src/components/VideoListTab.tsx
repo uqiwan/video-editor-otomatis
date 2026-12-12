@@ -6,7 +6,6 @@ import {
   Edit3,
   Film,
   FolderArchive,
-  Loader2,
   Play,
   Search,
   Sparkles,
@@ -19,7 +18,7 @@ import type {
   QueueState,
   VideoUnitSummary,
 } from "../types";
-import { fmtDur, Modal, VideoStatusBadge } from "./UiPrimitives";
+import { fmtDur, MiniEqualizer, Modal, VideoStatusBadge } from "./UiPrimitives";
 
 interface VideoListTabProps {
   detail: CampaignDetailResponse;
@@ -114,7 +113,7 @@ export const VideoListTab: React.FC<VideoListTabProps> = ({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="flex-1 flex flex-col gap-4">
       {/* Batch Toolbar */}
       <div className="rounded-xl border border-[var(--cc-border)] bg-[var(--cc-panel)] p-3.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[220px]">
@@ -157,7 +156,7 @@ export const VideoListTab: React.FC<VideoListTabProps> = ({
               <button
                 type="button"
                 onClick={() => enqueueMode("auto_draft", Array.from(selected))}
-                className="h-9 px-3 rounded-lg border border-[var(--cc-border-strong)] text-[12.5px] font-medium hover:bg-[var(--cc-elevated)] cursor-pointer whitespace-nowrap"
+                className="h-9 px-3 rounded-lg border border-indigo-500/25 bg-indigo-500/12 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-200 text-[12.5px] font-medium cursor-pointer whitespace-nowrap"
               >
                 Buat Draft ({selected.size})
               </button>
@@ -174,21 +173,11 @@ export const VideoListTab: React.FC<VideoListTabProps> = ({
               type="button"
               disabled={!videos.length}
               onClick={() => enqueueMode("full_auto")}
-              className="h-9 px-3.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="h-9 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <Sparkles className="w-3.5 h-3.5" />
               Proses Semua Siap
             </button>
-          )}
-
-          {doneCount > 0 && (
-            <a
-              href={`/api/campaigns/${encodeURIComponent(campaign.id)}/download-all`}
-              className="h-9 px-3.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[12.5px] font-semibold inline-flex items-center gap-1.5 hover:bg-emerald-500/20 whitespace-nowrap"
-            >
-              <FolderArchive className="w-3.5 h-3.5" />
-              Unduh Semua ZIP ({doneCount})
-            </a>
           )}
         </div>
       </div>
@@ -267,16 +256,16 @@ export const VideoListTab: React.FC<VideoListTabProps> = ({
                     {activeJob && (
                       <div className="mt-1.5 max-w-md">
                         <div className="flex items-center justify-between text-[11px] text-indigo-600 dark:text-indigo-400">
-                          <span className="inline-flex items-center gap-1 truncate">
-                            <Loader2 className="w-3 h-3 animate-spin" />
+                          <span className="inline-flex items-center gap-1.5 truncate">
+                            <MiniEqualizer active={activeJob.status === "running"} className="text-indigo-500" />
                             {activeJob.step}
                           </span>
                           <span className="font-mono tabular">{activeJob.pct}%</span>
                         </div>
-                        <div className="h-1 w-full bg-slate-200 dark:bg-slate-800 rounded-full mt-1 overflow-hidden">
+                        <div className="h-1.5 w-full bg-indigo-500/15 rounded-full mt-1 overflow-hidden">
                           <div
-                            className="h-full bg-indigo-500 transition-all"
-                            style={{ width: `${activeJob.pct}%` }}
+                            className="h-full bg-indigo-600 cc-shimmer-bar transition-all"
+                            style={{ width: `${Math.max(8, activeJob.pct)}%` }}
                           />
                         </div>
                       </div>
@@ -346,6 +335,30 @@ export const VideoListTab: React.FC<VideoListTabProps> = ({
           </div>
         )}
       </div>
+
+      {/* Floating Bottom Download All ZIP Footer */}
+      {doneCount > 0 && (
+        <div className="mt-auto sticky bottom-0 sm:bottom-2 z-20 rounded-xl border border-indigo-500/30 bg-[var(--cc-panel)]/95 backdrop-blur-md shadow-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-[12.5px]">
+            <span className="font-semibold text-emerald-600 dark:text-emerald-400 tabular">
+              {doneCount} video selesai
+            </span>
+            <span className="text-slate-400" aria-hidden="true">
+              ·
+            </span>
+            <span className="text-slate-600 dark:text-slate-300">
+              Siap diunduh sekaligus dalam arsip ZIP
+            </span>
+          </div>
+          <a
+            href={`/api/campaigns/${encodeURIComponent(campaign.id)}/download-all`}
+            className="h-9 px-4 rounded-lg border border-indigo-500/30 bg-indigo-500/14 hover:bg-indigo-500/22 text-indigo-700 dark:text-indigo-200 text-[12.5px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+          >
+            <FolderArchive className="w-4 h-4" />
+            Unduh Semua ZIP ({doneCount})
+          </a>
+        </div>
+      )}
 
       {/* Video Output Player & Download Modal */}
       <Modal

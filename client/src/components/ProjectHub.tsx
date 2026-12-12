@@ -6,6 +6,7 @@ import {
   FolderPlus,
   MoreHorizontal,
   Pencil,
+  Plus,
   Search,
   Trash2,
 } from "lucide-react";
@@ -62,33 +63,7 @@ export const ProjectHub: React.FC<ProjectHubProps> = ({
   }, [campaigns, session]);
 
   return (
-    <div className="space-y-5">
-      {/* Compact Resume Session Strip */}
-      {lastCampaign && (
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl border border-indigo-500/25 bg-indigo-500/6">
-          <div className="flex items-center gap-2.5 min-w-0 text-[12.5px]">
-            <span className="font-semibold text-indigo-600 dark:text-indigo-400 shrink-0">
-              Sesi Terakhir
-            </span>
-            <span className="text-slate-400" aria-hidden="true">
-              ·
-            </span>
-            <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
-              {lastCampaign.title}
-              {session?.last_video_id ? ` · ${session.last_video_id}` : ""}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={onResumeSession}
-            className="h-8 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[12px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0"
-          >
-            Lanjutkan Pekerjaan
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
-
+    <div className="flex-1 flex flex-col gap-5">
       {/* Search & Filter Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[240px]">
@@ -108,6 +83,7 @@ export const ProjectHub: React.FC<ProjectHubProps> = ({
             className="h-9 px-3 rounded-lg border border-[var(--cc-border)] bg-[var(--cc-panel)] text-[12.5px]"
           >
             <option value="all">Semua Platform</option>
+            <option value="universal">Universal (Mirroring)</option>
             <option value="tiktok">TikTok</option>
             <option value="shopee">Shopee Video</option>
             <option value="reels">IG Reels</option>
@@ -191,13 +167,18 @@ export const ProjectHub: React.FC<ProjectHubProps> = ({
                       </p>
                     </button>
 
-                    {/* Clean Overflow Menu (replaces 3 crowded action icons) */}
+                    {/* Clean Overflow Menu Trigger (transparent blue to distinguish menu from action buttons) */}
                     <div className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
                       <button
                         type="button"
                         title="Opsi Project"
+                        aria-expanded={isMenuOpen}
                         onClick={() => setMenuOpenId(isMenuOpen ? null : c.id)}
-                        className="h-7 w-7 rounded-md flex items-center justify-center text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-[var(--cc-elevated)] cursor-pointer"
+                        className={`h-7 w-7 rounded-md border flex items-center justify-center cursor-pointer transition-colors ${
+                          isMenuOpen
+                            ? "bg-indigo-500/22 border-indigo-500/45 text-indigo-700 dark:text-indigo-200"
+                            : "bg-indigo-500/10 border-indigo-500/25 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/18"
+                        }`}
                       >
                         <MoreHorizontal className="w-4 h-4" />
                       </button>
@@ -282,7 +263,7 @@ export const ProjectHub: React.FC<ProjectHubProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenCampaign(c.id)}
-                    className="w-full h-9 rounded-lg border border-[var(--cc-border-strong)] hover:border-indigo-500/60 hover:bg-indigo-500/6 text-[12.5px] font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    className="w-full h-9 rounded-lg border border-indigo-500/25 bg-indigo-500/12 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-200 text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                   >
                     Buka Workspace
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -291,6 +272,48 @@ export const ProjectHub: React.FC<ProjectHubProps> = ({
               </div>
             );
           })}
+
+          {/* Dashed Ghost Project Card positioned right after the last project */}
+          {campaigns.length > 0 && (
+            <button
+              type="button"
+              onClick={onCreateNew}
+              className="group min-h-[214px] rounded-xl border-2 border-dashed border-[var(--cc-border-strong)] hover:border-indigo-500/70 bg-[var(--cc-panel)]/45 hover:bg-indigo-500/[0.05] p-6 flex flex-col items-center justify-center gap-2.5 text-center transition-colors duration-150 cursor-pointer"
+            >
+              <span className="w-11 h-11 rounded-xl border border-indigo-500/30 bg-indigo-500/12 text-indigo-600 dark:text-indigo-300 flex items-center justify-center group-hover:scale-105 transition-transform">
+                <Plus className="w-5 h-5" />
+              </span>
+              <span className="text-[13.5px] font-semibold text-slate-800 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-300">
+                Buat Project Baru
+              </span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Floating Bottom Footer for Last Session */}
+      {lastCampaign && (
+        <div className="mt-auto sticky bottom-0 sm:bottom-2 z-20 flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl border border-indigo-500/30 bg-[var(--cc-panel)]/95 backdrop-blur-md shadow-xl">
+          <div className="flex items-center gap-2.5 min-w-0 text-[12.5px]">
+            <span className="font-semibold text-indigo-600 dark:text-indigo-400 shrink-0">
+              Sesi Terakhir
+            </span>
+            <span className="text-slate-400" aria-hidden="true">
+              ·
+            </span>
+            <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+              {lastCampaign.title}
+              {session?.last_video_id ? ` · ${session.last_video_id}` : ""}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={onResumeSession}
+            className="h-8 px-3.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[12px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0 transition-colors"
+          >
+            Lanjutkan Pekerjaan
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
     </div>

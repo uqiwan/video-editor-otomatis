@@ -17,6 +17,7 @@ import {
   ukurLoudnessEbur128,
   ukurLoudnessTwoPass,
 } from "./ffmpeg.js";
+import { renderCtaOverlayAssets } from "./cta_renderer.js";
 import {
   bangunFileAss,
   bangunFilterOverlayVideo,
@@ -28,11 +29,19 @@ import {
   simpanRencana,
 } from "./project.js";
 import type {
+  CtaAnimasi,
+  CtaGayaVisual,
+  CtaIkon,
+  CtaJenis,
+  CtaPosisi,
+  CtaSfxPreset,
+  CtaWarnaTema,
   InfoProyek,
   InfoVideo,
   KandidatAlternatif,
   KonfigurasiData,
   LoudnessInfo,
+  PlatformTarget,
   Rencana,
   StrategiCta,
   StrategiHook,
@@ -136,6 +145,21 @@ export function rehitungTimelineSlot(rencana: Rencana, cfg: KonfigurasiData): vo
   if ("proof_callout_aktif" in ovLama) cfgLokal.retention_proof_callout = Boolean(ovLama.proof_callout_aktif);
   if ("cta_alasan_aktif" in ovLama) cfgLokal.cta_alasan_aktif = Boolean(ovLama.cta_alasan_aktif);
   if (ovLama.cta_gaya_visual) cfgLokal.cta_gaya_visual = ovLama.cta_gaya_visual;
+  if (ovLama.cta_posisi) cfgLokal.cta_posisi = ovLama.cta_posisi;
+  if (ovLama.cta_warna_tema) cfgLokal.cta_warna_tema = ovLama.cta_warna_tema;
+  if (ovLama.cta_ikon) cfgLokal.cta_ikon = ovLama.cta_ikon;
+  if (ovLama.cta_animasi) cfgLokal.cta_animasi = ovLama.cta_animasi;
+  if (ovLama.cta_sfx_preset) cfgLokal.cta_sfx_preset = ovLama.cta_sfx_preset;
+  if (
+    ovLama.cta_sumber === "manual" &&
+    (ovLama.cta_jenis === "produk" ||
+      ovLama.cta_jenis === "promo" ||
+      ovLama.cta_jenis === "follow" ||
+      ovLama.cta_jenis === "komentar" ||
+      ovLama.cta_jenis === "keranjang")
+  ) {
+    cfgLokal.cta_jenis = ovLama.cta_jenis;
+  }
   if (ovLama.hook_warna_tekanan) cfgLokal.hook_warna_tekanan = ovLama.hook_warna_tekanan;
   if (ovLama.hook_animasi_mode) cfgLokal.hook_animasi_mode = ovLama.hook_animasi_mode;
   if (ovLama.hook_gaya_teks) cfgLokal.hook_gaya_teks = ovLama.hook_gaya_teks;
@@ -156,22 +180,21 @@ export function rehitungTimelineSlot(rencana: Rencana, cfg: KonfigurasiData): vo
   if (ovLama.watermark_posisi) cfgLokal.watermark_posisi = ovLama.watermark_posisi;
   if (typeof ovLama.watermark_opasitas === "number") cfgLokal.watermark_opasitas = ovLama.watermark_opasitas;
 
-  const ovBaru = hitungRencanaOverlay(info, slots, durAudio, cfgLokal);
+  const ovBaru = hitungRencanaOverlay(info, slots, durAudio, cfgLokal, {
+    ctaManual: ovLama.cta_sumber === "manual",
+  });
   if (ovLama.bgm_file) ovBaru.bgm_file = ovLama.bgm_file;
   if (typeof ovLama.bgm_start_offset === "number") ovBaru.bgm_start_offset = ovLama.bgm_start_offset;
   if (
-    (ovLama.cta_jenis === "keranjang" || ovLama.cta_jenis === "follow") &&
-    ovLama.cta_sumber === "manual"
+    ovLama.cta_sumber === "manual" &&
+    (ovLama.cta_jenis === "produk" ||
+      ovLama.cta_jenis === "promo" ||
+      ovLama.cta_jenis === "follow" ||
+      ovLama.cta_jenis === "komentar" ||
+      ovLama.cta_jenis === "keranjang")
   ) {
     ovBaru.cta_jenis = ovLama.cta_jenis;
     ovBaru.cta_sumber = "manual";
-    if (ovBaru.cta_jenis === "follow") {
-      ovBaru.cta_posisi_kiri = false;
-      ovBaru.cta_instruksi_text = "FOLLOW UNTUK REKOMENDASI";
-    } else {
-      ovBaru.cta_posisi_kiri = true;
-      ovBaru.cta_instruksi_text = "CEK KERANJANG KIRI BAWAH";
-    }
   }
   rencana.overlay = ovBaru;
 
@@ -389,23 +412,28 @@ export function validasiSinkronDanAlur(rencana: Rencana): ValidasiResult {
     .toLowerCase();
   const instruksiJelas =
     Boolean(ov?.cta_aktif) &&
-    /\b(cek|klik|tap|pencet|pilih|checkout|follow|ikuti|simpan|keranjang|kiri|bawah)\b/i.test(ctaGabung);
+    /\b(cek|klik|tap|pencet|pilih|checkout|follow|ikuti|simpan|keranjang|kiri|bawah|tautan|link|produk|komen|komentar|promo|ambil|lihat)\b/i.test(
+      ctaGabung
+    );
   const alasanTerdeteksi = Boolean(
     ov?.cta_aktif &&
       ov?.cta_alasan_aktif !== false &&
       String(ov?.cta_alasan_text || "").trim().length >= 6
   );
-  const plat = String(rencana.pengaturan?.platform_target || "tiktok");
+  const plat = String(rencana.pengaturan?.platform_target || "universal");
+  const jenisCta = String(ov?.cta_jenis || "produk");
   const selarasPlatform =
     !ov?.cta_aktif ||
-    ((plat === "tiktok" || plat === "shopee") && ov?.cta_jenis === "keranjang") ||
-    ((plat === "reels" || plat === "shorts") && ov?.cta_jenis === "follow");
+    plat === "universal" ||
+    plat === "tiktok" ||
+    plat === "shopee" ||
+    ((plat === "reels" || plat === "shorts") && jenisCta !== "keranjang");
 
   if (!ov?.cta_aktif) {
     ctaCatatan.push("Ajakan akhir (CTA) sedang nonaktif.");
   } else {
     ctaSkor += instruksiJelas ? 25 : 10;
-    if (!instruksiJelas) ctaCatatan.push("Instruksi aksi CTA kurang spesifik (cantumkan cek/tap keranjang atau follow).");
+    if (!instruksiJelas) ctaCatatan.push("Instruksi aksi CTA kurang spesifik (cantumkan cek/tap tautan, promo, komen, atau follow).");
 
     ctaSkor += alasanTerdeteksi ? 25 : 8;
     if (!alasanTerdeteksi) ctaCatatan.push("Tambahkan alasan/manfaat agar penonton merasa ajakan relevan bagi mereka.");
@@ -423,11 +451,14 @@ export function validasiSinkronDanAlur(rencana: Rencana): ValidasiResult {
 
     const focusY = lastSlot?.focus_y;
     const kejelasanCta = Number(lastSlot?.skor?.kejelasan ?? 0.6);
-    if ((focusY == null || focusY <= 0.66) && kejelasanCta >= 0.45) {
+    const posCta = String(ov.cta_posisi || "auto");
+    const posAman =
+      posCta === "atas" || posCta === "tengah" || focusY == null || focusY <= 0.66;
+    if (posAman && kejelasanCta >= 0.45) {
       ctaSkor += 15;
     } else {
       ctaSkor += 6;
-      ctaCatatan.push("Fokus visual slot CTA terlalu rendah atau kurang tajam; rawan tertutup kartu bawah.");
+      ctaCatatan.push("Fokus visual slot CTA kurang ideal; pertimbangkan pindah posisi CTA ke Atas/Tengah.");
     }
 
     const firstCtaIdx = ctaSlots.length ? slots.indexOf(ctaSlots[0]) : slots.length - 1;
@@ -437,7 +468,7 @@ export function validasiSinkronDanAlur(rencana: Rencana): ValidasiResult {
       ctaSkor += 15;
     } else {
       ctaSkor += selarasPlatform ? 9 : 6;
-      if (!selarasPlatform) ctaCatatan.push(`Jenis CTA '${ov.cta_jenis}' kurang selaras dengan platform '${plat}'.`);
+      if (!selarasPlatform) ctaCatatan.push(`Jenis CTA '${ov.cta_jenis}' kurang cocok untuk mirroring ke '${plat}' (gunakan Produk/Promo/Follow).`);
     }
   }
   const ctaStatus: "kuat" | "cukup" | "lemah" =
@@ -648,6 +679,12 @@ export function perbaruiOverlayRencana(
     strategiCta?: string | null;
     ctaGayaVisual?: string | null;
     ctaJenis?: string | null;
+    ctaPosisi?: string | null;
+    ctaWarnaTema?: string | null;
+    ctaIkon?: string | null;
+    ctaAnimasi?: string | null;
+    ctaSfxPreset?: string | null;
+    platformTarget?: string | null;
     hookAktif?: boolean | null;
     ctaAktif?: boolean | null;
     subtitleAktif?: boolean | null;
@@ -693,6 +730,16 @@ export function perbaruiOverlayRencana(
     cfgAktif.cta_alasan_aktif = Boolean(params.ctaAlasanAktif);
   }
   if (
+    params.platformTarget === "universal" ||
+    params.platformTarget === "tiktok" ||
+    params.platformTarget === "shopee" ||
+    params.platformTarget === "reels" ||
+    params.platformTarget === "shorts"
+  ) {
+    rencana.pengaturan.platform_target = params.platformTarget as PlatformTarget;
+    cfgAktif.platform_target = params.platformTarget as PlatformTarget;
+  }
+  if (
     params.strategiCta === "auto" ||
     params.strategiCta === "urgensi_promo" ||
     params.strategiCta === "manfaat_langsung" ||
@@ -704,10 +751,75 @@ export function perbaruiOverlayRencana(
     (rencana.produk as any).strategi_cta = params.strategiCta;
     cfgAktif.strategi_cta = params.strategiCta as StrategiCta;
   }
-  if (params.ctaGayaVisual === "dual_card" || params.ctaGayaVisual === "pill_minimal") {
-    rencana.overlay!.cta_gaya_visual = params.ctaGayaVisual;
+  if (
+    params.ctaGayaVisual === "floating_pill" ||
+    params.ctaGayaVisual === "dual_card" ||
+    params.ctaGayaVisual === "center_spotlight" ||
+    params.ctaGayaVisual === "glass_banner" ||
+    params.ctaGayaVisual === "promo_ribbon" ||
+    params.ctaGayaVisual === "cursor_tap" ||
+    params.ctaGayaVisual === "pill_minimal"
+  ) {
+    rencana.overlay!.cta_gaya_visual = params.ctaGayaVisual as CtaGayaVisual;
     rencana.pengaturan.cta_gaya_visual = params.ctaGayaVisual;
-    cfgAktif.cta_gaya_visual = params.ctaGayaVisual;
+    cfgAktif.cta_gaya_visual = params.ctaGayaVisual as CtaGayaVisual;
+  }
+  if (
+    params.ctaPosisi === "auto" ||
+    params.ctaPosisi === "atas" ||
+    params.ctaPosisi === "tengah" ||
+    params.ctaPosisi === "bawah"
+  ) {
+    rencana.overlay!.cta_posisi = params.ctaPosisi as CtaPosisi;
+    rencana.pengaturan.cta_posisi = params.ctaPosisi;
+    cfgAktif.cta_posisi = params.ctaPosisi as CtaPosisi;
+  }
+  if (
+    params.ctaWarnaTema === "neutral_contrast" ||
+    params.ctaWarnaTema === "dark_glass" ||
+    params.ctaWarnaTema === "emerald_trust" ||
+    params.ctaWarnaTema === "coral_amber" ||
+    params.ctaWarnaTema === "gold_accent"
+  ) {
+    rencana.overlay!.cta_warna_tema = params.ctaWarnaTema as CtaWarnaTema;
+    rencana.pengaturan.cta_warna_tema = params.ctaWarnaTema;
+    cfgAktif.cta_warna_tema = params.ctaWarnaTema as CtaWarnaTema;
+  }
+  if (
+    params.ctaIkon === "auto" ||
+    params.ctaIkon === "bag" ||
+    params.ctaIkon === "link" ||
+    params.ctaIkon === "tag" ||
+    params.ctaIkon === "tap" ||
+    params.ctaIkon === "follow" ||
+    params.ctaIkon === "comment" ||
+    params.ctaIkon === "cart" ||
+    params.ctaIkon === "none"
+  ) {
+    rencana.overlay!.cta_ikon = params.ctaIkon as CtaIkon;
+    rencana.pengaturan.cta_ikon = params.ctaIkon;
+    cfgAktif.cta_ikon = params.ctaIkon as CtaIkon;
+  }
+  if (
+    params.ctaAnimasi === "shimmer_pop" ||
+    params.ctaAnimasi === "tap_pulse" ||
+    params.ctaAnimasi === "slide_arrow" ||
+    params.ctaAnimasi === "halo_pulse" ||
+    params.ctaAnimasi === "statis"
+  ) {
+    rencana.overlay!.cta_animasi = params.ctaAnimasi as CtaAnimasi;
+    rencana.pengaturan.cta_animasi = params.ctaAnimasi;
+    cfgAktif.cta_animasi = params.ctaAnimasi as CtaAnimasi;
+  }
+  if (
+    params.ctaSfxPreset === "whoosh_click" ||
+    params.ctaSfxPreset === "ting_pop" ||
+    params.ctaSfxPreset === "promo_sparkle" ||
+    params.ctaSfxPreset === "silent"
+  ) {
+    rencana.overlay!.cta_sfx_preset = params.ctaSfxPreset as CtaSfxPreset;
+    rencana.pengaturan.cta_sfx_preset = params.ctaSfxPreset;
+    cfgAktif.cta_sfx_preset = params.ctaSfxPreset as CtaSfxPreset;
   }
   if (params.hookAktif !== undefined && params.hookAktif !== null) {
     rencana.overlay!.hook_aktif = Boolean(params.hookAktif);
@@ -824,8 +936,16 @@ export function perbaruiOverlayRencana(
     (rencana.produk as any).strategi_hook = params.strategiHook;
     cfgAktif.strategi_hook = params.strategiHook;
   }
-  if (params.ctaJenis === "keranjang" || params.ctaJenis === "follow") {
-    rencana.overlay!.cta_jenis = params.ctaJenis;
+  if (
+    params.ctaJenis === "produk" ||
+    params.ctaJenis === "promo" ||
+    params.ctaJenis === "follow" ||
+    params.ctaJenis === "komentar" ||
+    params.ctaJenis === "keranjang"
+  ) {
+    rencana.overlay!.cta_jenis = params.ctaJenis as CtaJenis;
+    rencana.pengaturan.cta_jenis = params.ctaJenis;
+    cfgAktif.cta_jenis = params.ctaJenis as CtaJenis;
     rencana.overlay!.cta_sumber = "manual";
     rencana.overlay!.cta_posisi_kiri = params.ctaJenis === "keranjang";
   }
@@ -1361,7 +1481,8 @@ export async function rakitDariRencana(params: {
     const sfxAktif = cfg.sfx_aktif !== false;
     const { sfxAwal } = await buatSfx(folderProyek, FOLDER_UTAMA);
     const sfxTransAll = await kumpulkanSfxTransisi(folderProyek, FOLDER_UTAMA);
-    const { sfxKetik, sfxTing, sfxHookPop } = await siapkanSfxOverlay(folderProyek, FOLDER_UTAMA);
+    const { sfxKetik, sfxTing, sfxHookPop, sfxCtaWhoosh, sfxCtaClick, sfxCtaSparkle } =
+      await siapkanSfxOverlay(folderProyek, FOLDER_UTAMA);
 
     let bgmPath =
       cfg.bgm_aktif === false
@@ -1369,12 +1490,17 @@ export async function rakitDariRencana(params: {
         : bgmOverride || overlayInfo.bgm_file || cariBgm(folderProyek, cfg);
     if (bgmPath && !fs.existsSync(bgmPath)) bgmPath = null;
 
+    const ctaAssets = overlayInfo.cta_aktif
+      ? await renderCtaOverlayAssets({ overlayInfo, cfg, folderTemp })
+      : null;
+
     let assFilename: string | null = null;
     const hasProofAss = Boolean(
       overlayInfo.proof_callout_aktif && (overlayInfo.proof_callouts || []).length > 0
     );
     const hasCtaReasonAss = Boolean(
-      overlayInfo.cta_aktif &&
+      !ctaAssets &&
+        overlayInfo.cta_aktif &&
         overlayInfo.cta_alasan_aktif !== false &&
         overlayInfo.cta_alasan_text &&
         (overlayInfo.cta_gaya_visual || cfg.cta_gaya_visual) !== "pill_minimal"
@@ -1386,7 +1512,7 @@ export async function rakitDariRencana(params: {
       (overlayInfo.hook_aktif && overlayInfo.hook_text && cfg.hook_animasi_ketik)
     ) {
       const assPath = path.join(folderTemp, "subtitles.ass");
-      if (bangunFileAss(slots, cfg, assPath, overlayInfo)) {
+      if (bangunFileAss(slots, cfg, assPath, overlayInfo, Boolean(ctaAssets))) {
         assFilename = "subtitles.ass";
       }
     }
@@ -1396,7 +1522,15 @@ export async function rakitDariRencana(params: {
       sfxAktif && overlayInfo.hook_aktif && (overlayInfo.hook_ketik_timings || []).length
         ? overlayInfo.hook_ketik_timings.slice(0, 12)
         : [];
-    const ctaTingWaktu = sfxAktif && overlayInfo.cta_aktif ? Number(overlayInfo.cta_mulai || 0) : null;
+    const ctaSfxPreset = overlayInfo.cta_sfx_preset || cfg.cta_sfx_preset || "whoosh_click";
+    const ctaTingWaktu =
+      sfxAktif && overlayInfo.cta_aktif && ctaSfxPreset !== "silent"
+        ? Number(overlayInfo.cta_mulai || 0)
+        : null;
+    const ctaTapWaktu =
+      sfxAktif && overlayInfo.cta_aktif && ctaSfxPreset !== "silent"
+        ? Number(overlayInfo.cta_tap_timing ?? Number(overlayInfo.cta_mulai || 0) + 0.38)
+        : null;
 
     const cmd: string[] = [
       "-y",
@@ -1499,14 +1633,35 @@ export async function rakitDariRencana(params: {
         }
       }
 
-      if (ctaTingWaktu !== null && fs.existsSync(sfxTing)) {
-        const tingInp = nextInp++;
-        cmd.push("-i", path.resolve(sfxTing));
-        const msTing = Math.max(0, Math.round((ctaTingWaktu - 0.04) * 1000));
-        audioParts.push(
-          `[${tingInp}:a]aformat=sample_rates=44100:channel_layouts=stereo,volume=${cfg.volume_sfx_ting},adelay=${msTing}|${msTing}[d_ting]`
-        );
-        labelMix.push("[d_ting]");
+      if (ctaTingWaktu !== null) {
+        const entrySfx =
+          ctaSfxPreset === "promo_sparkle"
+            ? { file: sfxCtaSparkle, vol: Math.min(0.45, cfg.volume_sfx_ting * 1.05), lead: 0.05 }
+            : ctaSfxPreset === "ting_pop"
+              ? { file: sfxTing, vol: cfg.volume_sfx_ting, lead: 0.04 }
+              : { file: sfxCtaWhoosh, vol: Math.min(0.48, cfg.volume_sfx_ting * 1.12), lead: 0.08 };
+        if (fs.existsSync(entrySfx.file)) {
+          const ctaEntryInp = nextInp++;
+          cmd.push("-i", path.resolve(entrySfx.file));
+          const msEntry = Math.max(0, Math.round((ctaTingWaktu - entrySfx.lead) * 1000));
+          audioParts.push(
+            `[${ctaEntryInp}:a]aformat=sample_rates=44100:channel_layouts=stereo,volume=${entrySfx.vol.toFixed(3)},adelay=${msEntry}|${msEntry}[d_cta_in]`
+          );
+          labelMix.push("[d_cta_in]");
+        }
+        if (ctaTapWaktu !== null && fs.existsSync(sfxCtaClick)) {
+          const ctaTapInp = nextInp++;
+          cmd.push("-i", path.resolve(sfxCtaClick));
+          const msTap = Math.max(0, Math.round(ctaTapWaktu * 1000));
+          const volTap =
+            ctaSfxPreset === "whoosh_click"
+              ? Math.min(0.42, cfg.volume_sfx_ting * 0.96)
+              : Math.min(0.35, cfg.volume_sfx_ting * 0.78);
+          audioParts.push(
+            `[${ctaTapInp}:a]aformat=sample_rates=44100:channel_layouts=stereo,volume=${volTap.toFixed(3)},adelay=${msTap}|${msTap}[d_cta_tap]`
+          );
+          labelMix.push("[d_cta_tap]");
+        }
       }
     }
 
@@ -1522,8 +1677,16 @@ export async function rakitDariRencana(params: {
       const fadeOutCap = overlayInfo.cta_aktif ? 0.45 : cfg.bgm_fade_out;
       const fadeOut = Math.min(fadeOutCap, cfg.bgm_fade_out, durTotalVideo * 0.35);
       const stOut = Math.max(0, durTotalVideo - fadeOut);
+      let preCtaDip = "";
+      if (overlayInfo.cta_aktif) {
+        const dipStart = Math.max(0, Number(overlayInfo.cta_mulai || 0) - 0.18);
+        const dipEnd = Math.min(durTotalVideo, Number(overlayInfo.cta_mulai || 0) + 0.08);
+        if (dipEnd > dipStart + 0.05 && dipStart > 0.2) {
+          preCtaDip = `,volume=0.55:enable='between(t,${dipStart.toFixed(3)},${dipEnd.toFixed(3)})'`;
+        }
+      }
       audioParts.push(
-        `[${bgmInp}:a]aformat=sample_rates=44100:channel_layouts=stereo,atrim=0:${durTotalVideo.toFixed(3)},asetpts=PTS-STARTPTS,volume=${cfg.bgm_volume},afade=t=in:st=0:d=${fadeIn.toFixed(3)},afade=t=out:st=${stOut.toFixed(3)}:d=${fadeOut.toFixed(3)}[bgm_prep]`
+        `[${bgmInp}:a]aformat=sample_rates=44100:channel_layouts=stereo,atrim=0:${durTotalVideo.toFixed(3)},asetpts=PTS-STARTPTS,volume=${cfg.bgm_volume}${preCtaDip},afade=t=in:st=0:d=${fadeIn.toFixed(3)},afade=t=out:st=${stOut.toFixed(3)}:d=${fadeOut.toFixed(3)}[bgm_prep]`
       );
       audioParts.push(
         "[bgm_prep][voice_sc]sidechaincompress=threshold=0.018:ratio=6:attack=25:release=280:makeup=1[bgm_duck]"
@@ -1551,12 +1714,32 @@ export async function rakitDariRencana(params: {
       }
     }
 
+    let ctaCardInpIdx: number | null = null;
+    let ctaShimmerInpIdx: number | null = null;
+    let ctaCursorInpIdx: number | null = null;
+    if (ctaAssets) {
+      ctaCardInpIdx = nextInp++;
+      cmd.push("-loop", "1", "-t", durTotalVideo.toFixed(3), "-i", ctaAssets.cardPngPath);
+      if (ctaAssets.shimmerPngPath) {
+        ctaShimmerInpIdx = nextInp++;
+        cmd.push("-loop", "1", "-t", durTotalVideo.toFixed(3), "-i", ctaAssets.shimmerPngPath);
+      }
+      if (ctaAssets.cursorPngPath) {
+        ctaCursorInpIdx = nextInp++;
+        cmd.push("-loop", "1", "-t", durTotalVideo.toFixed(3), "-i", ctaAssets.cursorPngPath);
+      }
+    }
+
     const filterAudio = `${mixPrefix},${loudnormStage},alimiter=limit=0.95[aout]`;
 
     const { filterChain: overlayVf, outputLabel: vOutLbl } = bangunFilterOverlayVideo({
       overlayInfo,
       assFilename,
       cfg,
+      ctaAssets,
+      ctaCardInpIdx,
+      ctaShimmerInpIdx,
+      ctaCursorInpIdx,
     });
 
     if (overlayVf && vOutLbl) {

@@ -64,14 +64,35 @@ const createCampaignSchema = z.object({
   title: z.string().trim().min(1, "Nama Project tidak boleh kosong."),
   nama_produk: z.string().optional(),
   preset: z.string().optional(),
-  platform_target: z.enum(["tiktok", "shopee", "reels", "shorts"]).optional(),
+  platform_target: z.enum(["universal", "tiktok", "shopee", "reels", "shorts"]).optional(),
   mode_bingkai: z.enum(["crop", "blur"]).optional(),
   hook_text_default: z.string().optional(),
   hook_warna_tekanan: z.enum(["kuning", "merah"]).optional(),
   cta_text_default: z.string().optional(),
   cta_alasan_default: z.string().optional(),
-  cta_jenis: z.enum(["keranjang", "follow"]).optional(),
-  cta_gaya_visual: z.enum(["dual_card", "pill_minimal"]).optional(),
+  cta_jenis: z.enum(["produk", "promo", "follow", "komentar", "keranjang"]).optional(),
+  cta_gaya_visual: z
+    .enum([
+      "floating_pill",
+      "dual_card",
+      "center_spotlight",
+      "glass_banner",
+      "promo_ribbon",
+      "cursor_tap",
+      "pill_minimal",
+    ])
+    .optional(),
+  cta_posisi: z.enum(["auto", "atas", "tengah", "bawah"]).optional(),
+  cta_warna_tema: z
+    .enum(["neutral_contrast", "dark_glass", "emerald_trust", "coral_amber", "gold_accent"])
+    .optional(),
+  cta_ikon: z
+    .enum(["auto", "bag", "link", "tag", "tap", "follow", "comment", "cart", "none"])
+    .optional(),
+  cta_animasi: z
+    .enum(["shimmer_pop", "tap_pulse", "slide_arrow", "halo_pulse", "statis"])
+    .optional(),
+  cta_sfx_preset: z.enum(["whoosh_click", "ting_pop", "promo_sparkle", "silent"]).optional(),
   variasi_strategi_cta: z.boolean().optional(),
   subtitle_aktif: z.boolean().optional(),
   progress_bar_aktif: z.boolean().optional(),

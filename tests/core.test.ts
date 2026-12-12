@@ -4,14 +4,18 @@ import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import { buatKonfigurasiDefault } from "../src/config.js";
+import { renderCtaOverlayAssets, resolveCtaPositionCoords } from "../src/cta_renderer.js";
 import {
   daftarKandidatSlot,
   kunciSlot,
+  perbaruiOverlayRencana,
+  rakitDariRencana,
   rehitungTimelineSlot,
   validasiSinkronDanAlur,
 } from "../src/edl.js";
+import { jalankanPerintah, siapkanSfxOverlay } from "../src/ffmpeg.js";
 import { ekstrakKataVisualNarasi, selaraskanKlausaKeJeda } from "../src/narration.js";
-import { buatHookText } from "../src/overlay.js";
+import { buatHookText, hitungRencanaOverlay } from "../src/overlay.js";
 import {
   autoPairVideos,
   commitPreparedUploadToBankBahan,
@@ -326,3 +330,359 @@ describe("Studio Manager duplicate prevention & auto-pair", () => {
     assert.equal(paired.created[0].has_detail, true);
   });
 });
+
+describe("Universal multi-style & multi-position CTA system", () => {
+  it("defaults to platform-neutral CTA, syncs tap timing to VO CTA verbs, and supports cross-platform audit", () => {
+    const cfg = buatKonfigurasiDefault();
+    assert.equal(cfg.platform_target, "universal");
+    assert.equal(cfg.cta_gaya_visual, "floating_pill");
+    assert.equal(cfg.cta_posisi, "auto");
+    assert.equal(cfg.cta_warna_tema, "neutral_contrast");
+    assert.equal(cfg.cta_sfx_preset, "whoosh_click");
+
+    const slots = [
+      {
+        indeks: 0,
+        mulai: 0,
+        akhir: 2.5,
+        durasi: 2.5,
+        peran_alur: "Hook",
+        teks_asli: "Jangan salah pilih bahan!",
+        kata: [
+          { kata: "Jangan", mulai: 0, akhir: 0.4 },
+          { kata: "salah", mulai: 0.4, akhir: 0.8 },
+          { kata: "pilih", mulai: 0.8, akhir: 1.2 },
+          { kata: "bahan!", mulai: 1.2, akhir: 1.8 },
+        ],
+      },
+      {
+        indeks: 1,
+        mulai: 2.5,
+        akhir: 5.5,
+        durasi: 3.0,
+        peran_alur: "CTA",
+        teks_asli: "Yuk klik tautannya mumpung promo!",
+        kata: [
+          { kata: "Yuk", mulai: 2.5, akhir: 2.8 },
+          { kata: "klik", mulai: 2.85, akhir: 3.3 },
+          { kata: "tautannya", mulai: 3.35, akhir: 4.1 },
+          { kata: "mumpung", mulai: 4.15, akhir: 4.7 },
+          { kata: "promo!", mulai: 4.75, akhir: 5.3 },
+        ],
+      },
+    ];
+
+    const ov = hitungRencanaOverlay({ nama_produk: "Jaket Parasut" }, slots, 5.5, cfg);
+    assert.equal(ov.cta_jenis, "promo");
+    assert.equal(ov.cta_gaya_visual, "floating_pill");
+    assert.equal(ov.cta_posisi, "auto");
+    assert.ok(ov.cta_instruksi_text?.includes("PROMO"));
+    assert.ok(ov.cta_tap_timing && Math.abs(ov.cta_tap_timing - 2.89) < 0.01);
+
+    // Universal platform accepts neutral CTA without single-platform 'keranjang' warning
+    const rencanaNeutral: Rencana = {
+      versi_skema: 1,
+      proyek: "cta_neutral_check",
+      dibuat_pada: new Date().toISOString(),
+      algoritma: "test",
+      audio: "/tmp/vo.wav",
+      durasi_audio: 5.5,
+      produk: {
+        nama_produk: "Jaket Parasut",
+        kategori_produk: "Fashion",
+        daftar_bukti: [],
+        hook_text: ov.hook_text,
+        cta_text: ov.cta_text,
+        preset: "umum",
+        hook_varian: [],
+      },
+      pengaturan: { platform_target: "universal", fps: 30 },
+      ringkasan: {},
+      video_sumber: [{ id: 0, file: "a.mp4", path: "/tmp/a.mp4", durasi: 10 }],
+      slot: slots.map((s, idx) => ({
+        ...s,
+        teks_terjemahan: s.teks_asli,
+        padat: false,
+        kepadatan_kata: 2,
+        video_id: 0,
+        video_file: "a.mp4",
+        video_path: "/tmp/a.mp4",
+        sumber_mulai: idx * 2,
+        sumber_durasi: s.durasi,
+        faktor_slowmo: 1,
+        arah_zoom: "in",
+        kekuatan_zoom: 1.04,
+        level: 1,
+        unit: idx + 1,
+        bin: idx,
+        frame_tengah: idx * 2 + 1,
+        jenis_bidikan: "medium",
+        isi_utama: "produk",
+        kategori_bukti_klip: [],
+        skor: {},
+        alasan: "test",
+        metode_peran: "manual",
+        label_bukti: [],
+        kandidat_alternatif: [],
+        overlay: { hook_text: null, cta_text: idx === 1 ? ov.cta_text : null, subtitle: s.teks_asli },
+        terkunci: false,
+      })),
+      overlay: ov,
+    };
+
+    const valUniversal = validasiSinkronDanAlur(rencanaNeutral);
+    assert.equal(valUniversal.sinkron, true);
+    assert.equal(
+      (valUniversal.cta_audit?.catatan || []).some((c) => c.toLowerCase().includes("kurang cocok")),
+      false
+    );
+
+    // Targeting IG Reels with 'keranjang' triggers platform compatibility warning
+    rencanaNeutral.pengaturan.platform_target = "reels";
+    rencanaNeutral.overlay!.cta_jenis = "keranjang";
+    rencanaNeutral.overlay!.cta_instruksi_text = "CEK KERANJANG SEKARANG";
+    const valReels = validasiSinkronDanAlur(rencanaNeutral);
+    assert.equal(
+      (valReels.cta_audit?.catatan || []).some((c) => c.toLowerCase().includes("kurang cocok")),
+      true
+    );
+  });
+
+  it("places CTA across atas, tengah, bawah and avoids subtitle collision in auto mode", () => {
+    const autoUniversal = resolveCtaPositionCoords({
+      posisi: "auto",
+      gaya: "floating_pill",
+      platform: "universal",
+      subAktif: true,
+      subPosisi: "bawah",
+      frameW: 1080,
+      frameH: 1920,
+      cardW: 840,
+      cardH: 164,
+    });
+    assert.equal(autoUniversal.resolvedPos, "atas");
+    assert.ok(autoUniversal.y >= 170 && autoUniversal.y <= 350);
+
+    const centerSpot = resolveCtaPositionCoords({
+      posisi: "auto",
+      gaya: "center_spotlight",
+      platform: "tiktok",
+      subAktif: true,
+      subPosisi: "standar",
+      frameW: 1080,
+      frameH: 1920,
+      cardW: 860,
+      cardH: 310,
+    });
+    assert.equal(centerSpot.resolvedPos, "tengah");
+    assert.ok(centerSpot.y > 600 && centerSpot.y < 1000);
+
+    const bottomExplicit = resolveCtaPositionCoords({
+      posisi: "bawah",
+      gaya: "glass_banner",
+      platform: "universal",
+      subAktif: false,
+      subPosisi: "standar",
+      frameW: 1080,
+      frameH: 1920,
+      cardW: 900,
+      cardH: 168,
+    });
+    assert.equal(bottomExplicit.resolvedPos, "bawah");
+    assert.ok(bottomExplicit.y >= 1200 && bottomExplicit.y <= 1920 - 175 - 168);
+  });
+
+  it("rasterizes multi-style CTA PNG overlays, generates SFX assets, and renders complete video via FFmpeg", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "clipcut_cta_render_"));
+    try {
+      const cfg = buatKonfigurasiDefault();
+      cfg.lebar = 360;
+      cfg.tinggi = 640;
+      cfg.fps = 15;
+      cfg.gunakan_cache = false;
+      cfg.cta_gaya_visual = "cursor_tap";
+      cfg.cta_posisi = "atas";
+      cfg.cta_warna_tema = "emerald_trust";
+      cfg.cta_animasi = "shimmer_pop";
+      cfg.cta_sfx_preset = "promo_sparkle";
+
+      const vidPath = path.join(tmpDir, "clip.mp4");
+      const voPath = path.join(tmpDir, "vo.wav");
+      await jalankanPerintah("ffmpeg", [
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        "color=c=0x1e293b:s=360x640:d=5:r=15",
+        "-c:v",
+        "libx264",
+        "-pix_fmt",
+        "yuv420p",
+        vidPath,
+      ]);
+      await jalankanPerintah("ffmpeg", [
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=440:duration=4.2",
+        "-ar",
+        "44100",
+        "-ac",
+        "2",
+        voPath,
+      ]);
+
+      const projDir = path.join(tmpDir, "proj");
+      const outPath = path.join(tmpDir, "final_cta.mp4");
+      fs.mkdirSync(projDir, { recursive: true });
+
+      const sfx = await siapkanSfxOverlay(projDir, tmpDir);
+      assert.ok(fs.existsSync(sfx.sfxCtaWhoosh));
+      assert.ok(fs.existsSync(sfx.sfxCtaClick));
+      assert.ok(fs.existsSync(sfx.sfxCtaSparkle));
+
+      const slots = [
+        {
+          indeks: 0,
+          mulai: 0,
+          akhir: 2.0,
+          durasi: 2.0,
+          teks_asli: "Produk ini bantu kerja lebih cepat.",
+          teks_terjemahan: "Produk ini bantu kerja lebih cepat.",
+          padat: false,
+          kepadatan_kata: 3,
+          kata: [
+            { kata: "Produk", mulai: 0.1, akhir: 0.5 },
+            { kata: "lebih", mulai: 0.6, akhir: 1.0 },
+            { kata: "cepat", mulai: 1.1, akhir: 1.8 },
+          ],
+          video_id: 0,
+          video_file: "clip.mp4",
+          video_path: vidPath,
+          sumber_mulai: 0,
+          sumber_durasi: 2.0,
+          faktor_slowmo: 1,
+          arah_zoom: "in",
+          kekuatan_zoom: 1.03,
+          level: 1,
+          unit: 1,
+          bin: 0,
+          frame_tengah: 1,
+          jenis_bidikan: "medium",
+          isi_utama: "produk",
+          kategori_bukti_klip: [],
+          skor: {},
+          alasan: "Hook",
+          peran_alur: "Hook",
+          metode_peran: "manual",
+          label_bukti: [],
+          kandidat_alternatif: [],
+          overlay: { hook_text: "KERJA LEBIH CEPAT!", cta_text: null, subtitle: "Produk ini bantu kerja lebih cepat." },
+          terkunci: false,
+        },
+        {
+          indeks: 1,
+          mulai: 2.0,
+          akhir: 4.2,
+          durasi: 2.2,
+          teks_asli: "Klik tautan produknya sekarang!",
+          teks_terjemahan: "Klik tautan produknya sekarang!",
+          padat: false,
+          kepadatan_kata: 3,
+          kata: [
+            { kata: "Klik", mulai: 2.1, akhir: 2.5 },
+            { kata: "tautan", mulai: 2.55, akhir: 3.1 },
+            { kata: "sekarang!", mulai: 3.15, akhir: 4.0 },
+          ],
+          video_id: 0,
+          video_file: "clip.mp4",
+          video_path: vidPath,
+          sumber_mulai: 2.0,
+          sumber_durasi: 2.2,
+          faktor_slowmo: 1,
+          arah_zoom: "out",
+          kekuatan_zoom: 1.03,
+          level: 1,
+          unit: 2,
+          bin: 1,
+          frame_tengah: 3,
+          jenis_bidikan: "closeup",
+          isi_utama: "cta",
+          kategori_bukti_klip: [],
+          skor: {},
+          alasan: "CTA",
+          peran_alur: "CTA",
+          metode_peran: "manual",
+          label_bukti: [],
+          kandidat_alternatif: [],
+          overlay: { hook_text: null, cta_text: "Klik tautan produknya sekarang!", subtitle: "Klik tautan produknya sekarang!" },
+          terkunci: false,
+        },
+      ];
+
+      const rencana: Rencana = {
+        versi_skema: 1,
+        proyek: "cta_smoke",
+        dibuat_pada: new Date().toISOString(),
+        algoritma: "test",
+        audio: voPath,
+        durasi_audio: 4.2,
+        produk: {
+          nama_produk: "Tripod Ringkas",
+          kategori_produk: "Gadget",
+          daftar_bukti: [],
+          hook_text: "KERJA LEBIH CEPAT!",
+          cta_text: "Klik tautan produknya sekarang!",
+          preset: "umum",
+          hook_varian: [],
+        },
+        pengaturan: { ...cfg },
+        ringkasan: {},
+        video_sumber: [{ id: 0, file: "clip.mp4", path: vidPath, durasi: 5.0 }],
+        slot: slots,
+      };
+      rehitungTimelineSlot(rencana, cfg);
+      perbaruiOverlayRencana(
+        rencana,
+        {
+          ctaGayaVisual: "cursor_tap",
+          ctaPosisi: "atas",
+          ctaWarnaTema: "emerald_trust",
+          ctaIkon: "tap",
+          ctaAnimasi: "shimmer_pop",
+          ctaSfxPreset: "promo_sparkle",
+          ctaJenis: "promo",
+          ctaAlasan: "STOK PROMO TERBATAS",
+        },
+        cfg
+      );
+
+      const assetsDir = path.join(tmpDir, "assets_check");
+      fs.mkdirSync(assetsDir, { recursive: true });
+      const ctaAssets = await renderCtaOverlayAssets({
+        overlayInfo: rencana.overlay!,
+        cfg,
+        folderTemp: assetsDir,
+      });
+      assert.ok(ctaAssets);
+      assert.ok(fs.existsSync(ctaAssets.cardPngPath));
+      assert.ok(ctaAssets.shimmerPngPath && fs.existsSync(ctaAssets.shimmerPngPath));
+      assert.ok(ctaAssets.cursorPngPath && fs.existsSync(ctaAssets.cursorPngPath));
+      assert.equal(ctaAssets.resolvedPos, "atas");
+
+      const res = await rakitDariRencana({
+        rencana,
+        folderProyek: projDir,
+        cfg,
+        output: outPath,
+      });
+      assert.equal(res.outputPath, path.resolve(outPath));
+      assert.ok(fs.existsSync(outPath));
+      assert.ok(fs.statSync(outPath).size > 5000);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});
+

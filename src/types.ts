@@ -16,7 +16,37 @@ export type StrategiCta =
   | "jaminan_kualitas"
   | "sosial_follow";
 
+export type PlatformTarget = "universal" | "tiktok" | "shopee" | "reels" | "shorts";
+export type CtaJenis = "produk" | "promo" | "follow" | "komentar" | "keranjang";
+export type CtaGayaVisual =
+  | "floating_pill"
+  | "dual_card"
+  | "center_spotlight"
+  | "glass_banner"
+  | "promo_ribbon"
+  | "cursor_tap"
+  | "pill_minimal";
+export type CtaPosisi = "auto" | "atas" | "tengah" | "bawah";
+export type CtaWarnaTema =
+  | "neutral_contrast"
+  | "dark_glass"
+  | "emerald_trust"
+  | "coral_amber"
+  | "gold_accent";
+export type CtaIkon = "auto" | "bag" | "link" | "tag" | "tap" | "follow" | "comment" | "cart" | "none";
+export type CtaAnimasi = "shimmer_pop" | "tap_pulse" | "slide_arrow" | "halo_pulse" | "statis";
+export type CtaSfxPreset = "whoosh_click" | "ting_pop" | "promo_sparkle" | "silent";
+
 export type RitmeEditing = "santai" | "standar" | "cepat";
+export type EditStylePreset =
+  | "custom"
+  | "flash_promo"
+  | "review_jujur"
+  | "problem_solusi"
+  | "ugc_natural"
+  | "estetik_premium";
+export type ColorLookPreset = "natural_crisp" | "clean_bright" | "warm_cozy" | "vivid_promo";
+export type TransisiGaya = "none" | "key_flash" | "soft_dissolve";
 export type SubtitleUkuranPreset = "kecil" | "sedang" | "besar";
 export type SubtitlePosisi = "bawah" | "standar" | "agak_atas";
 export type FontGaya = "tebal_modern" | "rounded" | "minimalis";
@@ -96,7 +126,13 @@ export interface KonfigurasiData {
   strategi_cta: StrategiCta;
   cta_alasan_aktif: boolean;
   cta_alasan_default: string;
-  cta_gaya_visual: "dual_card" | "pill_minimal";
+  cta_jenis?: CtaJenis;
+  cta_gaya_visual: CtaGayaVisual;
+  cta_posisi: CtaPosisi;
+  cta_warna_tema: CtaWarnaTema;
+  cta_ikon: CtaIkon;
+  cta_animasi: CtaAnimasi;
+  cta_sfx_preset: CtaSfxPreset;
   subtitle_aktif: boolean;
   subtitle_margin_bawah: number;
   subtitle_ukuran_font: number;
@@ -136,7 +172,7 @@ export interface KonfigurasiData {
   warna_konsisten: boolean;
   beat_sync_bgm: boolean;
   bgm_auto_energy_start: boolean;
-  platform_target: "tiktok" | "shopee" | "reels" | "shorts";
+  platform_target: PlatformTarget;
   retention_micro_cuts: boolean;
   retention_progress_bar: boolean;
   retention_proof_callout: boolean;
@@ -152,6 +188,13 @@ export interface KonfigurasiData {
   watermark_opasitas: number;
   render_quality_preset: RenderQualityPreset;
   output_naming_format: OutputNamingFormat;
+  gaya_edit: EditStylePreset;
+  profil_warna: ColorLookPreset;
+  transisi_gaya: TransisiGaya;
+  efek_vignette: boolean;
+  promo_badge_text: string;
+  variasi_anti_duplikat: boolean;
+  anti_duplikat_seed?: string;
 }
 
 export interface InfoProyek {
@@ -268,15 +311,21 @@ export interface OverlayInfo {
   cta_aktif: boolean;
   cta_text: string;
   cta_sumber: string;
-  cta_jenis: "keranjang" | "follow";
+  cta_jenis: CtaJenis;
   cta_posisi_kiri: boolean;
+  cta_posisi?: CtaPosisi;
   cta_mulai: number;
   cta_akhir: number;
   cta_alasan_aktif?: boolean;
   cta_alasan_text?: string;
   cta_instruksi_text?: string;
   strategi_cta?: StrategiCta;
-  cta_gaya_visual?: "dual_card" | "pill_minimal";
+  cta_gaya_visual?: CtaGayaVisual;
+  cta_warna_tema?: CtaWarnaTema;
+  cta_ikon?: CtaIkon;
+  cta_animasi?: CtaAnimasi;
+  cta_sfx_preset?: CtaSfxPreset;
+  cta_tap_timing?: number;
   outro_detik: number;
   durasi_video_total: number;
   subtitle_aktif: boolean;
@@ -291,6 +340,13 @@ export interface OverlayInfo {
   watermark_text?: string;
   watermark_posisi?: WatermarkPosisi;
   watermark_opasitas?: number;
+  gaya_edit?: EditStylePreset;
+  profil_warna?: ColorLookPreset;
+  transisi_gaya?: TransisiGaya;
+  efek_vignette?: boolean;
+  vo_mastering?: boolean;
+  promo_badge_text?: string;
+  variasi_anti_duplikat?: boolean;
 }
 
 export interface Rencana {
@@ -455,6 +511,10 @@ export interface VideoUnitMeta {
   notes?: string;
   strategi_hook?: StrategiHook;
   strategi_cta?: StrategiCta;
+  variant_of?: string | null;
+  is_variant?: boolean;
+  hook_text_override?: string | null;
+  anti_duplikat_seed?: string | null;
 }
 
 export interface VideoUnitSummary extends VideoUnitMeta {
@@ -478,15 +538,20 @@ export interface CampaignConfig {
   title: string;
   nama_produk: string;
   preset: string;
-  platform_target: "tiktok" | "shopee" | "reels" | "shorts";
+  platform_target: PlatformTarget;
   mode_bingkai: "crop" | "blur";
   hook_text_default: string;
   hook_warna_tekanan: "kuning" | "merah";
   cta_text_default: string;
-  cta_jenis: "keranjang" | "follow";
+  cta_jenis: CtaJenis;
   cta_alasan_default?: string;
   variasi_strategi_cta?: boolean;
-  cta_gaya_visual?: "dual_card" | "pill_minimal";
+  cta_gaya_visual?: CtaGayaVisual;
+  cta_posisi?: CtaPosisi;
+  cta_warna_tema?: CtaWarnaTema;
+  cta_ikon?: CtaIkon;
+  cta_animasi?: CtaAnimasi;
+  cta_sfx_preset?: CtaSfxPreset;
   subtitle_aktif: boolean;
   larang_pakai_ulang_ketat: boolean;
   variasi_strategi_hook?: boolean;
@@ -510,6 +575,13 @@ export interface CampaignConfig {
   autopair_min_detail?: number;
   autopair_min_demo?: number;
   autopair_rasio_durasi?: number;
+  gaya_edit?: EditStylePreset;
+  profil_warna?: ColorLookPreset;
+  transisi_gaya?: TransisiGaya;
+  efek_vignette?: boolean;
+  vo_mastering?: boolean;
+  promo_badge_text?: string;
+  variasi_anti_duplikat?: boolean;
   smart_classifier_hints?: SmartClassifierHints;
   order: number;
   archived?: boolean;

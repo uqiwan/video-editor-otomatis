@@ -22,10 +22,18 @@ import type {
   AssetBucket,
   CampaignConfig,
   CampaignSummary,
+  CtaAnimasi,
+  CtaGayaVisual,
+  CtaIkon,
+  CtaJenis,
+  CtaPosisi,
+  CtaSfxPreset,
+  CtaWarnaTema,
   FontGaya,
   LedgerEntry,
   MediaRole,
   OutputNamingFormat,
+  PlatformTarget,
   ProjectLedger,
   ProjectTemplate,
   Rencana,
@@ -660,8 +668,8 @@ function writeVideoProyekJson(
 
   const isFollowDefault =
     campCfg.cta_jenis === "follow" ||
-    campCfg.platform_target === "reels" ||
-    campCfg.platform_target === "shorts";
+    (!campCfg.cta_jenis &&
+      (campCfg.platform_target === "reels" || campCfg.platform_target === "shorts"));
   const strategiCtaVideo: StrategiCta =
     meta.strategi_cta ||
     (isFollowDefault
@@ -707,16 +715,21 @@ function writeVideoProyekJson(
     larang_pakai_ulang_ketat: campCfg.larang_pakai_ulang_ketat !== false,
     media_roles: mediaRoles,
     pengaturan: {
-      platform_target: campCfg.platform_target || "tiktok",
+      platform_target: campCfg.platform_target || "universal",
       mode_bingkai: campCfg.mode_bingkai || "crop",
       hook_warna_tekanan: campCfg.hook_warna_tekanan || "kuning",
       hook_gaya_teks: campCfg.hook_gaya_teks || "box_kontras",
       hook_animasi_mode: campCfg.hook_animasi_mode || "instant_pop",
       strategi_hook: strategiVideo,
       strategi_cta: strategiCtaVideo,
-      cta_jenis: campCfg.cta_jenis || "keranjang",
+      cta_jenis: campCfg.cta_jenis || "produk",
       cta_alasan_default: campCfg.cta_alasan_default || "",
-      cta_gaya_visual: campCfg.cta_gaya_visual || "dual_card",
+      cta_gaya_visual: campCfg.cta_gaya_visual || "floating_pill",
+      cta_posisi: campCfg.cta_posisi || "auto",
+      cta_warna_tema: campCfg.cta_warna_tema || "neutral_contrast",
+      cta_ikon: campCfg.cta_ikon || "auto",
+      cta_animasi: campCfg.cta_animasi || "shimmer_pop",
+      cta_sfx_preset: campCfg.cta_sfx_preset || "whoosh_click",
       subtitle_aktif: campCfg.subtitle_aktif !== false,
       subtitle_ukuran_font: subtitleUkuranFont,
       subtitle_posisi: subtitlePosisi,
@@ -744,14 +757,19 @@ export function createCampaign(
     title: string;
     nama_produk?: string;
     preset?: string;
-    platform_target?: "tiktok" | "shopee" | "reels" | "shorts";
+    platform_target?: PlatformTarget;
     mode_bingkai?: "crop" | "blur";
     hook_text_default?: string;
     hook_warna_tekanan?: "kuning" | "merah";
     cta_text_default?: string;
     cta_alasan_default?: string;
-    cta_jenis?: "keranjang" | "follow";
-    cta_gaya_visual?: "dual_card" | "pill_minimal";
+    cta_jenis?: CtaJenis;
+    cta_gaya_visual?: CtaGayaVisual;
+    cta_posisi?: CtaPosisi;
+    cta_warna_tema?: CtaWarnaTema;
+    cta_ikon?: CtaIkon;
+    cta_animasi?: CtaAnimasi;
+    cta_sfx_preset?: CtaSfxPreset;
     variasi_strategi_cta?: boolean;
     subtitle_aktif?: boolean;
     progress_bar_aktif?: boolean;
@@ -796,14 +814,19 @@ export function createCampaign(
     title,
     nama_produk: String(params.nama_produk || title).trim(),
     preset: String(params.preset || "umum").toLowerCase(),
-    platform_target: params.platform_target || "tiktok",
+    platform_target: params.platform_target || "universal",
     mode_bingkai: params.mode_bingkai || "crop",
     hook_text_default: String(params.hook_text_default || "").trim(),
     hook_warna_tekanan: params.hook_warna_tekanan || "kuning",
-    cta_text_default: String(params.cta_text_default || "Cek keranjang kiri bawah sekarang!").trim(),
+    cta_text_default: String(params.cta_text_default || "Cek produknya di tautan sekarang!").trim(),
     cta_alasan_default: String(params.cta_alasan_default || "").trim(),
-    cta_jenis: params.cta_jenis || "keranjang",
-    cta_gaya_visual: params.cta_gaya_visual || "dual_card",
+    cta_jenis: params.cta_jenis || "produk",
+    cta_gaya_visual: params.cta_gaya_visual || "floating_pill",
+    cta_posisi: params.cta_posisi || "auto",
+    cta_warna_tema: params.cta_warna_tema || "neutral_contrast",
+    cta_ikon: params.cta_ikon || "auto",
+    cta_animasi: params.cta_animasi || "shimmer_pop",
+    cta_sfx_preset: params.cta_sfx_preset || "whoosh_click",
     variasi_strategi_cta: params.variasi_strategi_cta !== false,
     subtitle_aktif: params.subtitle_aktif !== false,
     progress_bar_aktif: params.progress_bar_aktif !== false,
@@ -2408,14 +2431,19 @@ function templatesFilePath(wsRoot?: string | null): string {
 export function extractReusableTemplateSettings(cfg: Partial<CampaignConfig>): Partial<CampaignConfig> {
   return {
     preset: cfg.preset || "umum",
-    platform_target: cfg.platform_target || "tiktok",
+    platform_target: cfg.platform_target || "universal",
     mode_bingkai: cfg.mode_bingkai || "crop",
     hook_warna_tekanan: cfg.hook_warna_tekanan || "kuning",
-    cta_text_default: cfg.cta_text_default || "Cek keranjang kiri bawah sekarang!",
-    cta_jenis: cfg.cta_jenis || "keranjang",
+    cta_text_default: cfg.cta_text_default || "Cek produknya di tautan sekarang!",
+    cta_jenis: cfg.cta_jenis || "produk",
     cta_alasan_default: cfg.cta_alasan_default || "",
     variasi_strategi_cta: cfg.variasi_strategi_cta !== false,
-    cta_gaya_visual: cfg.cta_gaya_visual || "dual_card",
+    cta_gaya_visual: cfg.cta_gaya_visual || "floating_pill",
+    cta_posisi: cfg.cta_posisi || "auto",
+    cta_warna_tema: cfg.cta_warna_tema || "neutral_contrast",
+    cta_ikon: cfg.cta_ikon || "auto",
+    cta_animasi: cfg.cta_animasi || "shimmer_pop",
+    cta_sfx_preset: cfg.cta_sfx_preset || "whoosh_click",
     subtitle_aktif: cfg.subtitle_aktif !== false,
     variasi_strategi_hook: cfg.variasi_strategi_hook !== false,
     hook_gaya_teks: cfg.hook_gaya_teks || "box_kontras",

@@ -585,7 +585,14 @@ export async function kumpulkanSfxTransisi(
 export async function siapkanSfxOverlay(
   folderProyek: string,
   folderUtama = FOLDER_UTAMA
-): Promise<{ sfxKetik: string; sfxTing: string; sfxHookPop: string }> {
+): Promise<{
+  sfxKetik: string;
+  sfxTing: string;
+  sfxHookPop: string;
+  sfxCtaWhoosh: string;
+  sfxCtaClick: string;
+  sfxCtaSparkle: string;
+}> {
   const cari = (nama: string): string | null => {
     for (const loc of [folderProyek, FOLDER_SFX_DEFAULT, folderUtama]) {
       if (!loc) continue;
@@ -661,7 +668,72 @@ export async function siapkanSfxOverlay(
     ]);
   }
 
-  return { sfxKetik, sfxTing, sfxHookPop };
+  let sfxCtaWhoosh = cari("sfx_cta_whoosh.wav");
+  if (!sfxCtaWhoosh) {
+    sfxCtaWhoosh = path.join(targetDir, "sfx_cta_whoosh.wav");
+    await jalankanPerintah("ffmpeg", [
+      "-y",
+      "-f",
+      "lavfi",
+      "-i",
+      "anoisesrc=color=pink:duration=0.22:amplitude=0.9",
+      "-f",
+      "lavfi",
+      "-i",
+      "sine=frequency=680:duration=0.16",
+      "-filter_complex",
+      "[0:a]bandpass=f=1100:width_type=h:width=900,afade=t=in:d=0.05,afade=t=out:st=0.08:d=0.14,volume=0.95[w];[1:a]afade=t=in:d=0.015,afade=t=out:st=0.04:d=0.12,volume=0.32[s];[w][s]amix=inputs=2:duration=longest:normalize=0,aformat=sample_rates=44100:channel_layouts=stereo,alimiter=limit=0.92",
+      sfxCtaWhoosh,
+    ]);
+  }
+
+  let sfxCtaClick = cari("sfx_cta_click.wav");
+  if (!sfxCtaClick) {
+    sfxCtaClick = path.join(targetDir, "sfx_cta_click.wav");
+    await jalankanPerintah("ffmpeg", [
+      "-y",
+      "-f",
+      "lavfi",
+      "-i",
+      "sine=frequency=960:duration=0.055",
+      "-f",
+      "lavfi",
+      "-i",
+      "sine=frequency=2250:duration=0.04",
+      "-f",
+      "lavfi",
+      "-i",
+      "anoisesrc=color=white:duration=0.025:amplitude=0.7",
+      "-filter_complex",
+      "[0:a]afade=t=in:d=0.002,afade=t=out:st=0.008:d=0.047,volume=0.9[b1];[1:a]afade=t=in:d=0.001,afade=t=out:st=0.005:d=0.035,volume=0.6[b2];[2:a]highpass=f=2600,afade=t=out:st=0.003:d=0.022,volume=0.5[n];[b1][b2][n]amix=inputs=3:duration=longest:normalize=0,aformat=sample_rates=44100:channel_layouts=stereo,alimiter=limit=0.92",
+      sfxCtaClick,
+    ]);
+  }
+
+  let sfxCtaSparkle = cari("sfx_cta_sparkle.wav");
+  if (!sfxCtaSparkle) {
+    sfxCtaSparkle = path.join(targetDir, "sfx_cta_sparkle.wav");
+    await jalankanPerintah("ffmpeg", [
+      "-y",
+      "-f",
+      "lavfi",
+      "-i",
+      "sine=frequency=1318.5:duration=0.22",
+      "-f",
+      "lavfi",
+      "-i",
+      "sine=frequency=1567.98:duration=0.24",
+      "-f",
+      "lavfi",
+      "-i",
+      "sine=frequency=2093.0:duration=0.30",
+      "-filter_complex",
+      "[0:a]afade=t=in:d=0.005,afade=t=out:st=0.03:d=0.19,volume=0.6[c1];[1:a]afade=t=in:d=0.005,afade=t=out:st=0.03:d=0.21,adelay=55|55,volume=0.65[c2];[2:a]afade=t=in:d=0.005,afade=t=out:st=0.04:d=0.26,adelay=110|110,volume=0.72[c3];[c1][c2][c3]amix=inputs=3:duration=longest:normalize=0,aformat=sample_rates=44100:channel_layouts=stereo,alimiter=limit=0.92",
+      sfxCtaSparkle,
+    ]);
+  }
+
+  return { sfxKetik, sfxTing, sfxHookPop, sfxCtaWhoosh, sfxCtaClick, sfxCtaSparkle };
 }
 
 export function cariBgm(

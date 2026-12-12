@@ -3,44 +3,66 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  BarChart3,
+  Check,
   CheckCircle2,
   Clock,
   Download,
   FileAudio,
+  FileText,
   Film,
   Grid,
+  Layers,
+  Link2,
   Loader2,
   Lock,
   Maximize2,
+  MessageCircle,
+  Minus,
   MoreHorizontal,
+  MousePointerClick,
   Music,
   Pause,
   Play,
+  Plus,
   RefreshCw,
   Repeat,
   Save,
   ShieldCheck,
+  ShoppingBag,
+  ShoppingCart,
   SkipBack,
   SkipForward,
+  SlidersHorizontal,
   Sparkles,
+  Tag,
   Trash2,
+  Type,
   Unlock,
   Upload,
+  UserPlus,
   Volume2,
   VolumeX,
+  X,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
 import { api } from "../api";
 import type {
+  CtaAnimasi,
   CtaGaya,
+  CtaIkon,
   CtaJenis,
+  CtaPosisi,
+  CtaSfxPreset,
+  CtaWarnaTema,
   FontGaya,
   HookAnimasi,
   HookGaya,
   HookWarna,
   KandidatItem,
   ModeBingkai,
+  PlatformTarget,
   RencanaResponse,
   SlotRencana,
   SubtitlePosisi,
@@ -54,6 +76,7 @@ import {
   roleAccentClass,
   ScoreMeter,
   SegmentedControl,
+  StudioProcessAnimation,
   ToggleSwitch,
   VideoStatusBadge,
 } from "./UiPrimitives";
@@ -71,6 +94,162 @@ interface ManualEditorProps {
 type InspectorTab = "slot" | "hook_cta" | "style" | "audio";
 type BinTab = "media" | "script" | "audit";
 type CompactPanelTab = "inspector" | "media" | "script" | "audit";
+
+interface KandidatSwapCardProps {
+  k: KandidatItem;
+  proyekKey: string;
+  mediaRevision: number;
+  isPreviewing: boolean;
+  onTogglePreview: () => void;
+  onApply: () => void;
+}
+
+const KandidatSwapCard: React.FC<KandidatSwapCardProps> = ({
+  k,
+  proyekKey,
+  mediaRevision,
+  isPreviewing,
+  onTogglePreview,
+  onApply,
+}) => {
+  const vidRef = useRef<HTMLVideoElement | null>(null);
+  const [clipMuted, setClipMuted] = useState(true);
+  const scoreVal = typeof k.skor?.total === "number" ? k.skor.total : null;
+  const videoSrc = `/api/video?proyek=${encodeURIComponent(
+    proyekKey
+  )}&jenis=sumber&video_id=${k.video_id}&v=${mediaRevision}`;
+  const thumbSrc = `/api/thumb?proyek=${encodeURIComponent(
+    proyekKey
+  )}&video_id=${k.video_id}&t=${k.sumber_mulai}`;
+
+  return (
+    <div
+      className={`flex items-stretch gap-3 p-2.5 rounded-lg border transition-colors ${
+        isPreviewing
+          ? "border-indigo-500 bg-indigo-500/[0.06]"
+          : "border-[var(--cc-border)] bg-[var(--cc-elevated)]/25 hover:border-[var(--cc-border-strong)]"
+      }`}
+    >
+      <div className="relative w-16 aspect-[9/16] rounded-md overflow-hidden bg-slate-950 shrink-0 border border-white/10">
+        <button
+          type="button"
+          onClick={onTogglePreview}
+          title={isPreviewing ? "Hentikan pratinjau adegan" : "Putar pratinjau adegan"}
+          className="group relative w-full h-full block cursor-pointer"
+        >
+          {isPreviewing ? (
+            <video
+              ref={vidRef}
+              src={videoSrc}
+              muted={clipMuted}
+              playsInline
+              autoPlay
+              onLoadedMetadata={(e) => {
+                const v = e.currentTarget;
+                const start = Math.max(0, Number(k.sumber_mulai || 0));
+                const maxTarget = Math.max(0, (v.duration || 999) - 0.05);
+                v.currentTime = Math.min(start, maxTarget);
+                void v.play().catch(() => {});
+              }}
+              onTimeUpdate={(e) => {
+                const v = e.currentTarget;
+                const start = Math.max(0, Number(k.sumber_mulai || 0));
+                const end = start + Math.max(0.4, Number(k.sumber_durasi || 1.5));
+                if (v.currentTime >= end - 0.04) {
+                  v.currentTime = start;
+                }
+              }}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <img
+              src={thumbSrc}
+              alt={k.video_file}
+              loading="lazy"
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover"
+            />
+          )}
+
+          <span
+            className={`absolute inset-0 flex items-center justify-center transition-opacity ${
+              isPreviewing
+                ? "bg-black/10 opacity-0 group-hover:opacity-100"
+                : "bg-black/30 group-hover:bg-black/45"
+            }`}
+          >
+            <span className="w-7 h-7 rounded-full bg-black/70 border border-white/25 text-white flex items-center justify-center shadow">
+              {isPreviewing ? (
+                <Pause className="w-3.5 h-3.5 fill-current" />
+              ) : (
+                <Play className="w-3.5 h-3.5 ml-0.5 fill-current" />
+              )}
+            </span>
+          </span>
+        </button>
+
+        {isPreviewing && (
+          <button
+            type="button"
+            title={clipMuted ? "Nyalakan suara klip" : "Bisukan suara klip"}
+            onClick={(e) => {
+              e.stopPropagation();
+              setClipMuted((m) => !m);
+            }}
+            className="absolute top-1 right-1 w-5 h-5 rounded bg-black/70 text-white flex items-center justify-center cursor-pointer hover:bg-black"
+          >
+            {clipMuted ? (
+              <VolumeX className="w-2.5 h-2.5" />
+            ) : (
+              <Volume2 className="w-2.5 h-2.5" />
+            )}
+          </button>
+        )}
+      </div>
+
+      <div className="min-w-0 flex-1 flex flex-col justify-between gap-2">
+        <div className="space-y-1 min-w-0">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[12px] font-semibold truncate text-slate-900 dark:text-slate-100">
+              {k.video_file}
+            </span>
+            {scoreVal !== null && (
+              <span className="text-[11px] font-mono tabular font-semibold text-indigo-500 dark:text-indigo-400 shrink-0">
+                {(scoreVal * 100).toFixed(0)}
+              </span>
+            )}
+          </div>
+
+          <div className="text-[11px] font-mono tabular text-slate-500 dark:text-slate-400 truncate">
+            {k.sumber_mulai.toFixed(1)}s · {k.sumber_durasi.toFixed(1)}s
+            {k.kategori_media ? ` · ${k.kategori_media}` : ""}
+            {k.jenis_bidikan && k.jenis_bidikan !== "-" ? ` · ${k.jenis_bidikan}` : ""}
+          </div>
+
+          {k.alasan && (
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 leading-snug">
+              {k.alasan}
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center justify-between gap-2 pt-1">
+          <span className="text-[10.5px] text-slate-400">
+            {isPreviewing ? "Memutar pratinjau" : "Klik thumbnail untuk putar"}
+          </span>
+          <button
+            type="button"
+            onClick={onApply}
+            className="h-7 px-2.5 rounded-md border border-indigo-500/30 bg-indigo-500/14 hover:bg-indigo-500/22 text-indigo-700 dark:text-indigo-200 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+          >
+            <Check className="w-3 h-3" />
+            Terapkan
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 export const ManualEditor: React.FC<ManualEditorProps> = ({
   campaignId,
@@ -99,9 +278,11 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
   const [selectedSlotIdx, setSelectedSlotIdx] = useState(0);
 
   // Stage monitor & transport state
-  const [playerMode, setPlayerMode] = useState<"slot" | "full">("slot");
+  const [playerMode, setPlayerMode] = useState<"slot" | "full" | "raw">("slot");
+  const [rawMediaFile, setRawMediaFile] = useState<string | null>(null);
   const [fullSlotIdx, setFullSlotIdx] = useState(0);
   const [showSafeZone, setShowSafeZone] = useState(false);
+  const [safeZonePlatform, setSafeZonePlatform] = useState<PlatformTarget>("universal");
   const [mediaRevision, setMediaRevision] = useState(Date.now());
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
@@ -136,6 +317,7 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
     step: "",
     pct: 0,
   });
+  const [uploadingEditorMedia, setUploadingEditorMedia] = useState<string | null>(null);
 
   // Script & Overlay form state
   const [skripTeks, setSkripTeks] = useState("");
@@ -150,8 +332,13 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
   const [ctaText, setCtaText] = useState("");
   const [ctaAlasan, setCtaAlasan] = useState("");
   const [ctaAlasanAktif, setCtaAlasanAktif] = useState(true);
-  const [ctaJenis, setCtaJenis] = useState<CtaJenis>("keranjang");
-  const [ctaGaya, setCtaGaya] = useState<CtaGaya>("dual_card");
+  const [ctaJenis, setCtaJenis] = useState<CtaJenis>("produk");
+  const [ctaGaya, setCtaGaya] = useState<CtaGaya>("floating_pill");
+  const [ctaPosisi, setCtaPosisi] = useState<CtaPosisi>("auto");
+  const [ctaWarna, setCtaWarna] = useState<CtaWarnaTema>("neutral_contrast");
+  const [ctaIkon, setCtaIkon] = useState<CtaIkon>("auto");
+  const [ctaAnimasi, setCtaAnimasi] = useState<CtaAnimasi>("shimmer_pop");
+  const [ctaSfxPreset, setCtaSfxPreset] = useState<CtaSfxPreset>("whoosh_click");
   const [subAktif, setSubAktif] = useState(true);
   const [subFontSize, setSubFontSize] = useState(52);
   const [subPosisi, setSubPosisi] = useState<SubtitlePosisi>("standar");
@@ -172,6 +359,7 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
 
   // Modals: Swap Clip & Adjust Timing
   const [swapModalSlot, setSwapModalSlot] = useState<SlotRencana | null>(null);
+  const [previewKandidatKey, setPreviewKandidatKey] = useState<string | null>(null);
   const [kandidatAlternatif, setKandidatAlternatif] = useState<KandidatItem[]>([]);
   const [kandidatSemua, setKandidatSemua] = useState<KandidatItem[]>([]);
   const [kandidatTab, setKandidatTab] = useState<"rekomendasi" | "semua">("rekomendasi");
@@ -199,6 +387,11 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
       ctaAlasanAktif: boolean;
       ctaJenis: CtaJenis;
       ctaGaya: CtaGaya;
+      ctaPosisi: CtaPosisi;
+      ctaWarna: CtaWarnaTema;
+      ctaIkon: CtaIkon;
+      ctaAnimasi: CtaAnimasi;
+      ctaSfxPreset: CtaSfxPreset;
       subAktif: boolean;
       subFontSize: number;
       subPosisi: SubtitlePosisi;
@@ -229,6 +422,11 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
         ctaAlasanAktif,
         ctaJenis,
         ctaGaya,
+        ctaPosisi,
+        ctaWarna,
+        ctaIkon,
+        ctaAnimasi,
+        ctaSfxPreset,
         subAktif,
         subFontSize,
         subPosisi,
@@ -255,6 +453,11 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
       ctaAlasanAktif,
       ctaJenis,
       ctaGaya,
+      ctaPosisi,
+      ctaWarna,
+      ctaIkon,
+      ctaAnimasi,
+      ctaSfxPreset,
       subAktif,
       subFontSize,
       subPosisi,
@@ -300,8 +503,14 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
       const nCtaText = ov?.cta_text || "";
       const nCtaAlasan = ov?.cta_alasan_text || "";
       const nCtaAlasanAktif = ov ? ov.cta_alasan_aktif !== false : true;
-      const nCtaJenis = (ov?.cta_jenis || "keranjang") as CtaJenis;
-      const nCtaGaya = (ov?.cta_gaya_visual || "dual_card") as CtaGaya;
+      const nCtaJenis = (ov?.cta_jenis || peng.cta_jenis || "produk") as CtaJenis;
+      const nCtaGaya = (ov?.cta_gaya_visual || peng.cta_gaya_visual || "floating_pill") as CtaGaya;
+      const nCtaPosisi = (ov?.cta_posisi || peng.cta_posisi || "auto") as CtaPosisi;
+      const nCtaWarna = (ov?.cta_warna_tema || peng.cta_warna_tema || "neutral_contrast") as CtaWarnaTema;
+      const nCtaIkon = (ov?.cta_ikon || peng.cta_ikon || "auto") as CtaIkon;
+      const nCtaAnimasi = (ov?.cta_animasi || peng.cta_animasi || "shimmer_pop") as CtaAnimasi;
+      const nCtaSfxPreset = (ov?.cta_sfx_preset || peng.cta_sfx_preset || "whoosh_click") as CtaSfxPreset;
+      const nPlatformTarget = (peng.platform_target || "universal") as PlatformTarget;
       const nSubAktif = ov ? ov.subtitle_aktif !== false : true;
       const nSubFontSize = Number(ov?.subtitle_ukuran_font ?? peng.subtitle_ukuran_font ?? 52);
       const nSubPosisi = (ov?.subtitle_posisi || peng.subtitle_posisi || "standar") as SubtitlePosisi;
@@ -328,6 +537,12 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
       setCtaAlasanAktif(nCtaAlasanAktif);
       setCtaJenis(nCtaJenis);
       setCtaGaya(nCtaGaya);
+      setCtaPosisi(nCtaPosisi);
+      setCtaWarna(nCtaWarna);
+      setCtaIkon(nCtaIkon);
+      setCtaAnimasi(nCtaAnimasi);
+      setCtaSfxPreset(nCtaSfxPreset);
+      setSafeZonePlatform(nPlatformTarget);
       setSubAktif(nSubAktif);
       setSubFontSize(nSubFontSize);
       setSubPosisi(nSubPosisi);
@@ -354,6 +569,11 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
           ctaAlasanAktif: nCtaAlasanAktif,
           ctaJenis: nCtaJenis,
           ctaGaya: nCtaGaya,
+          ctaPosisi: nCtaPosisi,
+          ctaWarna: nCtaWarna,
+          ctaIkon: nCtaIkon,
+          ctaAnimasi: nCtaAnimasi,
+          ctaSfxPreset: nCtaSfxPreset,
           subAktif: nSubAktif,
           subFontSize: nSubFontSize,
           subPosisi: nSubPosisi,
@@ -382,6 +602,8 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
   useEffect(() => {
     setSelectedSlotIdx(0);
     setFullSlotIdx(0);
+    setRawMediaFile(null);
+    setPreviewKandidatKey(null);
     setIsPlaying(false);
     wantPlayRef.current = false;
     seekTargetRef.current = null;
@@ -442,11 +664,10 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
   }, [data, slots]);
 
   const voUrl = useMemo(() => {
-    const voFile = data?.media?.audio?.[0]?.file;
-    if (!voFile) return "";
+    if (!data?.media?.audio?.length) return "";
     return `/api/video?proyek=${encodeURIComponent(
       proyekKey
-    )}&jenis=file&file=${encodeURIComponent(voFile)}&v=${mediaRevision}`;
+    )}&jenis=vo&v=${mediaRevision}`;
   }, [data?.media?.audio, proyekKey, mediaRevision]);
 
   const canUseFinalVideo = Boolean(
@@ -457,6 +678,7 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
   const fullUseFinal = playerMode === "full" && canUseFinalVideo;
 
   const playingSlot = useMemo(() => {
+    if (playerMode === "raw") return null;
     if (playerMode === "full" && !fullUseFinal) {
       return slots[fullSlotIdx] || slots[0] || null;
     }
@@ -503,16 +725,25 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
     [proyekKey, mediaRevision]
   );
 
+  const getRawFileSrc = useCallback(
+    (filename: string) =>
+      `/api/video?proyek=${encodeURIComponent(proyekKey)}&jenis=file&file=${encodeURIComponent(
+        filename
+      )}&v=${mediaRevision}`,
+    [proyekKey, mediaRevision]
+  );
+
   const finalVideoSrc = useMemo(
     () => `/api/video?proyek=${encodeURIComponent(proyekKey)}&jenis=final&v=${mediaRevision}`,
     [proyekKey, mediaRevision]
   );
 
   const playerSrc = useMemo(() => {
+    if (playerMode === "raw" && rawMediaFile) return getRawFileSrc(rawMediaFile);
     if (fullUseFinal) return finalVideoSrc;
     if (playingSlot) return getSumberSrc(playingSlot.video_id);
     return "";
-  }, [fullUseFinal, finalVideoSrc, playingSlot, getSumberSrc]);
+  }, [playerMode, rawMediaFile, getRawFileSrc, fullUseFinal, finalVideoSrc, playingSlot, getSumberSrc]);
 
   const syncFullVoAudio = useCallback(
     (play: boolean, atSec?: number) => {
@@ -528,10 +759,13 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
       const audio = fullVoAudioRef.current;
       audio.muted = isMuted;
       if (typeof atSec === "number" && Number.isFinite(atSec)) {
-        try {
-          audio.currentTime = Math.max(0, atSec);
-        } catch {
-          // ignore
+        const clampedAt = Math.max(0, atSec);
+        if (Math.abs((audio.currentTime || 0) - clampedAt) > 0.08) {
+          try {
+            audio.currentTime = clampedAt;
+          } catch {
+            // ignore
+          }
         }
       }
       if (play) {
@@ -551,6 +785,46 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
     setIsPlaying(false);
   }, []);
 
+  const playRawMediaClip = useCallback(
+    (filename: string) => {
+      if (slotClickTimerRef.current) {
+        clearTimeout(slotClickTimerRef.current);
+        slotClickTimerRef.current = null;
+      }
+      if (voAudioRef.current) {
+        voAudioRef.current.pause();
+        setPlayingVo(null);
+      }
+      fullVoAudioRef.current?.pause();
+      advancingSlotRef.current = false;
+      endedFullRef.current = false;
+
+      if (playerMode === "raw" && rawMediaFile === filename && isPlayingRef.current) {
+        pauseAllPlayback();
+        return;
+      }
+
+      const expectedSrc = getRawFileSrc(filename);
+      const isSameRaw = playerMode === "raw" && rawMediaFile === filename && playerSrc === expectedSrc;
+      setRawMediaFile(filename);
+      setPlayerMode("raw");
+
+      const v = videoRef.current;
+      wantPlayRef.current = true;
+      if (v && isSameRaw && v.readyState >= 1) {
+        seekTargetRef.current = null;
+        if (v.ended || v.currentTime >= Math.max(0.1, (v.duration || 0) - 0.1)) {
+          v.currentTime = 0;
+          setVideoTime(0);
+        }
+        void v.play().catch(() => {});
+      } else {
+        seekTargetRef.current = 0;
+      }
+    },
+    [playerMode, rawMediaFile, pauseAllPlayback, getRawFileSrc, playerSrc]
+  );
+
   const playSingleSlot = useCallback(
     (idx: number) => {
       const targetSlot = slots[idx] || slots[0];
@@ -558,31 +832,39 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
       fullVoAudioRef.current?.pause();
       endedFullRef.current = false;
       advancingSlotRef.current = false;
+      setRawMediaFile(null);
       setSelectedSlotIdx(idx);
       setPlayerMode("slot");
 
       const targetTime = Math.max(0, Number(targetSlot.sumber_mulai || 0));
+      const targetVoStart = Math.max(0, Number(targetSlot.mulai || 0));
       const expectedSrc = getSumberSrc(targetSlot.video_id);
       const v = videoRef.current;
 
+      // Prime VO audio at the exact scene start time; onPlay keeps visual & VO locked
+      syncFullVoAudio(false, targetVoStart);
       wantPlayRef.current = true;
       if (v && playerSrc === expectedSrc && v.readyState >= 1) {
         seekTargetRef.current = null;
         if (Math.abs(v.currentTime - targetTime) > 0.06) {
           const onSeeked = () => {
-            if (wantPlayRef.current) void v.play().catch(() => {});
+            if (wantPlayRef.current) {
+              syncFullVoAudio(true, targetVoStart);
+              void v.play().catch(() => {});
+            }
           };
           v.addEventListener("seeked", onSeeked, { once: true });
           v.currentTime = targetTime;
           setVideoTime(targetTime);
         } else {
+          syncFullVoAudio(true, targetVoStart);
           void v.play().catch(() => {});
         }
       } else {
         seekTargetRef.current = targetTime;
       }
     },
-    [slots, getSumberSrc, playerSrc]
+    [slots, getSumberSrc, playerSrc, syncFullVoAudio]
   );
 
   const playFullVideo = useCallback(
@@ -595,6 +877,7 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
       advancingSlotRef.current = false;
       const startFresh = fromBeginning || playerMode !== "full" || endedFullRef.current;
       endedFullRef.current = false;
+      setRawMediaFile(null);
       setPlayerMode("full");
 
       const v = videoRef.current;
@@ -670,26 +953,48 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
   const handleStageClick = useCallback(() => {
     if (isPlayingRef.current) {
       pauseAllPlayback();
+    } else if (playerMode === "raw" && rawMediaFile) {
+      playRawMediaClip(rawMediaFile);
+    } else if (playerMode === "slot") {
+      playSingleSlot(selectedSlotIdx);
     } else {
-      playFullVideo(playerMode !== "full");
+      playFullVideo(false);
     }
-  }, [pauseAllPlayback, playFullVideo, playerMode]);
+  }, [
+    pauseAllPlayback,
+    playerMode,
+    rawMediaFile,
+    playRawMediaClip,
+    playSingleSlot,
+    selectedSlotIdx,
+    playFullVideo,
+  ]);
 
   const togglePlayPause = useCallback(() => {
     if (isPlayingRef.current) {
       pauseAllPlayback();
+    } else if (playerMode === "raw" && rawMediaFile) {
+      playRawMediaClip(rawMediaFile);
     } else if (playerMode === "full") {
       playFullVideo(false);
     } else {
       playSingleSlot(selectedSlotIdx);
     }
-  }, [pauseAllPlayback, playerMode, playFullVideo, playSingleSlot, selectedSlotIdx]);
+  }, [
+    pauseAllPlayback,
+    playerMode,
+    rawMediaFile,
+    playRawMediaClip,
+    playFullVideo,
+    playSingleSlot,
+    selectedSlotIdx,
+  ]);
 
   const handleToggleMute = () => {
     const v = videoRef.current;
     const next = !isMuted;
     setIsMuted(next);
-    if (v) v.muted = next || !fullUseFinal;
+    if (v) v.muted = next || !(fullUseFinal || playerMode === "raw");
     if (fullVoAudioRef.current) fullVoAudioRef.current.muted = next;
   };
 
@@ -730,6 +1035,11 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
       cta_alasan_aktif: ctaAlasanAktif,
       cta_jenis: ctaJenis,
       cta_gaya_visual: ctaGaya,
+      cta_posisi: ctaPosisi,
+      cta_warna_tema: ctaWarna,
+      cta_ikon: ctaIkon,
+      cta_animasi: ctaAnimasi,
+      cta_sfx_preset: ctaSfxPreset,
       subtitle_aktif: subAktif,
       subtitle_ukuran_font: subFontSize,
       subtitle_posisi: subPosisi,
@@ -756,6 +1066,11 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
       ctaAlasanAktif,
       ctaJenis,
       ctaGaya,
+      ctaPosisi,
+      ctaWarna,
+      ctaIkon,
+      ctaAnimasi,
+      ctaSfxPreset,
       subAktif,
       subFontSize,
       subPosisi,
@@ -858,6 +1173,7 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
 
   const handleOpenSwapModal = async (slot: SlotRencana) => {
     pauseAllPlayback();
+    setPreviewKandidatKey(null);
     setSwapModalSlot(slot);
     setKandidatTab("rekomendasi");
     setKandidatVideoFilter("all");
@@ -970,6 +1286,7 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
     jenis: "audio" | "video" | "skrip",
     file: File
   ) => {
+    setUploadingEditorMedia(file.name);
     try {
       await api.uploadEditorMedia(proyekKey, jenis, file);
       notify(`Berkas '${file.name}' berhasil ditambahkan.`, "success");
@@ -977,6 +1294,8 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
       onCampaignChanged();
     } catch (err: any) {
       notify(err.message, "error");
+    } finally {
+      setUploadingEditorMedia(null);
     }
   };
 
@@ -1031,11 +1350,13 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
       } else if (e.key === "ArrowLeft" && slots.length > 0) {
         e.preventDefault();
         pauseAllPlayback();
+        setRawMediaFile(null);
         setSelectedSlotIdx((i) => Math.max(0, i - 1));
         setPlayerMode("slot");
       } else if (e.key === "ArrowRight" && slots.length > 0) {
         e.preventDefault();
         pauseAllPlayback();
+        setRawMediaFile(null);
         setSelectedSlotIdx((i) => Math.min(slots.length - 1, i + 1));
         setPlayerMode("slot");
       } else if (e.key.toLowerCase() === "l" && activeSlot) {
@@ -1062,6 +1383,7 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
 
   // Compute global playhead time across the full timeline (0..totalDurasi)
   const timelinePlayheadSec = useMemo(() => {
+    if (playerMode === "raw") return 0;
     if (fullUseFinal) {
       return Math.min(totalDurasi, Math.max(0, videoTime));
     }
@@ -1072,7 +1394,7 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
       Math.min(refSlot.durasi, videoTime - Number(refSlot.sumber_mulai || 0))
     );
     return Math.min(totalDurasi, Number(refSlot.mulai || 0) + offsetInClip);
-  }, [fullUseFinal, playerMode, slots, fullSlotIdx, totalDurasi, videoTime, activeSlot]);
+  }, [playerMode, fullUseFinal, slots, fullSlotIdx, totalDurasi, videoTime, activeSlot]);
 
   const playheadPct = useMemo(
     () => Math.max(0, Math.min(100, (timelinePlayheadSec / Math.max(totalDurasi, 0.1)) * 100)),
@@ -1082,15 +1404,19 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
   // Scrubber current/max values for Transport Bar
   const transportMin = playerMode === "slot" && activeSlot ? Number(activeSlot.sumber_mulai || 0) : 0;
   const transportMax =
-    playerMode === "slot" && activeSlot
-      ? Math.max(transportMin + 0.5, transportMin + Number(activeSlot.durasi || 2))
-      : Math.max(1, fullUseFinal ? videoDur || totalDurasi : totalDurasi);
+    playerMode === "raw"
+      ? Math.max(1, videoDur || 1)
+      : playerMode === "slot" && activeSlot
+        ? Math.max(transportMin + 0.5, transportMin + Number(activeSlot.durasi || 2))
+        : Math.max(1, fullUseFinal ? videoDur || totalDurasi : totalDurasi);
   const transportVal =
-    playerMode === "slot"
-      ? Math.min(transportMax, Math.max(transportMin, videoTime))
-      : fullUseFinal
-        ? Math.min(transportMax, Math.max(0, videoTime))
-        : timelinePlayheadSec;
+    playerMode === "raw"
+      ? Math.min(transportMax, Math.max(0, videoTime))
+      : playerMode === "slot"
+        ? Math.min(transportMax, Math.max(transportMin, videoTime))
+        : fullUseFinal
+          ? Math.min(transportMax, Math.max(0, videoTime))
+          : timelinePlayheadSec;
 
   const seekFullToSec = useCallback(
     (targetSec: number) => {
@@ -1181,15 +1507,27 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
   // Reusable inner section renderers (shared between 3-pane desktop & 2-pane laptop/mobile)
   const renderMediaListSection = () => (
     <div className="space-y-4">
+      {uploadingEditorMedia && (
+        <StudioProcessAnimation
+          stage="upload"
+          compact
+          title="Mengunggah bahan ke workspace..."
+          subtitle={uploadingEditorMedia}
+        />
+      )}
       {/* Audio VO */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
-          <span className="text-[11.5px] font-semibold text-slate-700 dark:text-slate-200">
+          <span className="text-[11.5px] font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5">
+            <FileAudio className="w-3.5 h-3.5 text-emerald-500" />
             Voice Over ({data?.media?.audio?.length || 0})
           </span>
-          <label className="text-[11.5px] font-medium text-indigo-600 dark:text-indigo-400 inline-flex items-center gap-1 cursor-pointer hover:underline">
+          <label
+            title="Unggah file audio Voice Over"
+            className="h-6 px-2 rounded-md border border-[var(--cc-border)] hover:bg-[var(--cc-elevated)] text-[11px] font-medium text-indigo-600 dark:text-indigo-400 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+          >
             <Upload className="w-3 h-3" />
-            Unggah VO
+            <Plus className="w-2.5 h-2.5" />
             <input
               type="file"
               accept=".mp3,.wav,.m4a,.aac,.ogg,.flac"
@@ -1202,7 +1540,7 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
             />
           </label>
         </div>
-        <div className="border border-[var(--cc-border)] rounded-lg divide-y divide-[var(--cc-border)] bg-[var(--cc-elevated)]/40">
+        <div className="border border-[var(--cc-border)] rounded-lg divide-y divide-[var(--cc-border)] bg-[var(--cc-elevated)]/30">
           {!data?.media?.audio?.length ? (
             <div className="p-2.5 text-[11.5px] text-slate-400">Belum ada file VO.</div>
           ) : (
@@ -1211,21 +1549,22 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
               return (
                 <div
                   key={a.file}
-                  className="px-2.5 py-2 flex items-center justify-between gap-2 text-[11.5px]"
+                  onClick={() => handleTogglePlayVo(a.file)}
+                  title={isVoPlaying ? "Hentikan VO" : "Putar Voice Over"}
+                  className={`px-2.5 py-2 flex items-center justify-between gap-2 text-[11.5px] cursor-pointer transition-colors ${
+                    isVoPlaying
+                      ? "bg-emerald-500/10"
+                      : "hover:bg-[var(--cc-elevated)]/60"
+                  }`}
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <button
-                      type="button"
-                      title={isVoPlaying ? "Hentikan VO" : "Putar Pratinjau VO"}
-                      onClick={() => handleTogglePlayVo(a.file)}
-                      className="h-6 w-6 rounded-md bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 cursor-pointer hover:bg-emerald-500/20"
-                    >
+                    <span className="h-6 w-6 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
                       {isVoPlaying ? (
                         <Pause className="w-3 h-3" />
                       ) : (
                         <Play className="w-3 h-3" />
                       )}
-                    </button>
+                    </span>
                     <span className="truncate font-medium text-slate-800 dark:text-slate-200">
                       {a.file}
                     </span>
@@ -1237,7 +1576,10 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                     <button
                       type="button"
                       title="Hapus file VO"
-                      onClick={() => handleDeleteEditorFile(a.file)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handleDeleteEditorFile(a.file);
+                      }}
                       className="h-6 w-6 rounded flex items-center justify-center text-slate-400 hover:text-rose-500 cursor-pointer"
                     >
                       <Trash2 className="w-3 h-3" />
@@ -1253,12 +1595,16 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
       {/* Video Clips */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
-          <span className="text-[11.5px] font-semibold text-slate-700 dark:text-slate-200">
+          <span className="text-[11.5px] font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5">
+            <Film className="w-3.5 h-3.5 text-indigo-500" />
             Klip Video Bahan ({data?.media?.video?.length || 0})
           </span>
-          <label className="text-[11.5px] font-medium text-indigo-600 dark:text-indigo-400 inline-flex items-center gap-1 cursor-pointer hover:underline">
+          <label
+            title="Tambah klip video bahan"
+            className="h-6 px-2 rounded-md border border-[var(--cc-border)] hover:bg-[var(--cc-elevated)] text-[11px] font-medium text-indigo-600 dark:text-indigo-400 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+          >
             <Upload className="w-3 h-3" />
-            Tambah Klip
+            <Plus className="w-2.5 h-2.5" />
             <input
               type="file"
               multiple
@@ -1272,7 +1618,7 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
             />
           </label>
         </div>
-        <div className="border border-[var(--cc-border)] rounded-lg divide-y divide-[var(--cc-border)] bg-[var(--cc-elevated)]/40">
+        <div className="border border-[var(--cc-border)] rounded-lg divide-y divide-[var(--cc-border)] bg-[var(--cc-elevated)]/30">
           {!data?.media?.video?.length ? (
             <div className="p-2.5 text-[11.5px] text-slate-400">Belum ada video bahan.</div>
           ) : (
@@ -1280,29 +1626,60 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
               const sumberObj = (data?.rencana?.video_sumber || []).find(
                 (vs) => vs.file === v.file
               );
+              const isRawActive = playerMode === "raw" && rawMediaFile === v.file;
+              const isRawPlaying = isRawActive && isPlaying;
               return (
                 <div
                   key={v.file}
-                  className="px-2.5 py-2 flex items-center justify-between gap-2 text-[11.5px]"
+                  onClick={() => playRawMediaClip(v.file)}
+                  title={isRawPlaying ? "Jeda video bahan" : "Klik untuk putar video bahan"}
+                  className={`group px-2.5 py-2 flex items-center justify-between gap-2.5 text-[11.5px] cursor-pointer transition-colors ${
+                    isRawActive
+                      ? "bg-indigo-500/12"
+                      : "hover:bg-[var(--cc-elevated)]/65"
+                  }`}
                 >
-                  <div className="flex items-center gap-2 min-w-0">
-                    {sumberObj ? (
-                      <img
-                        src={`/api/thumb?proyek=${encodeURIComponent(
-                          proyekKey
-                        )}&video_id=${sumberObj.id}&t=0.5`}
-                        alt={v.file}
-                        loading="lazy"
-                        referrerPolicy="no-referrer"
-                        className="w-6 h-10 rounded object-cover bg-slate-900 shrink-0"
-                      />
-                    ) : (
-                      <div className="w-6 h-10 rounded bg-slate-800/80 flex items-center justify-center shrink-0 text-slate-400">
-                        <Film className="w-3 h-3" />
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div
+                      className={`relative w-8 aspect-[9/16] rounded overflow-hidden bg-slate-900 shrink-0 border ${
+                        isRawActive ? "border-indigo-500" : "border-white/10"
+                      }`}
+                    >
+                      {sumberObj ? (
+                        <img
+                          src={`/api/thumb?proyek=${encodeURIComponent(
+                            proyekKey
+                          )}&video_id=${sumberObj.id}&t=0.5`}
+                          alt={v.file}
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-slate-400">
+                          <Film className="w-3.5 h-3.5" />
+                        </div>
+                      )}
+                      <div
+                        className={`absolute inset-0 flex items-center justify-center bg-black/45 text-white transition-opacity ${
+                          isRawActive ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                        }`}
+                      >
+                        {isRawPlaying ? (
+                          <Pause className="w-3.5 h-3.5 fill-current" />
+                        ) : (
+                          <Play className="w-3.5 h-3.5 ml-0.5 fill-current" />
+                        )}
                       </div>
-                    )}
+                    </div>
                     <div className="min-w-0">
-                      <div className="truncate font-medium text-slate-800 dark:text-slate-200">
+                      <div
+                        className={`truncate font-medium ${
+                          isRawActive
+                            ? "text-indigo-600 dark:text-indigo-300 font-semibold"
+                            : "text-slate-800 dark:text-slate-200"
+                        }`}
+                      >
                         {v.file}
                       </div>
                       <div className="text-[10.5px] font-mono tabular text-slate-500">
@@ -1314,10 +1691,18 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                   <button
                     type="button"
                     title="Hapus klip bahan"
-                    onClick={() => handleDeleteEditorFile(v.file)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (rawMediaFile === v.file) {
+                        pauseAllPlayback();
+                        setRawMediaFile(null);
+                        setPlayerMode("slot");
+                      }
+                      void handleDeleteEditorFile(v.file);
+                    }}
                     className="h-6 w-6 rounded flex items-center justify-center text-slate-400 hover:text-rose-500 cursor-pointer shrink-0"
                   >
-                    <Trash2 className="w-3 h-3" />
+                    <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
               );
@@ -1332,81 +1717,71 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
     const transkripPeringatan =
       data?.validasi?.transkrip_peringatan ||
       (data?.rencana?.ringkasan?.transkrip_peringatan as string | null | undefined);
-    const transkripSumber =
-      data?.validasi?.transkrip_sumber ||
-      (data?.rencana?.ringkasan?.transkrip_sumber as string | undefined);
-    const transkripKemiripan =
-      data?.validasi?.transkrip_kemiripan_skrip ??
-      (data?.rencana?.ringkasan?.transkrip_kemiripan_skrip as number | null | undefined);
 
     return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <label className="text-[11.5px] font-semibold text-slate-700 dark:text-slate-200">
-          Skrip Narasi
-        </label>
-        <div className="flex items-center gap-1.5">
-          {hasUnsavedScript && (
-            <span className="text-[10.5px] font-medium text-amber-600 dark:text-amber-400">
-              Belum disimpan
-            </span>
-          )}
-          <button
-            type="button"
-            disabled={transcribingVo || !data?.media?.audio?.length}
-            onClick={() => void handleDeteksiUlangVo()}
-            title="Transkripsi ulang langsung dari audio Voice Over"
-            className="h-7 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-panel)] hover:bg-[var(--cc-elevated)] disabled:opacity-45 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
-          >
-            {transcribingVo ? (
-              <Loader2 className="w-3 h-3 animate-spin" />
-            ) : (
-              <RefreshCw className="w-3 h-3" />
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <label className="text-[11.5px] font-semibold text-slate-700 dark:text-slate-200">
+            Skrip Narasi
+          </label>
+          <div className="flex items-center gap-1.5">
+            {hasUnsavedScript && (
+              <span
+                title="Perubahan skrip belum disimpan"
+                className="w-2 h-2 rounded-full bg-amber-500 shrink-0"
+              />
             )}
-            Deteksi VO
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleSaveScript()}
-            className="h-7 px-2.5 rounded-md bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold cursor-pointer whitespace-nowrap"
-          >
-            Simpan Skrip
-          </button>
-        </div>
-      </div>
-
-      {transkripPeringatan && (
-        <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-2.5 text-[11px] text-amber-800 dark:text-amber-200 flex items-start gap-2">
-          <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-          <span>{transkripPeringatan}</span>
-        </div>
-      )}
-
-      {transkripSumber && (
-        <div className="text-[10.5px] text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2">
-          <span>Sumber transkrip aktif: {transkripSumber}</span>
-          {typeof transkripKemiripan === "number" && (
-            <span className="font-mono tabular">
-              Kemiripan skrip: {Math.round(transkripKemiripan * 100)}%
-            </span>
-          )}
-        </div>
-      )}
-
-      <textarea
-        rows={6}
-        value={skripTeks}
-        onChange={(e) => setSkripTeks(e.target.value)}
-        placeholder="Masukkan teks skrip narasi (atau biarkan kosong untuk transkripsi otomatis dari VO)..."
-        className="w-full p-2.5 rounded-lg border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[12px] leading-relaxed focus:outline-none focus:border-indigo-500"
-      />
-
-      {slots.length > 0 && (
-        <div className="space-y-1.5 pt-1">
-          <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-            Segmen Timeline (klik untuk lompat):
+            <button
+              type="button"
+              disabled={transcribingVo || !data?.media?.audio?.length}
+              onClick={() => void handleDeteksiUlangVo()}
+              title="Transkripsi ulang dari audio VO"
+              className="h-7 w-7 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-panel)] hover:bg-[var(--cc-elevated)] disabled:opacity-45 flex items-center justify-center cursor-pointer"
+            >
+              {transcribingVo ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <RefreshCw className="w-3.5 h-3.5" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleSaveScript()}
+              title="Simpan Skrip"
+              className="h-7 px-2.5 rounded-md border border-indigo-500/30 bg-indigo-500/14 hover:bg-indigo-500/22 text-indigo-700 dark:text-indigo-200 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors"
+            >
+              <Save className="w-3 h-3" />
+              Simpan
+            </button>
           </div>
-          <div className="space-y-1">
+        </div>
+
+        {transcribingVo && (
+          <StudioProcessAnimation
+            stage="transcribe"
+            compact
+            title="Mendeteksi ucapan Voice Over..."
+            subtitle="Menyelaraskan teks skrip dengan audio narasi"
+          />
+        )}
+
+        {transkripPeringatan && (
+          <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-2.5 text-[11px] text-amber-800 dark:text-amber-200 flex items-start gap-2">
+            <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+            <span>{transkripPeringatan}</span>
+          </div>
+        )}
+
+        <textarea
+          rows={5}
+          value={skripTeks}
+          onChange={(e) => setSkripTeks(e.target.value)}
+          placeholder="Tulis skrip narasi (atau kosongkan untuk transkripsi otomatis)..."
+          className="w-full p-2.5 rounded-lg border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[12px] leading-relaxed focus:outline-none focus:border-indigo-500"
+        />
+
+        {slots.length > 0 && (
+          <div className="space-y-1 pt-0.5">
             {slots.map((s, idx) => {
               const active = idx === selectedSlotIdx;
               const role = roleAccentClass(s.peran_alur);
@@ -1438,9 +1813,8 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
               );
             })}
           </div>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
     );
   };
 
@@ -1490,43 +1864,47 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
 
   const renderInspectorSection = () => (
     <div className="flex flex-col h-full min-h-0">
-      {/* Inspector Sub-Tabs */}
-      <div className="px-3 pt-2.5 pb-2 border-b border-[var(--cc-border)] flex items-center gap-1 overflow-x-auto shrink-0">
+      {/* Inspector Sub-Tabs (Transparent blue menu style) */}
+      <div className="px-3 pt-2 pb-2 border-b border-[var(--cc-border)] flex items-center gap-1 overflow-x-auto shrink-0">
         {(
           [
-            { id: "slot", label: "Adegan" },
-            { id: "hook_cta", label: "Hook & CTA" },
-            { id: "style", label: "Teks & Bingkai" },
-            { id: "audio", label: "Audio & Layar" },
+            { id: "slot", label: "Adegan", Icon: Layers },
+            { id: "hook_cta", label: "Hook & CTA", Icon: Sparkles },
+            { id: "style", label: "Gaya", Icon: Type },
+            { id: "audio", label: "Audio", Icon: SlidersHorizontal },
           ] as const
-        ).map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setInspectorTab(t.id)}
-            className={`h-7 px-2.5 rounded-md text-[11.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-              inspectorTab === t.id
-                ? "bg-indigo-600 text-white font-semibold"
-                : "text-slate-600 dark:text-slate-300 hover:bg-[var(--cc-elevated)]"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
+        ).map((t) => {
+          const TabIcon = t.Icon;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setInspectorTab(t.id)}
+              className={`h-7 px-2.5 rounded-md border text-[11.5px] font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                inspectorTab === t.id
+                  ? "bg-indigo-500/18 text-indigo-700 dark:text-indigo-200 border-indigo-500/35 font-semibold"
+                  : "border-transparent text-slate-600 dark:text-slate-300 hover:bg-indigo-500/10 hover:text-indigo-700 dark:hover:text-indigo-200"
+              }`}
+            >
+              <TabIcon className="w-3.5 h-3.5 shrink-0" />
+              <span>{t.label}</span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Inspector Scroll Body */}
       <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5">
         {!data?.has_rencana ? (
           <div className="p-6 text-center text-[12px] text-slate-500 space-y-3">
-            <p>Susun draft timeline terlebih dahulu agar adegan dan overlay dapat disesuaikan.</p>
+            <p>Susun draft timeline terlebih dahulu untuk mengedit adegan.</p>
             <button
               type="button"
               disabled={taskProg.active}
               onClick={() =>
                 runLongTask("Menyusun draft timeline", () => api.runAnalisis(proyekKey, false))
               }
-              className="h-8 px-3.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              className="h-8 px-3.5 rounded-lg border border-indigo-500/30 bg-indigo-500/14 hover:bg-indigo-500/22 text-indigo-700 dark:text-indigo-200 text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <Sparkles className="w-3.5 h-3.5" />
               Buat Draft AI
@@ -1535,14 +1913,14 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
         ) : (
           <>
             {inspectorTab === "slot" && (
-              <div className="space-y-3.5">
+              <div className="space-y-3">
                 {!activeSlot ? (
                   <div className="p-4 text-center text-[12px] text-slate-500">
-                    Pilih adegan pada timeline di bawah untuk mengedit.
+                    Pilih adegan pada timeline.
                   </div>
                 ) : (
                   <>
-                    <div className="p-3 rounded-lg border border-[var(--cc-border)] bg-[var(--cc-elevated)]/45 space-y-1.5">
+                    <div className="p-3 rounded-lg border border-[var(--cc-border)] bg-[var(--cc-elevated)]/40 space-y-2">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5 min-w-0">
                           <span
@@ -1550,7 +1928,7 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                               roleAccentClass(activeSlot.peran_alur).text
                             }`}
                           >
-                            Adegan #{activeSlot.indeks + 1} ·
+                            #{activeSlot.indeks + 1}
                           </span>
                           <select
                             value={activeSlot.peran_alur || "Solusi"}
@@ -1585,18 +1963,48 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                           {fmtTimecode(activeSlot.mulai)} – {fmtTimecode(activeSlot.akhir)}
                         </span>
                       </div>
+
                       <div className="flex items-center justify-between gap-2">
                         <div className="text-[12.5px] font-semibold truncate text-slate-900 dark:text-slate-100">
                           {activeSlot.video_file}
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => handleOpenSwapModal(activeSlot)}
-                          className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline shrink-0 cursor-pointer"
-                        >
-                          Ganti klip
-                        </button>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            title="Ganti klip adegan"
+                            onClick={() => handleOpenSwapModal(activeSlot)}
+                            className="h-7 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-panel)] hover:bg-[var(--cc-elevated)] text-[11px] font-medium text-indigo-600 dark:text-indigo-400 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                          >
+                            <Repeat className="w-3 h-3" />
+                            Ganti
+                          </button>
+                          <button
+                            type="button"
+                            title={activeSlot.terkunci ? "Buka kunci adegan (L)" : "Kunci adegan (L)"}
+                            onClick={() => handleToggleLock(activeSlot)}
+                            className={`h-7 w-7 rounded-md border flex items-center justify-center cursor-pointer ${
+                              activeSlot.terkunci
+                                ? "border-amber-500/40 bg-amber-500/10 text-amber-500"
+                                : "border-[var(--cc-border-strong)] bg-[var(--cc-panel)] text-slate-500 hover:bg-[var(--cc-elevated)]"
+                            }`}
+                          >
+                            {activeSlot.terkunci ? (
+                              <Lock className="w-3.5 h-3.5" />
+                            ) : (
+                              <Unlock className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            title="Hapus adegan dari timeline"
+                            onClick={() => handleDeleteSlot(activeSlot)}
+                            className="h-7 w-7 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-panel)] text-slate-500 hover:text-rose-500 hover:border-rose-500/40 flex items-center justify-center cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
+
                       {activeSlot.teks_terjemahan && (
                         <div className="text-[11.5px] text-slate-600 dark:text-slate-300 leading-snug">
                           “{activeSlot.teks_terjemahan}”
@@ -1604,56 +2012,21 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                       )}
                     </div>
 
-                    {/* Quick Slot Actions */}
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleToggleLock(activeSlot)}
-                        className={`h-8 px-2.5 rounded-lg border text-[11.5px] font-medium inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
-                          activeSlot.terkunci
-                            ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
-                            : "border-[var(--cc-border-strong)] bg-[var(--cc-panel)] hover:bg-[var(--cc-elevated)]"
-                        }`}
-                      >
-                        {activeSlot.terkunci ? (
-                          <>
-                            <Lock className="w-3 h-3" />
-                            Terkunci
-                          </>
-                        ) : (
-                          <>
-                            <Unlock className="w-3 h-3" />
-                            Kunci Adegan
-                          </>
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteSlot(activeSlot)}
-                        className="h-8 px-2.5 rounded-lg border border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 text-[11.5px] font-medium inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                        Hapus Adegan
-                      </button>
-                    </div>
-
                     {/* Inline Start & Duration Stepper */}
-                    <div className="p-3 rounded-lg border border-[var(--cc-border)] space-y-3">
-                      <div className="text-[11.5px] font-semibold text-slate-700 dark:text-slate-200">
-                        Potongan & Durasi Klip
-                      </div>
+                    <div className="p-3 rounded-lg border border-[var(--cc-border)] space-y-2.5">
                       <div className="grid grid-cols-2 gap-2.5">
                         <div className="space-y-1">
-                          <label className="text-[11px] text-slate-500">Mulai Sumber (detik)</label>
+                          <label className="text-[11px] text-slate-500">Mulai (d)</label>
                           <div className="flex items-center gap-1">
                             <button
                               type="button"
+                              aria-label="Kurangi mulai sumber"
                               onClick={() =>
                                 setInlineStart((v) => Math.max(0, Number((v - 0.2).toFixed(1))))
                               }
-                              className="h-8 w-7 rounded border border-[var(--cc-border-strong)] hover:bg-[var(--cc-elevated)] text-[12px] font-mono cursor-pointer shrink-0"
+                              className="h-7 w-7 rounded border border-[var(--cc-border-strong)] hover:bg-[var(--cc-elevated)] flex items-center justify-center cursor-pointer shrink-0"
                             >
-                              -
+                              <Minus className="w-3 h-3" />
                             </button>
                             <input
                               type="number"
@@ -1661,31 +2034,33 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                               step={0.1}
                               value={inlineStart}
                               onChange={(e) => setInlineStart(Number(e.target.value))}
-                              className="w-full h-8 px-2 rounded border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[12px] font-mono text-center tabular"
+                              className="w-full h-7 px-1.5 rounded border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[12px] font-mono text-center tabular"
                             />
                             <button
                               type="button"
+                              aria-label="Tambah mulai sumber"
                               onClick={() =>
                                 setInlineStart((v) => Number((v + 0.2).toFixed(1)))
                               }
-                              className="h-8 w-7 rounded border border-[var(--cc-border-strong)] hover:bg-[var(--cc-elevated)] text-[12px] font-mono cursor-pointer shrink-0"
+                              className="h-7 w-7 rounded border border-[var(--cc-border-strong)] hover:bg-[var(--cc-elevated)] flex items-center justify-center cursor-pointer shrink-0"
                             >
-                              +
+                              <Plus className="w-3 h-3" />
                             </button>
                           </div>
                         </div>
 
                         <div className="space-y-1">
-                          <label className="text-[11px] text-slate-500">Durasi Tampil (detik)</label>
+                          <label className="text-[11px] text-slate-500">Durasi (d)</label>
                           <div className="flex items-center gap-1">
                             <button
                               type="button"
+                              aria-label="Kurangi durasi"
                               onClick={() =>
                                 setInlineDur((v) => Math.max(0.5, Number((v - 0.2).toFixed(1))))
                               }
-                              className="h-8 w-7 rounded border border-[var(--cc-border-strong)] hover:bg-[var(--cc-elevated)] text-[12px] font-mono cursor-pointer shrink-0"
+                              className="h-7 w-7 rounded border border-[var(--cc-border-strong)] hover:bg-[var(--cc-elevated)] flex items-center justify-center cursor-pointer shrink-0"
                             >
-                              -
+                              <Minus className="w-3 h-3" />
                             </button>
                             <input
                               type="number"
@@ -1693,16 +2068,17 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                               step={0.1}
                               value={inlineDur}
                               onChange={(e) => setInlineDur(Number(e.target.value))}
-                              className="w-full h-8 px-2 rounded border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[12px] font-mono text-center tabular"
+                              className="w-full h-7 px-1.5 rounded border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[12px] font-mono text-center tabular"
                             />
                             <button
                               type="button"
+                              aria-label="Tambah durasi"
                               onClick={() =>
                                 setInlineDur((v) => Number((v + 0.2).toFixed(1)))
                               }
-                              className="h-8 w-7 rounded border border-[var(--cc-border-strong)] hover:bg-[var(--cc-elevated)] text-[12px] font-mono cursor-pointer shrink-0"
+                              className="h-7 w-7 rounded border border-[var(--cc-border-strong)] hover:bg-[var(--cc-elevated)] flex items-center justify-center cursor-pointer shrink-0"
                             >
-                              +
+                              <Plus className="w-3 h-3" />
                             </button>
                           </div>
                         </div>
@@ -1711,9 +2087,10 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                       <button
                         type="button"
                         onClick={handleApplyInlineSlotTime}
-                        className="w-full h-8 rounded-lg bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 text-[11.5px] font-semibold hover:opacity-90 cursor-pointer"
+                        className="w-full h-7 rounded-md border border-indigo-500/30 bg-indigo-500/14 hover:bg-indigo-500/22 text-indigo-700 dark:text-indigo-200 text-[11.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                       >
-                        Terapkan Perubahan Waktu
+                        <Check className="w-3.5 h-3.5" />
+                        Terapkan Waktu
                       </button>
                     </div>
                   </>
@@ -1794,20 +2171,39 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                     type="text"
                     value={ctaText}
                     onChange={(e) => setCtaText(e.target.value)}
-                    placeholder="Cek keranjang kiri bawah sekarang!"
+                    placeholder="Cek produknya di tautan sekarang!"
                     className="w-full h-8 px-2.5 rounded-lg border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[12px]"
                   />
 
+                  <div className="flex items-center justify-between gap-2">
+                    <input
+                      type="text"
+                      value={ctaAlasan}
+                      onChange={(e) => setCtaAlasan(e.target.value)}
+                      placeholder="Subteks alasan / urgensi CTA..."
+                      maxLength={48}
+                      className="flex-1 h-8 px-2.5 rounded-lg border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
+                    />
+                    <ToggleSwitch
+                      checked={ctaAlasanAktif}
+                      onChange={setCtaAlasanAktif}
+                      label="Alasan"
+                    />
+                  </div>
+
                   <div className="grid grid-cols-2 gap-2">
                     <div className="space-y-1">
-                      <label className="text-[11px] text-slate-500">Jenis CTA</label>
+                      <label className="text-[11px] text-slate-500">Tujuan CTA</label>
                       <select
                         value={ctaJenis}
                         onChange={(e) => setCtaJenis(e.target.value as CtaJenis)}
                         className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
                       >
-                        <option value="keranjang">Keranjang Kuning</option>
-                        <option value="follow">Follow</option>
+                        <option value="produk">Produk / Tautan</option>
+                        <option value="promo">Promo / Diskon</option>
+                        <option value="follow">Follow / Simpan</option>
+                        <option value="komentar">Komentar</option>
+                        <option value="keranjang">Keranjang Toko</option>
                       </select>
                     </div>
 
@@ -1818,8 +2214,93 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                         onChange={(e) => setCtaGaya(e.target.value as CtaGaya)}
                         className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
                       >
+                        <option value="floating_pill">Floating Pill</option>
                         <option value="dual_card">Dual Card</option>
+                        <option value="center_spotlight">Center Spotlight</option>
+                        <option value="glass_banner">Glass Banner</option>
+                        <option value="promo_ribbon">Promo Ribbon</option>
+                        <option value="cursor_tap">Cursor Tap</option>
                         <option value="pill_minimal">Minimalis</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[11px] text-slate-500">Posisi CTA</label>
+                    <SegmentedControl
+                      value={ctaPosisi}
+                      onChange={setCtaPosisi}
+                      size="sm"
+                      options={[
+                        { value: "auto", label: "Auto" },
+                        { value: "atas", label: "Atas" },
+                        { value: "tengah", label: "Tengah" },
+                        { value: "bawah", label: "Bawah" },
+                      ]}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-1">
+                      <label className="text-[11px] text-slate-500">Tema Warna</label>
+                      <select
+                        value={ctaWarna}
+                        onChange={(e) => setCtaWarna(e.target.value as CtaWarnaTema)}
+                        className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
+                      >
+                        <option value="neutral_contrast">Netral Kontras</option>
+                        <option value="dark_glass">Dark Glass</option>
+                        <option value="emerald_trust">Emerald Trust</option>
+                        <option value="coral_amber">Coral Promo</option>
+                        <option value="gold_accent">Gold Accent</option>
+                      </select>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[11px] text-slate-500">Ikon CTA</label>
+                      <select
+                        value={ctaIkon}
+                        onChange={(e) => setCtaIkon(e.target.value as CtaIkon)}
+                        className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
+                      >
+                        <option value="auto">Otomatis</option>
+                        <option value="bag">Tas Belanja</option>
+                        <option value="link">Tautan</option>
+                        <option value="tag">Label Promo</option>
+                        <option value="tap">Jari Tap</option>
+                        <option value="follow">Follow Akun</option>
+                        <option value="comment">Komentar</option>
+                        <option value="cart">Keranjang Netral</option>
+                        <option value="none">Tanpa Ikon</option>
+                      </select>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[11px] text-slate-500">Animasi CTA</label>
+                      <select
+                        value={ctaAnimasi}
+                        onChange={(e) => setCtaAnimasi(e.target.value as CtaAnimasi)}
+                        className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
+                      >
+                        <option value="shimmer_pop">Shimmer Pop</option>
+                        <option value="tap_pulse">Tap Pulse</option>
+                        <option value="slide_arrow">Slide Masuk</option>
+                        <option value="halo_pulse">Halo Pulse</option>
+                        <option value="statis">Statis</option>
+                      </select>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[11px] text-slate-500">Efek Suara CTA</label>
+                      <select
+                        value={ctaSfxPreset}
+                        onChange={(e) => setCtaSfxPreset(e.target.value as CtaSfxPreset)}
+                        className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
+                      >
+                        <option value="whoosh_click">Whoosh + Klik</option>
+                        <option value="ting_pop">Ting + Pop</option>
+                        <option value="promo_sparkle">Promo Sparkle</option>
+                        <option value="silent">Tanpa SFX</option>
                       </select>
                     </div>
                   </div>
@@ -1932,7 +2413,7 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                   </div>
                   <div className="space-y-1">
                     <div className="flex items-center justify-between text-[11px] text-slate-500">
-                      <span>Volume BGM</span>
+                      <span>Volume</span>
                       <span className="font-mono tabular font-semibold">
                         {Math.round(bgmVol * 100)}%
                       </span>
@@ -1965,17 +2446,12 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                   </div>
                 </div>
 
-                <div className="p-3 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.06] space-y-1">
-                  <div className="flex items-center justify-between gap-2 text-[11.5px] font-semibold text-emerald-700 dark:text-emerald-300">
-                    <span className="inline-flex items-center gap-1.5">
-                      <VolumeX className="w-3.5 h-3.5" />
-                      Audio Footage Asli Dibisukan
-                    </span>
-                    <span className="font-mono text-[10.5px]">VO + SFX + BGM</span>
-                  </div>
-                  <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
-                    Suara asli dari klip video bahan dibisukan sepenuhnya agar hasil video fokus pada Voice Over, SFX, dan BGM.
-                  </p>
+                <div className="px-3 py-2 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.05] flex items-center justify-between gap-2 text-[11px] text-emerald-700 dark:text-emerald-300">
+                  <span className="inline-flex items-center gap-1.5 font-medium">
+                    <VolumeX className="w-3.5 h-3.5 shrink-0" />
+                    Audio klip bahan dibisukan
+                  </span>
+                  <span className="font-mono text-[10.5px] opacity-80">VO + SFX + BGM</span>
                 </div>
               </div>
             )}
@@ -1985,27 +2461,28 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
 
       {/* Sticky Save Footer */}
       {data?.has_rencana && (
-        <div className="px-3.5 py-2.5 border-t border-[var(--cc-border)] bg-[var(--cc-elevated)]/60 flex items-center justify-between gap-2 shrink-0">
-          <div className="text-[11px] truncate">
-            {hasUnsavedOverlay ? (
-              <span className="text-amber-600 dark:text-amber-400 font-medium">
-                Perubahan belum disimpan
-              </span>
-            ) : (
-              <span className="text-slate-400">Semua pengaturan tersimpan</span>
-            )}
+        <div className="px-3.5 py-2 border-t border-[var(--cc-border)] bg-[var(--cc-elevated)]/60 flex items-center justify-between gap-2 shrink-0">
+          <div className="text-[11px] inline-flex items-center gap-1.5 truncate">
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${
+                hasUnsavedOverlay ? "bg-amber-500" : "bg-emerald-500"
+              }`}
+            />
+            <span className={hasUnsavedOverlay ? "text-amber-600 dark:text-amber-400 font-medium" : "text-slate-400"}>
+              {hasUnsavedOverlay ? "Belum disimpan" : "Tersimpan"}
+            </span>
           </div>
           <button
             type="button"
             onClick={() => void handleSaveOverlay()}
-            className={`h-8 px-3.5 rounded-lg text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
+            className={`h-8 px-3 rounded-lg border text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
               hasUnsavedOverlay
-                ? "bg-indigo-600 hover:bg-indigo-500 text-white"
-                : "bg-slate-900 text-white dark:bg-white dark:text-slate-900 hover:opacity-90"
+                ? "border-indigo-500/45 bg-indigo-500/20 hover:bg-indigo-500/28 text-indigo-700 dark:text-indigo-100 shadow-xs"
+                : "border-indigo-500/25 bg-indigo-500/12 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-200"
             }`}
           >
             <Save className="w-3.5 h-3.5" />
-            Simpan Overlay
+            Simpan
           </button>
         </div>
       )}
@@ -2028,10 +2505,11 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
           <button
             type="button"
             onClick={onBackToList}
-            className="h-8 px-2.5 rounded-lg border border-[var(--cc-border-strong)] text-[12px] font-medium inline-flex items-center gap-1.5 hover:bg-[var(--cc-elevated)] cursor-pointer whitespace-nowrap"
+            title="Kembali ke Daftar Video"
+            aria-label="Kembali ke Daftar Video"
+            className="h-8 w-8 rounded-lg border border-[var(--cc-border-strong)] inline-flex items-center justify-center hover:bg-[var(--cc-elevated)] cursor-pointer shrink-0"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Daftar Video
+            <ArrowLeft className="w-4 h-4" />
           </button>
 
           {neighbors && (
@@ -2123,10 +2601,14 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
             <div ref={moreMenuRef} className="relative">
               <button
                 type="button"
-                title="Opsi lainnya"
+                title="Menu Opsi Lainnya"
                 aria-expanded={moreMenuOpen}
                 onClick={() => setMoreMenuOpen((o) => !o)}
-                className="h-8 w-8 rounded-lg border border-[var(--cc-border-strong)] hover:bg-[var(--cc-elevated)] text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer transition-colors"
+                className={`h-8 w-8 rounded-lg border flex items-center justify-center cursor-pointer transition-colors ${
+                  moreMenuOpen
+                    ? "bg-indigo-500/24 border-indigo-500/45 text-indigo-700 dark:text-indigo-200"
+                    : "bg-indigo-500/12 border-indigo-500/25 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/20"
+                }`}
               >
                 <MoreHorizontal className="w-4 h-4" />
               </button>
@@ -2210,51 +2692,54 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
         </div>
       </div>
 
-      {/* Inline Progress Strip */}
+      {/* Animated Stage Progress Banner */}
       {taskProg.active && (
-        <div className="shrink-0 rounded-lg border border-indigo-500/35 bg-indigo-500/10 px-3.5 py-2">
-          <div className="flex items-center justify-between text-[12px] font-semibold text-indigo-600 dark:text-indigo-300">
-            <span className="inline-flex items-center gap-2">
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              {taskProg.step}
-            </span>
-            <span className="font-mono tabular">{taskProg.pct}%</span>
-          </div>
-          <div className="h-1 w-full rounded-full bg-indigo-950/20 dark:bg-slate-800 mt-1.5 overflow-hidden">
-            <div
-              className="h-full bg-indigo-500 transition-all duration-300"
-              style={{ width: `${taskProg.pct}%` }}
-            />
-          </div>
+        <div className="shrink-0">
+          <StudioProcessAnimation
+            stage={
+              taskProg.step.toLowerCase().includes("render") ||
+              taskProg.step.toLowerCase().includes("ekspor")
+                ? "render"
+                : "ai_draft"
+            }
+            compact
+            title={taskProg.step}
+            subtitle="ClipCut sedang memproses video Anda, silakan tunggu sebentar..."
+            pct={taskProg.pct}
+          />
         </div>
       )}
 
-      {/* UPPER NLE 3-PANE WORKSPACE (Desktop XL: Bin | Stage | Inspector; Laptop/Mobile: Tabs + Stage) */}
+      {/* UPPER NLE 3-PANE WORKSPACE (Desktop XL: Wider Bin & Inspector | Compact 9:16 Stage) */}
       <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-2.5">
         {/* Desktop XL Left Resource & Script Bin */}
-        <div className="hidden xl:flex xl:col-span-3 flex-col min-h-0 rounded-xl border border-[var(--cc-border)] bg-[var(--cc-panel)] overflow-hidden">
-          <div className="px-3 pt-2.5 pb-2 border-b border-[var(--cc-border)] flex items-center gap-1 shrink-0">
+        <div className="hidden xl:flex xl:col-span-4 flex-col min-h-0 rounded-xl border border-[var(--cc-border)] bg-[var(--cc-panel)] overflow-hidden">
+          <div className="px-3 pt-2 pb-2 border-b border-[var(--cc-border)] flex items-center gap-1 shrink-0">
             {(
               [
-                { id: "media", label: "Bahan" },
-                { id: "script", label: "Skrip" },
-                { id: "audit", label: "Audit" },
+                { id: "media", label: "Bahan", Icon: Film },
+                { id: "script", label: "Skrip", Icon: FileText },
+                { id: "audit", label: "Audit", Icon: BarChart3 },
               ] as const
-            ).map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setBinTab(t.id)}
-                className={`h-7 px-2.5 rounded-md text-[11.5px] font-medium cursor-pointer whitespace-nowrap transition-colors ${
-                  binTab === t.id
-                    ? "bg-[var(--cc-elevated)] text-slate-900 dark:text-slate-100 font-semibold"
-                    : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-                }`}
-              >
-                {t.label}
-                {t.id === "script" && hasUnsavedScript ? " •" : ""}
-              </button>
-            ))}
+            ).map((t) => {
+              const TabIcon = t.Icon;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setBinTab(t.id)}
+                  className={`h-7 px-2.5 rounded-md border text-[11.5px] font-medium cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 transition-colors ${
+                    binTab === t.id
+                      ? "bg-indigo-500/18 text-indigo-700 dark:text-indigo-200 border-indigo-500/35 font-semibold"
+                      : "border-transparent text-slate-600 dark:text-slate-400 hover:bg-indigo-500/10 hover:text-indigo-700 dark:hover:text-indigo-200"
+                  }`}
+                >
+                  <TabIcon className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t.label}</span>
+                  {t.id === "script" && hasUnsavedScript ? " •" : ""}
+                </button>
+              );
+            })}
           </div>
           <div className="flex-1 overflow-y-auto p-3.5">
             {binTab === "media" && renderMediaListSection()}
@@ -2264,29 +2749,33 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
         </div>
 
         {/* Laptop/Mobile Combined Left Panel (< xl only) */}
-        <div className="xl:hidden order-2 lg:order-1 lg:col-span-7 flex flex-col min-h-[340px] lg:min-h-0 rounded-xl border border-[var(--cc-border)] bg-[var(--cc-panel)] overflow-hidden">
-          <div className="px-3 pt-2.5 pb-2 border-b border-[var(--cc-border)] flex items-center gap-1 overflow-x-auto shrink-0">
+        <div className="xl:hidden order-2 lg:order-1 lg:col-span-8 flex flex-col min-h-[340px] lg:min-h-0 rounded-xl border border-[var(--cc-border)] bg-[var(--cc-panel)] overflow-hidden">
+          <div className="px-3 pt-2 pb-2 border-b border-[var(--cc-border)] flex items-center gap-1 overflow-x-auto shrink-0">
             {(
               [
-                { id: "inspector", label: "Inspector" },
-                { id: "media", label: "Bahan" },
-                { id: "script", label: "Skrip" },
-                { id: "audit", label: "Audit" },
+                { id: "inspector", label: "Edit", Icon: Layers },
+                { id: "media", label: "Bahan", Icon: Film },
+                { id: "script", label: "Skrip", Icon: FileText },
+                { id: "audit", label: "Audit", Icon: BarChart3 },
               ] as const
-            ).map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setCompactTab(t.id)}
-                className={`h-7 px-2.5 rounded-md text-[11.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer ${
-                  compactTab === t.id
-                    ? "bg-indigo-600 text-white font-semibold"
-                    : "text-slate-500 hover:bg-[var(--cc-elevated)]"
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
+            ).map((t) => {
+              const TabIcon = t.Icon;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setCompactTab(t.id)}
+                  className={`h-7 px-2.5 rounded-md border text-[11.5px] font-medium whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                    compactTab === t.id
+                      ? "bg-indigo-500/18 text-indigo-700 dark:text-indigo-200 border-indigo-500/35 font-semibold"
+                      : "border-transparent text-slate-600 dark:text-slate-400 hover:bg-indigo-500/10 hover:text-indigo-700 dark:hover:text-indigo-200"
+                  }`}
+                >
+                  <TabIcon className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t.label}</span>
+                </button>
+              );
+            })}
           </div>
           <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
             {compactTab === "inspector" ? (
@@ -2301,81 +2790,125 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
           </div>
         </div>
 
-        {/* CENTER 9:16 MONITOR STAGE */}
-        <div className="order-1 lg:order-2 lg:col-span-5 xl:col-span-5 flex flex-col min-h-[380px] lg:min-h-0 rounded-xl border border-[var(--cc-border)] bg-[var(--cc-panel)] overflow-hidden">
+        {/* CENTER COMPACT 9:16 MONITOR STAGE */}
+        <div className="order-1 lg:order-2 lg:col-span-4 xl:col-span-3 flex flex-col min-h-[360px] lg:min-h-0 rounded-xl border border-[var(--cc-border)] bg-[var(--cc-panel)] overflow-hidden">
           {/* Monitor Toolbar */}
-          <div className="px-3 py-2 border-b border-[var(--cc-border)] flex items-center justify-between gap-2 shrink-0">
-            <div className="flex items-center gap-2 min-w-0">
+          <div className="px-2.5 py-2 border-b border-[var(--cc-border)] flex items-center justify-between gap-1.5 shrink-0">
+            {playerMode === "raw" && rawMediaFile ? (
+              <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-300 truncate">
+                  {rawMediaFile}
+                </span>
+                <button
+                  type="button"
+                  title="Kembali ke pratinjau adegan"
+                  onClick={() => {
+                    pauseAllPlayback();
+                    setRawMediaFile(null);
+                    setPlayerMode("slot");
+                  }}
+                  className="h-6 w-6 rounded flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-[var(--cc-elevated)] cursor-pointer shrink-0"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ) : (
               <SegmentedControl
                 size="sm"
-                value={playerMode}
+                value={playerMode === "full" ? "full" : "slot"}
                 onChange={(m) => {
                   pauseAllPlayback();
+                  setRawMediaFile(null);
                   setPlayerMode(m);
                   if (m === "full") {
                     setFullSlotIdx(0);
                   }
                 }}
                 options={[
-                  { value: "slot", label: "Klip Aktif" },
+                  { value: "slot", label: "Adegan" },
                   {
                     value: "full",
-                    label: "Video Penuh",
+                    label: "Penuh",
                     disabled: !slots.length && !data?.has_output,
                   },
                 ]}
               />
-              {playerMode === "full" && (slots.length > 0 || data?.has_output) && (
-                <span className="hidden sm:inline text-[11px] text-slate-400 whitespace-nowrap">
-                  · {canUseFinalVideo ? "Final MP4" : "Pratinjau Live"}
-                </span>
+            )}
+
+            <div className="flex items-center gap-1 shrink-0">
+              {showSafeZone && playerMode !== "raw" && (
+                <select
+                  value={safeZonePlatform}
+                  onChange={(e) => setSafeZonePlatform(e.target.value as PlatformTarget)}
+                  title="Pilih platform simulasi Safe Zone"
+                  className="h-7 px-1 rounded-md border border-amber-500/40 bg-amber-500/10 text-[10.5px] font-medium text-amber-700 dark:text-amber-300"
+                >
+                  <option value="universal">Univ</option>
+                  <option value="tiktok">TikTok</option>
+                  <option value="shopee">Shopee</option>
+                  <option value="reels">Reels</option>
+                  <option value="shorts">Shorts</option>
+                </select>
+              )}
+              {playerMode !== "raw" && (
+                <button
+                  type="button"
+                  title="Garis batas aman (Safe Zone)"
+                  aria-label="Safe Zone"
+                  onClick={() => setShowSafeZone((v) => !v)}
+                  className={`h-7 w-7 rounded-md border flex items-center justify-center cursor-pointer shrink-0 transition-colors ${
+                    showSafeZone
+                      ? "border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-300"
+                      : "border-[var(--cc-border)] text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                  }`}
+                >
+                  <Grid className="w-3.5 h-3.5" />
+                </button>
               )}
             </div>
-
-            <button
-              type="button"
-              title="Garis batas aman agar teks tidak tertutup tombol Like/Komen & caption TikTok/Reels"
-              onClick={() => setShowSafeZone((v) => !v)}
-              className={`h-7 px-2 rounded-md border text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
-                showSafeZone
-                  ? "border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-300"
-                  : "border-[var(--cc-border)] text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
-              }`}
-            >
-              <Grid className="w-3 h-3" />
-              Safe Zone
-            </button>
           </div>
 
           {/* Dark Studio Canvas + Centered 9:16 Viewport */}
-          <div className="flex-1 min-h-0 cc-stage-grid flex items-center justify-center p-2.5 overflow-hidden">
+          <div className="flex-1 min-h-0 cc-stage-grid flex items-center justify-center p-2 overflow-hidden">
             <div
               onClick={handleStageClick}
-              title={
-                isPlaying
-                  ? "Klik untuk jeda"
-                  : "Klik thumbnail untuk putar video secara keseluruhan"
-              }
-              className="group relative h-full max-h-[370px] xl:max-h-full aspect-[9/16] rounded-lg overflow-hidden bg-black border border-white/10 shadow-2xl select-none cursor-pointer"
+              title={isPlaying ? "Klik untuk jeda" : "Klik untuk putar"}
+              className="group relative h-full max-h-[350px] xl:max-h-full max-w-full aspect-[9/16] rounded-lg overflow-hidden bg-black border border-white/10 shadow-2xl select-none cursor-pointer"
             >
               {playerSrc ? (
                 <video
                   ref={videoRef}
                   src={playerSrc}
-                  muted={isMuted || !fullUseFinal}
+                  muted={isMuted || !(fullUseFinal || playerMode === "raw")}
                   playsInline
-                  onPlay={() => setIsPlaying(true)}
+                  onPlay={() => {
+                    setIsPlaying(true);
+                    if (playerMode === "raw") {
+                      fullVoAudioRef.current?.pause();
+                    } else if (playerMode === "slot" && activeSlot && videoRef.current) {
+                      const offset = Math.max(
+                        0,
+                        videoRef.current.currentTime - Number(activeSlot.sumber_mulai || 0)
+                      );
+                      syncFullVoAudio(true, Number(activeSlot.mulai || 0) + offset);
+                    }
+                  }}
                   onPause={() => {
                     if (!advancingSlotRef.current) {
+                      fullVoAudioRef.current?.pause();
                       setIsPlaying(false);
                     }
                   }}
                   onEnded={() => {
-                    if (playerMode === "full" && fullUseFinal) {
+                    if (playerMode === "raw") {
+                      wantPlayRef.current = false;
+                      setIsPlaying(false);
+                    } else if (playerMode === "full" && fullUseFinal) {
                       endedFullRef.current = true;
                       wantPlayRef.current = false;
                       setIsPlaying(false);
                     } else if (!advancingSlotRef.current) {
+                      fullVoAudioRef.current?.pause();
                       setIsPlaying(false);
                     }
                   }}
@@ -2411,15 +2944,30 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                     const t = v.currentTime;
                     setVideoTime(t);
 
+                    if (playerMode === "raw") {
+                      return;
+                    }
+
                     if (playerMode === "slot" && activeSlot) {
-                      const clipEnd =
-                        Number(activeSlot.sumber_mulai || 0) + Number(activeSlot.durasi || 2);
+                      const clipStart = Number(activeSlot.sumber_mulai || 0);
+                      const clipEnd = clipStart + Number(activeSlot.durasi || 2);
                       if (t >= clipEnd - 0.03) {
                         if (loopSlot) {
-                          v.currentTime = Number(activeSlot.sumber_mulai || 0);
+                          v.currentTime = clipStart;
+                          if (fullVoAudioRef.current) {
+                            try {
+                              fullVoAudioRef.current.currentTime = Math.max(
+                                0,
+                                Number(activeSlot.mulai || 0)
+                              );
+                            } catch {
+                              // ignore
+                            }
+                          }
                         } else {
                           wantPlayRef.current = false;
                           v.pause();
+                          fullVoAudioRef.current?.pause();
                           setIsPlaying(false);
                         }
                       }
@@ -2472,129 +3020,327 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                     }
                   }}
                   className={`w-full h-full ${
-                    modeBingkai === "blur" ? "object-contain bg-slate-950" : "object-cover"
+                    modeBingkai === "blur" && playerMode !== "raw"
+                      ? "object-contain bg-slate-950"
+                      : "object-cover"
                   }`}
                 />
               ) : (
                 <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 text-[12px] p-4 text-center">
                   <Film className="w-7 h-7 mb-2 opacity-60" />
-                  <span>Susun draft timeline untuk melihat pratinjau adegan.</span>
+                  <span>Pilih klip bahan atau susun timeline.</span>
                 </div>
               )}
 
               {/* Subtle Centered Play Affordance when paused */}
-              {playerSrc && !isPlaying && (
+              {playerSrc && !isPlaying && !taskProg.active && (
                 <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-1.5 bg-black/15 group-hover:bg-black/25 transition-colors">
-                  <div className="w-11 h-11 rounded-full bg-black/60 border border-white/20 text-white flex items-center justify-center shadow-lg transition-transform duration-150 group-hover:scale-105">
+                  <div className="w-10 h-10 rounded-full bg-black/60 border border-white/20 text-white flex items-center justify-center shadow-lg transition-transform duration-150 group-hover:scale-105">
                     <Play className="w-4 h-4 ml-0.5 fill-current" />
                   </div>
-                  <span className="px-2 py-0.5 rounded bg-black/60 text-[10px] font-medium text-white/95 opacity-0 group-hover:opacity-100 transition-opacity">
-                    Putar Video Penuh
-                  </span>
+                </div>
+              )}
+
+              {/* Active Stage Processing Overlay inside 9:16 Monitor */}
+              {taskProg.active && (
+                <div className="pointer-events-none absolute inset-0 z-30 bg-slate-950/80 backdrop-blur-[2px] flex items-center justify-center p-3">
+                  <div className="w-full rounded-xl bg-[var(--cc-panel)]/95 border border-indigo-500/35 shadow-xl">
+                    <StudioProcessAnimation
+                      stage={
+                        taskProg.step.toLowerCase().includes("render") ||
+                        taskProg.step.toLowerCase().includes("ekspor")
+                          ? "render"
+                          : "ai_draft"
+                      }
+                      title={taskProg.step}
+                      pct={taskProg.pct}
+                    />
+                  </div>
                 </div>
               )}
 
               {/* Live Client-Side Overlay Simulation (in Klip Aktif & Pratinjau Live modes) */}
-              {!fullUseFinal && playingSlot && (
-                <div className="pointer-events-none absolute inset-0 flex flex-col justify-between p-2.5">
-                  {progressBarAktif && (
-                    <div className="absolute top-0 left-0 right-0 h-1 bg-white/20">
-                      <div
-                        className="h-full bg-amber-400"
-                        style={{
-                          width: `${Math.min(
-                            100,
-                            Math.round(
-                              ((playerMode === "full"
-                                ? timelinePlayheadSec
-                                : playingSlot.akhir || 1) /
-                                totalDurasi) *
-                                100
-                            )
-                          )}%`,
-                        }}
-                      />
-                    </div>
-                  )}
+              {!fullUseFinal && playingSlot && (() => {
+                const resolvedCtaPos: "atas" | "tengah" | "bawah" =
+                  ctaPosisi === "atas" || ctaPosisi === "tengah" || ctaPosisi === "bawah"
+                    ? ctaPosisi
+                    : ctaGaya === "center_spotlight"
+                      ? "tengah"
+                      : safeZonePlatform === "universal" ||
+                          safeZonePlatform === "reels" ||
+                          safeZonePlatform === "shorts"
+                        ? subAktif && subPosisi === "agak_atas"
+                          ? "tengah"
+                          : "atas"
+                        : subAktif && subPosisi === "bawah"
+                          ? "tengah"
+                          : "bawah";
 
-                  {watermarkText && (
+                const effectiveIcon: Exclude<CtaIkon, "auto"> =
+                  ctaIkon !== "auto"
+                    ? ctaIkon
+                    : ctaJenis === "promo"
+                      ? "tag"
+                      : ctaJenis === "follow"
+                        ? "follow"
+                        : ctaJenis === "komentar"
+                          ? "comment"
+                          : ctaJenis === "keranjang"
+                            ? "cart"
+                            : "bag";
+
+                const ctaThemeCls: Record<
+                  CtaWarnaTema,
+                  { card: string; iconBox: string; badge: string; reason: string }
+                > = {
+                  neutral_contrast: {
+                    card: "bg-white/95 text-slate-900 border-slate-300",
+                    iconBox: "bg-emerald-500 text-white",
+                    badge: "bg-emerald-500 text-white",
+                    reason: "bg-slate-900/95 text-slate-100",
+                  },
+                  dark_glass: {
+                    card: "bg-slate-900/90 text-white border-slate-400/50 backdrop-blur-sm",
+                    iconBox: "bg-indigo-500 text-white",
+                    badge: "bg-indigo-500 text-white",
+                    reason: "bg-slate-800/95 text-slate-200",
+                  },
+                  emerald_trust: {
+                    card: "bg-emerald-600/95 text-white border-emerald-200/80",
+                    iconBox: "bg-emerald-950 text-white",
+                    badge: "bg-emerald-950 text-emerald-50",
+                    reason: "bg-slate-900/95 text-emerald-50",
+                  },
+                  coral_amber: {
+                    card: "bg-gradient-to-r from-orange-500 to-rose-600 text-white border-orange-200/80",
+                    iconBox: "bg-indigo-950 text-white",
+                    badge: "bg-indigo-950 text-amber-100",
+                    reason: "bg-zinc-900/95 text-amber-100",
+                  },
+                  gold_accent: {
+                    card: "bg-amber-400/95 text-slate-950 border-white",
+                    iconBox: "bg-slate-950 text-amber-300",
+                    badge: "bg-slate-950 text-amber-300",
+                    reason: "bg-slate-950 text-white",
+                  },
+                };
+                const themeStyle = ctaThemeCls[ctaWarna] || ctaThemeCls.neutral_contrast;
+
+                const ctaLabel =
+                  ctaText.trim() ||
+                  (ctaJenis === "follow"
+                    ? "FOLLOW UNTUK REKOMENDASI"
+                    : ctaJenis === "promo"
+                      ? "AMBIL PROMONYA SEKARANG"
+                      : ctaJenis === "komentar"
+                        ? "KOMEN UNTUK INFO PRODUK"
+                        : "CEK PRODUK DI TAUTAN INI");
+
+                const renderCtaIconEl = (cls: string) => {
+                  switch (effectiveIcon) {
+                    case "bag":
+                      return <ShoppingBag className={cls} />;
+                    case "cart":
+                      return <ShoppingCart className={cls} />;
+                    case "link":
+                      return <Link2 className={cls} />;
+                    case "tag":
+                      return <Tag className={cls} />;
+                    case "tap":
+                      return <MousePointerClick className={cls} />;
+                    case "follow":
+                      return <UserPlus className={cls} />;
+                    case "comment":
+                      return <MessageCircle className={cls} />;
+                    default:
+                      return null;
+                  }
+                };
+
+                const ctaOverlayNode = isCtaSlot ? (
+                  <div className="relative flex flex-col items-center gap-1 max-w-[92%]">
+                    {ctaAlasanAktif &&
+                      ctaAlasan.trim() &&
+                      ctaGaya !== "pill_minimal" && (
+                        <div
+                          className={`px-2 py-0.5 rounded-full text-[7.5px] font-semibold tracking-wide truncate max-w-full shadow ${themeStyle.reason}`}
+                        >
+                          {ctaAlasan.trim().toUpperCase()}
+                        </div>
+                      )}
                     <div
-                      className={`absolute text-[9.5px] font-semibold px-1.5 py-0.5 rounded bg-black/50 text-white/90 ${
-                        watermarkPosisi === "kiri_atas"
-                          ? "top-2.5 left-2.5"
-                          : watermarkPosisi === "bawah_kanan"
-                            ? "bottom-12 right-2.5"
-                            : "top-2.5 right-2.5"
+                      className={`relative flex items-center gap-1.5 border shadow-lg ${themeStyle.card} ${
+                        ctaGaya === "pill_minimal"
+                          ? "px-2.5 py-1 rounded-full text-[9px] font-bold"
+                          : ctaGaya === "center_spotlight"
+                            ? "flex-col px-3 py-2 rounded-xl text-center"
+                            : ctaGaya === "glass_banner"
+                              ? "px-2.5 py-1.5 rounded-xl w-full justify-between"
+                              : ctaGaya === "promo_ribbon"
+                                ? "px-2.5 py-1.5 rounded-lg"
+                                : ctaGaya === "dual_card"
+                                  ? "px-2.5 py-1.5 rounded-xl"
+                                  : "px-2.5 py-1 rounded-full"
                       }`}
                     >
-                      {watermarkText}
+                      {ctaGaya === "promo_ribbon" && (
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[7px] font-extrabold tracking-wider shrink-0 ${themeStyle.badge}`}
+                        >
+                          PROMO
+                        </span>
+                      )}
+                      {effectiveIcon !== "none" && ctaGaya !== "pill_minimal" && (
+                        <span
+                          className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${themeStyle.iconBox}`}
+                        >
+                          {renderCtaIconEl("w-3 h-3")}
+                        </span>
+                      )}
+                      <span className="text-[9.5px] font-extrabold leading-tight truncate max-w-[140px]">
+                        {ctaLabel}
+                      </span>
+                      {(ctaGaya === "floating_pill" ||
+                        ctaGaya === "glass_banner" ||
+                        ctaGaya === "cursor_tap") && (
+                        <span
+                          className={`px-1.5 py-0.5 rounded-full text-[7.5px] font-extrabold shrink-0 ${themeStyle.badge}`}
+                        >
+                          CEK
+                        </span>
+                      )}
+                      {(ctaGaya === "cursor_tap" || ctaAnimasi === "tap_pulse") && (
+                        <span className="absolute -bottom-2 -right-1 w-4 h-4 rounded-full bg-white text-slate-900 border border-slate-300 shadow flex items-center justify-center">
+                          <MousePointerClick className="w-2.5 h-2.5" />
+                        </span>
+                      )}
                     </div>
-                  )}
+                  </div>
+                ) : null;
 
-                  <div className="mt-5 flex flex-col items-center gap-1.5 text-center">
-                    {isHookSlot && hookText && (
+                return (
+                  <div className="pointer-events-none absolute inset-0 flex flex-col justify-between p-2.5">
+                    {isCtaSlot && ctaGaya === "center_spotlight" && (
+                      <div className="absolute inset-0 bg-black/40" />
+                    )}
+
+                    {progressBarAktif && (
+                      <div className="absolute top-0 left-0 right-0 h-1 bg-white/20 z-10">
+                        <div
+                          className="h-full bg-amber-400"
+                          style={{
+                            width: `${Math.min(
+                              100,
+                              Math.round(
+                                ((playerMode === "full"
+                                  ? timelinePlayheadSec
+                                  : playingSlot.akhir || 1) /
+                                  totalDurasi) *
+                                  100
+                              )
+                            )}%`,
+                          }}
+                        />
+                      </div>
+                    )}
+
+                    {watermarkText && (
                       <div
-                        className={`px-2 py-1 rounded-md text-[11px] leading-tight max-w-[92%] shadow ${simFontClass} ${
-                          hookGaya === "outline"
-                            ? "bg-transparent text-white [text-shadow:0_2px_6px_rgba(0,0,0,0.95)]"
-                            : hookWarna === "merah"
-                              ? "bg-rose-600 text-white"
-                              : "bg-amber-400 text-slate-950"
+                        className={`absolute z-10 text-[9.5px] font-semibold px-1.5 py-0.5 rounded bg-black/50 text-white/90 ${
+                          watermarkPosisi === "kiri_atas"
+                            ? "top-2.5 left-2.5"
+                            : watermarkPosisi === "bawah_kanan"
+                              ? "bottom-12 right-2.5"
+                              : "top-2.5 right-2.5"
                         }`}
                       >
-                        {hookText}
+                        {watermarkText}
                       </div>
                     )}
 
-                    {showProofSlot && (
-                      <div className="px-2 py-0.5 rounded bg-emerald-600/90 text-white text-[9.5px] font-semibold inline-flex items-center gap-1">
-                        <ShieldCheck className="w-3 h-3" />
-                        {playingSlot.label_bukti?.[0] || "Bukti Teruji"}
+                    <div className="relative z-10 mt-6 flex flex-col items-center gap-1.5 text-center">
+                      {isHookSlot && hookText && (
+                        <div
+                          className={`px-2 py-1 rounded-md text-[11px] leading-tight max-w-[92%] shadow ${simFontClass} ${
+                            hookGaya === "outline"
+                              ? "bg-transparent text-white [text-shadow:0_2px_6px_rgba(0,0,0,0.95)]"
+                              : hookWarna === "merah"
+                                ? "bg-rose-600 text-white"
+                                : "bg-amber-400 text-slate-950"
+                          }`}
+                        >
+                          {hookText}
+                        </div>
+                      )}
+
+                      {showProofSlot && (
+                        <div className="px-2 py-0.5 rounded bg-emerald-600/90 text-white text-[9.5px] font-semibold inline-flex items-center gap-1">
+                          <ShieldCheck className="w-3 h-3" />
+                          {playingSlot.label_bukti?.[0] || "Bukti Teruji"}
+                        </div>
+                      )}
+
+                      {resolvedCtaPos === "atas" && ctaOverlayNode}
+                    </div>
+
+                    {resolvedCtaPos === "tengah" && ctaOverlayNode && (
+                      <div className="relative z-10 flex items-center justify-center my-auto">
+                        {ctaOverlayNode}
                       </div>
                     )}
+
+                    <div
+                      className={`relative z-10 flex flex-col items-center gap-1.5 text-center ${
+                        subPosisi === "agak_atas"
+                          ? "mb-16"
+                          : subPosisi === "bawah"
+                            ? "mb-3"
+                            : "mb-9"
+                      }`}
+                    >
+                      {resolvedCtaPos === "bawah" && ctaOverlayNode}
+
+                      {subAktif && playingSlot.teks_terjemahan && (
+                        <div
+                          style={{ fontSize: `${simSubFontPx}px` }}
+                          className={`px-2 py-1 rounded bg-black/75 text-white leading-snug max-w-[92%] ${simFontClass}`}
+                        >
+                          {playingSlot.teks_terjemahan}
+                        </div>
+                      )}
+                    </div>
                   </div>
+                );
+              })()}
 
+              {/* Multi-Platform Safe Zone Guides */}
+              {showSafeZone && (
+                <div className="pointer-events-none absolute inset-0 z-20">
+                  <div className="absolute inset-x-2 top-[13%] bottom-[22%] border border-dashed border-emerald-400/70 rounded" />
+                  <div className="absolute inset-x-0 top-0 h-[13%] bg-rose-500/20 border-b border-rose-400/60 flex items-center justify-center text-[8px] font-medium text-rose-100">
+                    {safeZonePlatform === "universal"
+                      ? "UI Atas (Universal)"
+                      : `Header ${safeZonePlatform.toUpperCase()}`}
+                  </div>
+                  <div className="absolute right-1 bottom-[19%] w-7 h-32 rounded border border-rose-400/80 bg-rose-500/25 flex items-center justify-center text-[8px] text-rose-100 [writing-mode:vertical-rl]">
+                    Like/Komen/Bagikan
+                  </div>
                   <div
-                    className={`flex flex-col items-center gap-1.5 text-center ${
-                      subPosisi === "agak_atas"
-                        ? "mb-16"
-                        : subPosisi === "bawah"
-                          ? "mb-3"
-                          : "mb-9"
+                    className={`absolute left-0 right-0 bottom-0 border-t border-rose-400/70 bg-rose-500/25 flex items-center justify-center text-[8.5px] font-medium text-rose-100 ${
+                      safeZonePlatform === "universal" || safeZonePlatform === "shorts"
+                        ? "h-[22%]"
+                        : "h-[18%]"
                     }`}
                   >
-                    {subAktif && playingSlot.teks_terjemahan && (
-                      <div
-                        style={{ fontSize: `${simSubFontPx}px` }}
-                        className={`px-2 py-1 rounded bg-black/75 text-white leading-snug max-w-[92%] ${simFontClass}`}
-                      >
-                        {playingSlot.teks_terjemahan}
-                      </div>
-                    )}
-
-                    {isCtaSlot && ctaText && (
-                      <div
-                        className={`px-2.5 py-1 rounded-md text-[10px] font-bold max-w-[92%] shadow ${
-                          ctaGaya === "pill_minimal"
-                            ? "bg-white/90 text-slate-900"
-                            : "bg-amber-400 text-slate-950 border border-white"
-                        }`}
-                      >
-                        {ctaText}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Safe Zone Guides */}
-              {showSafeZone && (
-                <div className="pointer-events-none absolute inset-0 border border-dashed border-amber-400/75">
-                  <div className="absolute right-1.5 bottom-12 w-7 h-32 rounded border border-rose-400/80 bg-rose-500/20 flex items-center justify-center text-[8.5px] text-rose-100 [writing-mode:vertical-rl]">
-                    Like/Komen
-                  </div>
-                  <div className="absolute left-1.5 right-10 bottom-1.5 h-11 rounded border border-rose-400/80 bg-rose-500/20 flex items-center justify-center text-[8.5px] text-rose-100">
-                    Caption & Keranjang
+                    {safeZonePlatform === "universal"
+                      ? "Zona Caption & UI Bawah (Semua Platform)"
+                      : safeZonePlatform === "tiktok"
+                        ? "Caption & Keranjang TikTok"
+                        : safeZonePlatform === "shopee"
+                          ? "Caption & Keranjang Shopee"
+                          : safeZonePlatform === "reels"
+                            ? "Caption & Audio Reels"
+                            : "Judul & Channel YT Shorts"}
                   </div>
                 </div>
               )}
@@ -2602,7 +3348,7 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
           </div>
 
           {/* Dedicated NLE Transport Bar (never blocks bottom of 9:16 frame) */}
-          <div className="px-3 py-2 border-t border-[var(--cc-border)] bg-[var(--cc-panel)] space-y-1.5 shrink-0">
+          <div className="px-2.5 py-2 border-t border-[var(--cc-border)] bg-[var(--cc-panel)] space-y-1.5 shrink-0">
             <input
               type="range"
               min={transportMin}
@@ -2617,18 +3363,30 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                 } else {
                   setVideoTime(t);
                   if (videoRef.current) videoRef.current.currentTime = t;
+                  if (playerMode === "slot" && activeSlot && fullVoAudioRef.current) {
+                    try {
+                      const offset = Math.max(0, t - Number(activeSlot.sumber_mulai || 0));
+                      fullVoAudioRef.current.currentTime = Math.max(
+                        0,
+                        Number(activeSlot.mulai || 0) + offset
+                      );
+                    } catch {
+                      // ignore
+                    }
+                  }
                 }
               }}
               className="w-full cc-range disabled:opacity-40"
             />
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1">
+            <div className="flex items-center justify-between gap-1.5">
+              <div className="flex items-center gap-0.5">
                 <button
                   type="button"
                   title="Adegan Sebelumnya (Panah Kiri)"
                   disabled={!slots.length || selectedSlotIdx <= 0}
                   onClick={() => {
                     pauseAllPlayback();
+                    setRawMediaFile(null);
                     setSelectedSlotIdx((i) => Math.max(0, i - 1));
                     setPlayerMode("slot");
                   }}
@@ -2641,7 +3399,7 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                   title="Putar / Jeda (Spasi)"
                   disabled={!playerSrc}
                   onClick={togglePlayPause}
-                  className="h-7 w-8 rounded-md bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white flex items-center justify-center cursor-pointer"
+                  className="h-7 w-8 rounded-md border border-indigo-500/35 bg-indigo-500/16 hover:bg-indigo-500/25 disabled:opacity-40 text-indigo-700 dark:text-indigo-200 flex items-center justify-center cursor-pointer transition-colors"
                 >
                   {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
                 </button>
@@ -2651,6 +3409,7 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                   disabled={!slots.length || selectedSlotIdx >= slots.length - 1}
                   onClick={() => {
                     pauseAllPlayback();
+                    setRawMediaFile(null);
                     setSelectedSlotIdx((i) => Math.min(slots.length - 1, i + 1));
                     setPlayerMode("slot");
                   }}
@@ -2661,7 +3420,7 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                 {playerMode === "slot" && (
                   <button
                     type="button"
-                    title="Ulangi Klip Aktif"
+                    title="Ulangi Adegan Aktif"
                     onClick={() => setLoopSlot((v) => !v)}
                     className={`h-7 w-7 rounded-md flex items-center justify-center cursor-pointer ${
                       loopSlot
@@ -2686,14 +3445,20 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                 </button>
               </div>
 
-              <div className="flex items-center gap-2 text-[11px] font-mono tabular text-slate-600 dark:text-slate-300">
-                <span>
-                  {fmtTimecode(timelinePlayheadSec)} / {fmtTimecode(totalDurasi)}
-                </span>
-                {playingSlot && (
-                  <span className="hidden sm:inline text-slate-400">
-                    · #{playingSlot.indeks + 1}
+              <div className="flex items-center gap-1.5 text-[10.5px] font-mono tabular text-slate-500 dark:text-slate-300 shrink-0">
+                {playerMode === "raw" ? (
+                  <span>
+                    {fmtTimecode(videoTime)} / {fmtTimecode(videoDur)}
                   </span>
+                ) : (
+                  <>
+                    <span>
+                      {fmtTimecode(timelinePlayheadSec)} / {fmtTimecode(totalDurasi)}
+                    </span>
+                    {playingSlot && (
+                      <span className="text-slate-400">#{playingSlot.indeks + 1}</span>
+                    )}
+                  </>
                 )}
               </div>
             </div>
@@ -2701,23 +3466,23 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
         </div>
 
         {/* Desktop XL Right Contextual Inspector */}
-        <div className="hidden xl:flex xl:col-span-4 flex-col min-h-0 rounded-xl border border-[var(--cc-border)] bg-[var(--cc-panel)] overflow-hidden">
+        <div className="hidden xl:flex xl:col-span-5 flex-col min-h-0 rounded-xl border border-[var(--cc-border)] bg-[var(--cc-panel)] overflow-hidden">
           {renderInspectorSection()}
         </div>
       </div>
 
       {/* BOTTOM MULTI-TRACK VISUAL TIMELINE DOCK */}
-      <div className="shrink-0 xl:h-[225px] rounded-xl border border-[var(--cc-border)] bg-[var(--cc-panel)] flex flex-col overflow-hidden">
+      <div className="shrink-0 xl:h-[238px] rounded-xl border border-[var(--cc-border)] bg-[var(--cc-panel)] flex flex-col overflow-hidden">
         {/* Timeline Toolbar */}
-        <div className="px-3.5 py-2 border-b border-[var(--cc-border)] flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-3 text-[12px]">
+        <div className="px-3 py-1.5 border-b border-[var(--cc-border)] flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2.5 text-[12px]">
             <span className="font-semibold text-slate-900 dark:text-slate-100">Timeline</span>
-            <span className="font-mono tabular text-[11.5px] text-slate-500">
+            <span className="font-mono tabular text-[11px] text-slate-500">
               {slots.length} Adegan · {fmtDur(totalDurasi)}
             </span>
 
             {slots.length > 0 && (
-              <div className="hidden sm:flex items-center gap-1.5 pl-2 border-l border-[var(--cc-border)]">
+              <div className="hidden sm:flex items-center gap-1 pl-2 border-l border-[var(--cc-border)]">
                 <button
                   type="button"
                   title="Perkecil Timeline"
@@ -2739,7 +3504,7 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                     setFitTimeline(false);
                     setTimelineZoom(Number(e.target.value));
                   }}
-                  className="w-20 cc-range"
+                  className="w-16 cc-range"
                 />
                 <button
                   type="button"
@@ -2754,66 +3519,72 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                 </button>
                 <button
                   type="button"
-                  title="Pas Layar (tampilkan seluruh adegan tanpa scroll horizontal)"
+                  title="Pas Layar"
+                  aria-label="Pas Layar"
                   onClick={() => setFitTimeline((f) => !f)}
-                  className={`h-6 px-2 rounded text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer ${
+                  className={`h-6 w-6 rounded flex items-center justify-center cursor-pointer ${
                     fitTimeline
                       ? "bg-indigo-500/15 text-indigo-600 dark:text-indigo-300"
                       : "text-slate-500 hover:bg-[var(--cc-elevated)]"
                   }`}
                 >
-                  <Maximize2 className="w-3 h-3" />
-                  Pas Layar
+                  <Maximize2 className="w-3.5 h-3.5" />
                 </button>
               </div>
             )}
           </div>
 
-          {/* Active Slot Quick Controls & Micro-Hint */}
+          {/* Active Slot Quick Icon Controls */}
           {activeSlot && (
-            <div className="flex items-center gap-2 text-[11.5px]">
-              <span className="hidden md:inline text-[11px] text-slate-400 mr-1">
-                Klik 1x: Putar · Klik 2x: Ganti klip
-              </span>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  title="Atur Titik Mulai & Durasi"
-                  onClick={() => {
-                    setTimeModalSlot(activeSlot);
-                    setEditSumberMulai(activeSlot.sumber_mulai);
-                    setEditDurasi(activeSlot.durasi);
-                  }}
-                  className="h-7 px-2 rounded-md border border-[var(--cc-border)] hover:bg-[var(--cc-elevated)] inline-flex items-center gap-1 font-medium cursor-pointer whitespace-nowrap"
-                >
-                  <Clock className="w-3 h-3" />
-                  Waktu
-                </button>
-                <button
-                  type="button"
-                  title="Kunci / Buka Kunci (L)"
-                  onClick={() => handleToggleLock(activeSlot)}
-                  className={`h-7 w-7 rounded-md border flex items-center justify-center cursor-pointer ${
-                    activeSlot.terkunci
-                      ? "border-amber-500/40 bg-amber-500/10 text-amber-500"
-                      : "border-[var(--cc-border)] text-slate-500 hover:bg-[var(--cc-elevated)]"
-                  }`}
-                >
-                  {activeSlot.terkunci ? (
-                    <Lock className="w-3.5 h-3.5" />
-                  ) : (
-                    <Unlock className="w-3.5 h-3.5" />
-                  )}
-                </button>
-                <button
-                  type="button"
-                  title="Hapus Slot"
-                  onClick={() => handleDeleteSlot(activeSlot)}
-                  className="h-7 w-7 rounded-md border border-[var(--cc-border)] text-slate-500 hover:text-rose-500 hover:bg-rose-500/10 flex items-center justify-center cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                title="Ganti Klip Adegan"
+                aria-label="Ganti Klip Adegan"
+                onClick={() => void handleOpenSwapModal(activeSlot)}
+                className="h-7 w-7 rounded-md border border-[var(--cc-border)] text-slate-500 hover:text-indigo-500 hover:bg-[var(--cc-elevated)] flex items-center justify-center cursor-pointer"
+              >
+                <Repeat className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                title="Atur Titik Mulai & Durasi"
+                aria-label="Atur Titik Mulai & Durasi"
+                onClick={() => {
+                  setTimeModalSlot(activeSlot);
+                  setEditSumberMulai(activeSlot.sumber_mulai);
+                  setEditDurasi(activeSlot.durasi);
+                }}
+                className="h-7 w-7 rounded-md border border-[var(--cc-border)] text-slate-500 hover:bg-[var(--cc-elevated)] flex items-center justify-center cursor-pointer"
+              >
+                <Clock className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                title={activeSlot.terkunci ? "Buka Kunci (L)" : "Kunci Adegan (L)"}
+                aria-label="Kunci Adegan"
+                onClick={() => handleToggleLock(activeSlot)}
+                className={`h-7 w-7 rounded-md border flex items-center justify-center cursor-pointer ${
+                  activeSlot.terkunci
+                    ? "border-amber-500/40 bg-amber-500/10 text-amber-500"
+                    : "border-[var(--cc-border)] text-slate-500 hover:bg-[var(--cc-elevated)]"
+                }`}
+              >
+                {activeSlot.terkunci ? (
+                  <Lock className="w-3.5 h-3.5" />
+                ) : (
+                  <Unlock className="w-3.5 h-3.5" />
+                )}
+              </button>
+              <button
+                type="button"
+                title="Hapus Adegan"
+                aria-label="Hapus Adegan"
+                onClick={() => handleDeleteSlot(activeSlot)}
+                className="h-7 w-7 rounded-md border border-[var(--cc-border)] text-slate-500 hover:text-rose-500 hover:bg-rose-500/10 flex items-center justify-center cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
             </div>
           )}
         </div>
@@ -2822,19 +3593,17 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
         {!slots.length ? (
           <div className="flex-1 p-6 flex flex-col items-center justify-center text-center text-[12px] text-slate-500">
             <span>
-              Timeline masih kosong. Klik{" "}
-              <strong className="text-slate-800 dark:text-slate-200">Buat Draft AI</strong> di
-              bagian atas untuk menyusun klip secara otomatis.
+              Timeline kosong. Gunakan <strong className="text-slate-800 dark:text-slate-200">Buat Draft AI</strong> untuk menyusun adegan.
             </span>
           </div>
         ) : (
           <div className="flex-1 min-h-0 overflow-x-auto overflow-y-hidden flex flex-col select-none">
             <div
-              className="flex-1 flex flex-col min-w-full relative"
+              className="flex-1 min-h-0 flex flex-col min-w-full relative"
               style={
                 fitTimeline
                   ? { width: "100%" }
-                  : { minWidth: `${Math.max(760, Math.round(slots.length * 145 * timelineZoom))}px` }
+                  : { minWidth: `${Math.max(820, Math.round(slots.length * 170 * timelineZoom))}px` }
               }
             >
               {/* Timecode Ruler (click to seek) */}
@@ -2844,7 +3613,7 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                   const ratio = (e.clientX - rect.left) / Math.max(rect.width, 1);
                   jumpTimelineToPct(ratio);
                 }}
-                className="h-6 pl-16 pr-2 border-b border-[var(--cc-border)] bg-[var(--cc-elevated)]/50 flex items-center justify-between text-[10px] font-mono tabular text-slate-400 cursor-pointer shrink-0"
+                className="h-5 pl-10 pr-2 border-b border-[var(--cc-border)] bg-[var(--cc-elevated)]/40 flex items-center justify-between text-[10px] font-mono tabular text-slate-400 cursor-pointer shrink-0"
               >
                 {rulerTicks.map((tick, i) => (
                   <span key={i}>{tick}</span>
@@ -2852,10 +3621,10 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
               </div>
 
               {/* 3 Stacked Multi-Tracks + Playhead */}
-              <div className="flex-1 relative flex flex-col justify-between p-1.5 gap-1">
+              <div className="flex-1 min-h-0 relative flex flex-col justify-between p-1.5 gap-1">
                 {/* Playhead Needle across track lane */}
                 <div
-                  className="pointer-events-none absolute top-0 bottom-0 left-16 right-2 z-20"
+                  className="pointer-events-none absolute top-0 bottom-0 left-10 right-2 z-20"
                   aria-hidden="true"
                 >
                   <div
@@ -2867,13 +3636,19 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                 </div>
 
                 {/* Track T: Overlay & Text */}
-                <div className="flex items-center gap-1.5 h-6 shrink-0">
-                  <div className="w-14 shrink-0 text-[10.5px] font-mono text-slate-400 text-right pr-1">
-                    T · Teks
+                <div className="flex items-center gap-1.5 h-5 shrink-0">
+                  <div
+                    title="Track Teks & Overlay"
+                    className="w-7 shrink-0 text-[10px] font-mono text-slate-400 text-right pr-0.5"
+                  >
+                    T
                   </div>
                   <div className="flex-1 flex gap-1 h-full min-w-0">
                     {slots.map((slot, idx) => {
                       const pct = Math.max(4, (slot.durasi / totalDurasi) * 100);
+                      const highlightedIdx =
+                        playerMode === "full" && !fullUseFinal ? fullSlotIdx : selectedSlotIdx;
+                      const isActiveTrack = playerMode !== "raw" && idx === highlightedIdx;
                       const hasHook = hookAktif && (slot.peran_alur?.toLowerCase() === "hook" || idx === 0);
                       const hasCta =
                         ctaAktif && (slot.peran_alur?.toLowerCase() === "cta" || idx === slots.length - 1);
@@ -2892,12 +3667,10 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                             playSingleSlot(idx);
                           }}
                           style={{ width: `${pct}%`, flexGrow: slot.durasi }}
-                          className={`h-full px-1.5 rounded border text-[10px] truncate text-left cursor-pointer transition-colors ${
-                            hasHook
-                              ? "border-rose-500/40 bg-rose-500/12 text-rose-700 dark:text-rose-300 font-semibold"
-                              : hasCta
-                                ? "border-pink-500/40 bg-pink-500/12 text-pink-700 dark:text-pink-300 font-semibold"
-                                : "border-[var(--cc-border)] bg-[var(--cc-elevated)]/60 text-slate-600 dark:text-slate-300"
+                          className={`h-full px-1.5 rounded border text-[9.5px] truncate text-left cursor-pointer transition-colors ${
+                            isActiveTrack
+                              ? "border-indigo-500/60 bg-indigo-500/12 text-indigo-700 dark:text-indigo-200 font-semibold"
+                              : "border-[var(--cc-border)] bg-[var(--cc-elevated)]/25 text-slate-500 dark:text-slate-400 hover:bg-[var(--cc-elevated)]/55"
                           }`}
                         >
                           {label}
@@ -2907,24 +3680,27 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                   </div>
                 </div>
 
-                {/* Track V1: Main Video Clips */}
-                <div className="flex items-stretch gap-1.5 flex-1 min-h-0">
-                  <div className="w-14 shrink-0 text-[10.5px] font-mono text-slate-400 text-right pr-1 flex items-center justify-end">
-                    V1 · Klip
+                {/* Track V1: Main Video Clips with Proportional 9:16 Thumbnails */}
+                <div className="flex items-stretch gap-1.5 flex-1 min-h-[96px]">
+                  <div
+                    title="Track Video Adegan"
+                    className="w-7 shrink-0 text-[10px] font-mono text-slate-400 text-right pr-0.5 flex items-center justify-end"
+                  >
+                    V1
                   </div>
-                  <div className="flex-1 flex gap-1 min-w-0 h-full">
+                  <div className="flex-1 flex gap-1 min-w-0 min-h-0">
                     {slots.map((slot, idx) => {
                       const pct = Math.max(4, (slot.durasi / totalDurasi) * 100);
                       const highlightedIdx =
                         playerMode === "full" && !fullUseFinal ? fullSlotIdx : selectedSlotIdx;
-                      const selected = idx === highlightedIdx;
+                      const selected = playerMode !== "raw" && idx === highlightedIdx;
                       const isDropTarget = dragOverIdx === idx && dragFromIdx !== idx;
                       const role = roleAccentClass(slot.peran_alur);
                       return (
                         <div
                           key={slot.indeks}
                           draggable
-                          title="Klik 1x: Putar adegan · Klik 2x: Ganti klip"
+                          title={`#${idx + 1} ${role.label} · ${slot.video_file} (Klik untuk putar visual + VO)`}
                           onDragStart={() => setDragFromIdx(idx)}
                           onDragOver={(e) => {
                             e.preventDefault();
@@ -2966,21 +3742,28 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                             void handleOpenSwapModal(slot);
                           }}
                           style={{ width: `${pct}%`, flexGrow: slot.durasi }}
-                          className={`group relative rounded-lg border overflow-hidden cursor-pointer flex flex-col justify-between transition-colors ${
-                            role.bar
-                          } ${
+                          className={`group relative rounded-lg border overflow-hidden cursor-pointer flex flex-col justify-between min-h-0 transition-all ${
                             selected
-                              ? "ring-2 ring-indigo-500"
+                              ? "border-indigo-500 bg-indigo-500/14 ring-2 ring-indigo-500/80 opacity-100 shadow-sm"
                               : isDropTarget
-                                ? "ring-2 ring-amber-400"
-                                : "opacity-90 hover:opacity-100"
+                                ? "border-amber-400 bg-amber-500/10 ring-2 ring-amber-400 opacity-100"
+                                : `${role.bar} opacity-75 hover:opacity-100`
                           }`}
                         >
-                          {/* Top 3px Role Stripe */}
-                          <div className={`h-[3px] w-full shrink-0 ${role.stripe}`} />
+                          {/* Subtle Top Accent Bar (Full focus on active slot) */}
+                          <div
+                            className={`h-[2px] w-full shrink-0 ${
+                              selected ? "bg-indigo-500" : role.stripe
+                            }`}
+                          />
 
-                          <div className="px-2 py-1.5 flex items-center gap-2 min-w-0 flex-1">
-                            <div className="relative w-7 h-11 rounded overflow-hidden bg-slate-900 shrink-0">
+                          <div className="px-2 py-1.5 flex items-center gap-2 min-w-0 flex-1 min-h-0">
+                            {/* Proportional 9:16 Thumbnail (larger than before, contained cleanly inside card) */}
+                            <div
+                              className={`relative w-11 aspect-[9/16] rounded overflow-hidden bg-slate-900 shrink-0 border ${
+                                selected ? "border-indigo-400/70" : "border-white/10"
+                              }`}
+                            >
                               <img
                                 src={`/api/thumb?proyek=${encodeURIComponent(
                                   proyekKey
@@ -2990,22 +3773,46 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                                 referrerPolicy="no-referrer"
                                 className="w-full h-full object-cover"
                               />
-                              <div className="pointer-events-none absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                                <Play className="w-3 h-3 text-white fill-current" />
+                              <div
+                                className={`pointer-events-none absolute inset-0 flex items-center justify-center bg-black/35 transition-opacity ${
+                                  selected && isPlaying
+                                    ? "opacity-100"
+                                    : "opacity-0 group-hover:opacity-100"
+                                }`}
+                              >
+                                {selected && isPlaying ? (
+                                  <Pause className="w-3.5 h-3.5 text-white fill-current" />
+                                ) : (
+                                  <Play className="w-3.5 h-3.5 ml-0.5 text-white fill-current" />
+                                )}
                               </div>
                             </div>
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center justify-between gap-1 text-[10px]">
-                                <span className={`font-bold truncate ${role.text}`}>
-                                  #{idx + 1} {role.label}
+
+                            {/* Clean Non-Colliding Slot Metadata */}
+                            <div className="min-w-0 flex-1 flex flex-col justify-center gap-1 overflow-hidden">
+                              <div className="flex items-center justify-between gap-1 text-[10px] leading-none">
+                                <span
+                                  className={`font-bold truncate ${
+                                    selected ? "text-indigo-600 dark:text-indigo-300" : role.text
+                                  }`}
+                                >
+                                  #{idx + 1} · {role.label}
                                 </span>
-                                <span className="font-mono tabular opacity-80 shrink-0 flex items-center gap-0.5">
+                                <span className="font-mono tabular text-slate-500 dark:text-slate-400 shrink-0 inline-flex items-center gap-0.5">
                                   {slot.terkunci && <Lock className="w-2.5 h-2.5 text-amber-500" />}
                                   {slot.durasi.toFixed(1)}s
                                 </span>
                               </div>
-                              <div className="text-[11px] font-medium truncate mt-0.5">
-                                {slot.video_file}
+
+                              <div className="space-y-0.5 min-w-0">
+                                <div className="text-[11px] font-medium truncate text-slate-800 dark:text-slate-100">
+                                  {slot.video_file}
+                                </div>
+                                {slot.teks_terjemahan && (
+                                  <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                                    {slot.teks_terjemahan}
+                                  </div>
+                                )}
                               </div>
                             </div>
                           </div>
@@ -3015,31 +3822,28 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                   </div>
                 </div>
 
-                {/* Track A1/A2: Voice Over & BGM */}
-                <div className="flex items-center gap-1.5 h-7 shrink-0">
-                  <div className="w-14 shrink-0 text-[10.5px] font-mono text-slate-400 text-right pr-1">
-                    A · Audio
+                {/* Track A: Voice Over & BGM */}
+                <div className="flex items-center gap-1.5 h-6 shrink-0">
+                  <div
+                    title="Track Audio VO & BGM"
+                    className="w-7 shrink-0 text-[10px] font-mono text-slate-400 text-right pr-0.5"
+                  >
+                    A
                   </div>
-                  <div className="flex-1 flex flex-col gap-0.5 h-full min-w-0">
-                    <div className="h-4 rounded bg-emerald-500/12 border border-emerald-500/30 px-2 flex items-center justify-between text-[10px] text-emerald-700 dark:text-emerald-300 overflow-hidden">
+                  <div className="flex-1 flex gap-1 h-full min-w-0">
+                    <div className="flex-1 h-full rounded bg-emerald-500/[0.06] border border-[var(--cc-border)] px-2 flex items-center justify-between text-[10px] text-emerald-700/90 dark:text-emerald-300/90 overflow-hidden">
                       <span className="inline-flex items-center gap-1 truncate font-medium">
                         <FileAudio className="w-3 h-3 shrink-0" />
                         {data?.media?.audio?.[0]?.file || "Voice Over"}
                       </span>
                       <span className="font-mono tabular shrink-0">{fmtDur(totalDurasi)}</span>
                     </div>
-                    <div
-                      className={`h-2.5 rounded px-2 flex items-center text-[9px] overflow-hidden ${
-                        bgmAktif
-                          ? "bg-indigo-500/15 border border-indigo-500/30 text-indigo-600 dark:text-indigo-300"
-                          : "bg-[var(--cc-elevated)] text-slate-400 opacity-50"
-                      }`}
-                    >
-                      <span className="inline-flex items-center gap-1 truncate">
-                        <Music className="w-2.5 h-2.5 shrink-0" />
-                        BGM {bgmAktif ? `(${Math.round(bgmVol * 100)}%)` : "Nonaktif"}
-                      </span>
-                    </div>
+                    {bgmAktif && (
+                      <div className="h-full rounded bg-indigo-500/[0.06] border border-[var(--cc-border)] px-2 flex items-center gap-1 text-[10px] text-indigo-600/85 dark:text-indigo-300/85 shrink-0">
+                        <Music className="w-3 h-3 shrink-0" />
+                        <span className="font-mono tabular">{Math.round(bgmVol * 100)}%</span>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -3051,7 +3855,10 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
       {/* Swap Clip Modal */}
       <Modal
         open={Boolean(swapModalSlot)}
-        onClose={() => setSwapModalSlot(null)}
+        onClose={() => {
+          setPreviewKandidatKey(null);
+          setSwapModalSlot(null);
+        }}
         title={`Ganti Klip Adegan #${swapModalSlot ? swapModalSlot.indeks + 1 : ""}${
           swapModalSlot?.peran_alur ? ` · ${swapModalSlot.peran_alur}` : ""
         }`}
@@ -3059,9 +3866,11 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
         maxWidthClass="max-w-2xl"
       >
         {kandidatLoading ? (
-          <div className="p-8 text-center text-[12.5px] text-slate-500">
-            Mencari kandidat klip terbaik...
-          </div>
+          <StudioProcessAnimation
+            stage="scan"
+            title="Mencari kandidat klip terbaik..."
+            subtitle="Menilai kecocokan visual & durasi dengan segmen VO"
+          />
         ) : !kandidatAlternatif.length && !kandidatSemua.length ? (
           <div className="p-8 text-center text-[12.5px] text-slate-500">
             Tidak ada kandidat klip alternatif lain di slot ini.
@@ -3085,25 +3894,31 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
             return (
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--cc-border)]">
-                  <div className="inline-flex rounded-lg bg-[var(--cc-elevated)] p-0.5 border border-[var(--cc-border)]">
+                  <div className="inline-flex rounded-lg bg-indigo-500/[0.05] p-0.5 border border-indigo-500/20">
                     <button
                       type="button"
-                      onClick={() => setKandidatTab("rekomendasi")}
-                      className={`h-7 px-3 rounded-md text-[11.5px] font-medium cursor-pointer transition-colors ${
+                      onClick={() => {
+                        setPreviewKandidatKey(null);
+                        setKandidatTab("rekomendasi");
+                      }}
+                      className={`h-7 px-3 rounded-md border text-[11.5px] font-medium cursor-pointer transition-colors ${
                         kandidatTab === "rekomendasi"
-                          ? "bg-indigo-600 text-white"
-                          : "text-[var(--cc-text-secondary)] hover:text-[var(--cc-text)]"
+                          ? "bg-indigo-500/18 text-indigo-700 dark:text-indigo-200 border-indigo-500/35 font-semibold"
+                          : "border-transparent text-slate-600 dark:text-slate-400 hover:bg-indigo-500/10 hover:text-indigo-700 dark:hover:text-indigo-200"
                       }`}
                     >
                       Rekomendasi ({kandidatAlternatif.length})
                     </button>
                     <button
                       type="button"
-                      onClick={() => setKandidatTab("semua")}
-                      className={`h-7 px-3 rounded-md text-[11.5px] font-medium cursor-pointer transition-colors ${
+                      onClick={() => {
+                        setPreviewKandidatKey(null);
+                        setKandidatTab("semua");
+                      }}
+                      className={`h-7 px-3 rounded-md border text-[11.5px] font-medium cursor-pointer transition-colors ${
                         kandidatTab === "semua"
-                          ? "bg-indigo-600 text-white"
-                          : "text-[var(--cc-text-secondary)] hover:text-[var(--cc-text)]"
+                          ? "bg-indigo-500/18 text-indigo-700 dark:text-indigo-200 border-indigo-500/35 font-semibold"
+                          : "border-transparent text-slate-600 dark:text-slate-400 hover:bg-indigo-500/10 hover:text-indigo-700 dark:hover:text-indigo-200"
                       }`}
                     >
                       Semua Potongan ({kandidatSemua.length})
@@ -3113,7 +3928,10 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                   {uniqueVideoFiles.length > 1 && (
                     <select
                       value={kandidatVideoFilter}
-                      onChange={(e) => setKandidatVideoFilter(e.target.value)}
+                      onChange={(e) => {
+                        setPreviewKandidatKey(null);
+                        setKandidatVideoFilter(e.target.value);
+                      }}
                       className="h-7 px-2.5 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-surface)] text-[11.5px] max-w-[240px]"
                     >
                       <option value="all">Semua Video ({uniqueVideoFiles.length})</option>
@@ -3129,10 +3947,10 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                 {swapModalSlot && (
                   <div className="px-3 py-1.5 rounded-lg bg-[var(--cc-elevated)]/70 border border-[var(--cc-border)] text-[11px] text-[var(--cc-text-secondary)] flex items-center justify-between gap-2">
                     <span className="truncate">
-                      Aktif sekarang: <strong className="text-[var(--cc-text)]">{swapModalSlot.video_file}</strong> @{" "}
-                      <span className="font-mono">{swapModalSlot.sumber_mulai.toFixed(1)}s</span>
+                      Aktif: <strong className="text-[var(--cc-text)]">{swapModalSlot.video_file}</strong> ·{" "}
+                      <span className="font-mono tabular">{swapModalSlot.sumber_mulai.toFixed(1)}s</span>
                     </span>
-                    <span className="font-mono shrink-0">Butuh {swapModalSlot.durasi.toFixed(1)}s</span>
+                    <span className="font-mono tabular shrink-0">Durasi {swapModalSlot.durasi.toFixed(1)}s</span>
                   </div>
                 )}
 
@@ -3143,60 +3961,22 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[60vh] overflow-y-auto pr-1">
                     {filtered.map((k, i) => {
-                      const scoreVal = typeof k.skor?.total === "number" ? k.skor.total : null;
+                      const cardKey = `${k.video_id}_${k.sumber_mulai}_${i}`;
                       return (
-                        <button
-                          key={`${k.video_id}_${k.sumber_mulai}_${i}`}
-                          type="button"
-                          onClick={() => handleSwapWithKandidat(k)}
-                          className="flex items-start gap-3 p-2.5 rounded-lg border border-[var(--cc-border)] hover:border-indigo-500 hover:bg-[var(--cc-elevated)]/50 text-left transition-colors cursor-pointer"
-                        >
-                          <img
-                            src={`/api/thumb?proyek=${encodeURIComponent(proyekKey)}&video_id=${
-                              k.video_id
-                            }&t=${k.sumber_mulai}`}
-                            alt=""
-                            loading="lazy"
-                            referrerPolicy="no-referrer"
-                            className="w-12 h-20 rounded object-cover bg-slate-900 shrink-0"
-                          />
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-[12px] font-semibold truncate flex-1">
-                                {k.video_file}
-                              </span>
-                              {k.kategori_media && (
-                                <span
-                                  className={`px-1.5 py-0.5 rounded text-[9.5px] font-semibold uppercase shrink-0 ${
-                                    k.kategori_media === "detail"
-                                      ? "bg-emerald-500/15 text-emerald-500"
-                                      : k.kategori_media === "demo"
-                                        ? "bg-amber-500/15 text-amber-500"
-                                        : "bg-slate-500/15 text-slate-400"
-                                  }`}
-                                >
-                                  {k.kategori_media}
-                                </span>
-                              )}
-                            </div>
-                            <div className="flex items-center gap-1.5 text-[11px] font-mono text-slate-400 mt-0.5">
-                              <span>
-                                Mulai {k.sumber_mulai.toFixed(1)}s · {k.sumber_durasi.toFixed(1)}s
-                              </span>
-                              {k.jenis_bidikan && k.jenis_bidikan !== "-" && (
-                                <span className="px-1 rounded bg-[var(--cc-elevated)] text-[10px]">
-                                  {k.jenis_bidikan}
-                                </span>
-                              )}
-                              {scoreVal !== null && (
-                                <span className="ml-auto text-indigo-400 font-semibold">
-                                  {(scoreVal * 100).toFixed(0)}
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-[11px] text-slate-500 line-clamp-2 mt-1">{k.alasan}</div>
-                          </div>
-                        </button>
+                        <KandidatSwapCard
+                          key={cardKey}
+                          k={k}
+                          proyekKey={proyekKey}
+                          mediaRevision={mediaRevision}
+                          isPreviewing={previewKandidatKey === cardKey}
+                          onTogglePreview={() =>
+                            setPreviewKandidatKey((cur) => (cur === cardKey ? null : cardKey))
+                          }
+                          onApply={() => {
+                            setPreviewKandidatKey(null);
+                            void handleSwapWithKandidat(k);
+                          }}
+                        />
                       );
                     })}
                   </div>

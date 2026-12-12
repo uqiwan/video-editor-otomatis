@@ -8,6 +8,9 @@ export default defineConfig({
   publicDir: path.resolve(__dirname, "../public"),
   plugins: [react(), tailwindcss()],
   server: {
+    host: "0.0.0.0",
+    port: 3000,
+    allowedHosts: true,
     hmr: false,
   },
   build: {

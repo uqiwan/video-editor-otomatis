@@ -83,6 +83,92 @@
   cursor: pointer;
 }
 
+@keyframes cc-eq-bounce {
+  0%,
+  100% {
+    transform: scaleY(0.32);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes cc-shimmer-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+@keyframes cc-float-bob {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes cc-film-glide {
+  0% {
+    transform: translateX(0px);
+  }
+  100% {
+    transform: translateX(-28px);
+  }
+}
+
+@keyframes cc-scan-sweep {
+  0%,
+  100% {
+    transform: translateY(-10px);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translateY(10px);
+    opacity: 1;
+  }
+}
+
+.cc-eq-bar {
+  transform-origin: bottom center;
+  animation: cc-eq-bounce 0.9s ease-in-out infinite;
+}
+
+.cc-shimmer-bar {
+  position: relative;
+  overflow: hidden;
+}
+
+.cc-shimmer-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 42%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.45),
+    transparent
+  );
+  animation: cc-shimmer-slide 1.35s ease-in-out infinite;
+}
+
+.cc-float-bob {
+  animation: cc-float-bob 1.6s ease-in-out infinite;
+}
+
+.cc-film-glide {
+  animation: cc-film-glide 1.8s linear infinite;
+}
+
+.cc-scan-sweep {
+  animation: cc-scan-sweep 1.5s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

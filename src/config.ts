@@ -2,10 +2,18 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type {
+  ColorLookPreset,
+  CtaAnimasi,
+  CtaGayaVisual,
+  CtaSfxPreset,
+  CtaWarnaTema,
+  EditStylePreset,
+  FontGaya,
   KonfigurasiData,
   RenderQualityPreset,
   RitmeEditing,
   SubtitleUkuranPreset,
+  TransisiGaya,
 } from "./types.js";
 
 export const FOLDER_UTAMA = process.cwd();
@@ -222,12 +230,18 @@ export function buatKonfigurasiDefault(overrides?: Record<string, any> | null): 
     strategi_hook: "auto",
     cta_aktif: true,
     cta_durasi_min: 2.5,
-    cta_text_default: "Cek keranjang kiri bawah sekarang!",
+    cta_text_default: "Cek produknya di tautan sekarang!",
     cta_ikon_y_bawah: 1480,
     strategi_cta: "auto",
     cta_alasan_aktif: true,
     cta_alasan_default: "",
-    cta_gaya_visual: "dual_card",
+    cta_jenis: "produk",
+    cta_gaya_visual: "floating_pill",
+    cta_posisi: "auto",
+    cta_warna_tema: "neutral_contrast",
+    cta_ikon: "auto",
+    cta_animasi: "shimmer_pop",
+    cta_sfx_preset: "whoosh_click",
     subtitle_aktif: true,
     subtitle_margin_bawah: 430,
     subtitle_ukuran_font: 58,
@@ -267,7 +281,7 @@ export function buatKonfigurasiDefault(overrides?: Record<string, any> | null): 
     warna_konsisten: true,
     beat_sync_bgm: true,
     bgm_auto_energy_start: true,
-    platform_target: "tiktok",
+    platform_target: "universal",
     retention_micro_cuts: true,
     retention_progress_bar: true,
     retention_proof_callout: true,
@@ -283,6 +297,13 @@ export function buatKonfigurasiDefault(overrides?: Record<string, any> | null): 
     watermark_opasitas: 0.45,
     render_quality_preset: "standar_1080p",
     output_naming_format: "id",
+    gaya_edit: "custom",
+    profil_warna: "natural_crisp",
+    transisi_gaya: "key_flash",
+    efek_vignette: false,
+    promo_badge_text: "",
+    variasi_anti_duplikat: false,
+    anti_duplikat_seed: "",
   };
 
   if (overrides) {
@@ -379,5 +400,207 @@ export function snapWaktu(t: number, fps: number): number {
 export function snapWaktuAtas(t: number, fps: number): number {
   if (t <= 0) return 0;
   return Number((Math.ceil((t - 1e-6) * fps) / fps).toFixed(6));
+}
+
+export interface PresetGayaEditDef {
+  id: Exclude<EditStylePreset, "custom">;
+  nama: string;
+  deskripsi: string;
+  ritme_editing: RitmeEditing;
+  pacing_speed_lift: number;
+  zoom_maks: number;
+  zoom_hook: number;
+  profil_warna: ColorLookPreset;
+  transisi_gaya: TransisiGaya;
+  efek_vignette: boolean;
+  hook_gaya_teks: "box_kontras" | "outline";
+  hook_animasi_mode: "instant_pop" | "ketik_cepat" | "statis";
+  hook_warna_tekanan: "kuning" | "merah";
+  subtitle_ukuran: SubtitleUkuranPreset;
+  font_gaya: FontGaya;
+  cta_gaya_visual: CtaGayaVisual;
+  cta_warna_tema: CtaWarnaTema;
+  cta_animasi: CtaAnimasi;
+  cta_sfx_preset: CtaSfxPreset;
+  progress_bar_aktif: boolean;
+  proof_callout_aktif: boolean;
+  bgm_aktif: boolean;
+  bgm_volume: number;
+  sfx_aktif: boolean;
+  vo_mastering: boolean;
+}
+
+export const PRESET_GAYA_EDIT: Record<Exclude<EditStylePreset, "custom">, PresetGayaEditDef> = {
+  flash_promo: {
+    id: "flash_promo",
+    nama: "Flash Promo",
+    deskripsi: "Cepat, warna kontras cerah, transisi kilat & CTA agresif untuk hard-sell / diskon.",
+    ritme_editing: "cepat",
+    pacing_speed_lift: 1.1,
+    zoom_maks: 0.14,
+    zoom_hook: 0.2,
+    profil_warna: "vivid_promo",
+    transisi_gaya: "key_flash",
+    efek_vignette: true,
+    hook_gaya_teks: "box_kontras",
+    hook_animasi_mode: "instant_pop",
+    hook_warna_tekanan: "kuning",
+    subtitle_ukuran: "besar",
+    font_gaya: "tebal_modern",
+    cta_gaya_visual: "floating_pill",
+    cta_warna_tema: "coral_amber",
+    cta_animasi: "shimmer_pop",
+    cta_sfx_preset: "promo_sparkle",
+    progress_bar_aktif: true,
+    proof_callout_aktif: true,
+    bgm_aktif: true,
+    bgm_volume: 0.24,
+    sfx_aktif: true,
+    vo_mastering: true,
+  },
+  review_jujur: {
+    id: "review_jujur",
+    nama: "Review Jujur",
+    deskripsi: "Ritme natural, nuansa hangat bersahabat & kartu CTA elegan untuk soft-sell.",
+    ritme_editing: "standar",
+    pacing_speed_lift: 1.03,
+    zoom_maks: 0.1,
+    zoom_hook: 0.16,
+    profil_warna: "warm_cozy",
+    transisi_gaya: "soft_dissolve",
+    efek_vignette: false,
+    hook_gaya_teks: "box_kontras",
+    hook_animasi_mode: "instant_pop",
+    hook_warna_tekanan: "kuning",
+    subtitle_ukuran: "sedang",
+    font_gaya: "rounded",
+    cta_gaya_visual: "dual_card",
+    cta_warna_tema: "neutral_contrast",
+    cta_animasi: "tap_pulse",
+    cta_sfx_preset: "whoosh_click",
+    progress_bar_aktif: true,
+    proof_callout_aktif: true,
+    bgm_aktif: true,
+    bgm_volume: 0.2,
+    sfx_aktif: true,
+    vo_mastering: true,
+  },
+  problem_solusi: {
+    id: "problem_solusi",
+    nama: "Problem → Solusi",
+    deskripsi: "Hook ketik cepat aksen merah, transisi fokus solusi & spotlight CTA terpercaya.",
+    ritme_editing: "standar",
+    pacing_speed_lift: 1.05,
+    zoom_maks: 0.12,
+    zoom_hook: 0.18,
+    profil_warna: "natural_crisp",
+    transisi_gaya: "key_flash",
+    efek_vignette: true,
+    hook_gaya_teks: "box_kontras",
+    hook_animasi_mode: "ketik_cepat",
+    hook_warna_tekanan: "merah",
+    subtitle_ukuran: "sedang",
+    font_gaya: "tebal_modern",
+    cta_gaya_visual: "center_spotlight",
+    cta_warna_tema: "emerald_trust",
+    cta_animasi: "slide_arrow",
+    cta_sfx_preset: "whoosh_click",
+    progress_bar_aktif: true,
+    proof_callout_aktif: true,
+    bgm_aktif: true,
+    bgm_volume: 0.22,
+    sfx_aktif: true,
+    vo_mastering: true,
+  },
+  ugc_natural: {
+    id: "ugc_natural",
+    nama: "UGC Natural",
+    deskripsi: "Organik seperti video kreator asli, tanpa transisi mencolok & CTA minimalis.",
+    ritme_editing: "standar",
+    pacing_speed_lift: 1.0,
+    zoom_maks: 0.08,
+    zoom_hook: 0.12,
+    profil_warna: "natural_crisp",
+    transisi_gaya: "none",
+    efek_vignette: false,
+    hook_gaya_teks: "outline",
+    hook_animasi_mode: "statis",
+    hook_warna_tekanan: "kuning",
+    subtitle_ukuran: "sedang",
+    font_gaya: "rounded",
+    cta_gaya_visual: "pill_minimal",
+    cta_warna_tema: "dark_glass",
+    cta_animasi: "statis",
+    cta_sfx_preset: "ting_pop",
+    progress_bar_aktif: false,
+    proof_callout_aktif: true,
+    bgm_aktif: true,
+    bgm_volume: 0.16,
+    sfx_aktif: true,
+    vo_mastering: true,
+  },
+  estetik_premium: {
+    id: "estetik_premium",
+    nama: "Estetik Premium",
+    deskripsi: "Potongan santai, warna bersih terang, dissolve lembut & glass banner mewah.",
+    ritme_editing: "santai",
+    pacing_speed_lift: 1.0,
+    zoom_maks: 0.09,
+    zoom_hook: 0.14,
+    profil_warna: "clean_bright",
+    transisi_gaya: "soft_dissolve",
+    efek_vignette: true,
+    hook_gaya_teks: "outline",
+    hook_animasi_mode: "instant_pop",
+    hook_warna_tekanan: "kuning",
+    subtitle_ukuran: "kecil",
+    font_gaya: "minimalis",
+    cta_gaya_visual: "glass_banner",
+    cta_warna_tema: "dark_glass",
+    cta_animasi: "halo_pulse",
+    cta_sfx_preset: "ting_pop",
+    progress_bar_aktif: false,
+    proof_callout_aktif: true,
+    bgm_aktif: true,
+    bgm_volume: 0.22,
+    sfx_aktif: true,
+    vo_mastering: true,
+  },
+};
+
+export function terapkanPresetGayaEdit(
+  cfg: KonfigurasiData,
+  gaya?: EditStylePreset | string | null
+): void {
+  const key = String(gaya || "").toLowerCase() as EditStylePreset;
+  if (!key || key === "custom" || !(key in PRESET_GAYA_EDIT)) {
+    if (key === "custom") cfg.gaya_edit = "custom";
+    return;
+  }
+  const p = PRESET_GAYA_EDIT[key as Exclude<EditStylePreset, "custom">];
+  cfg.gaya_edit = p.id;
+  cfg.ritme_editing = p.ritme_editing;
+  terapkanPresetRitme(cfg, p.ritme_editing);
+  cfg.pacing_speed_lift = p.pacing_speed_lift;
+  cfg.zoom_maks = p.zoom_maks;
+  cfg.zoom_hook = p.zoom_hook;
+  cfg.profil_warna = p.profil_warna;
+  cfg.transisi_gaya = p.transisi_gaya;
+  cfg.efek_vignette = p.efek_vignette;
+  cfg.hook_gaya_teks = p.hook_gaya_teks;
+  cfg.hook_animasi_mode = p.hook_animasi_mode;
+  cfg.hook_warna_tekanan = p.hook_warna_tekanan;
+  cfg.subtitle_ukuran_font = ukuranFontDariPreset(p.subtitle_ukuran);
+  cfg.font_gaya = p.font_gaya;
+  cfg.cta_gaya_visual = p.cta_gaya_visual;
+  cfg.cta_warna_tema = p.cta_warna_tema;
+  cfg.cta_animasi = p.cta_animasi;
+  cfg.cta_sfx_preset = p.cta_sfx_preset;
+  cfg.retention_progress_bar = p.progress_bar_aktif;
+  cfg.retention_proof_callout = p.proof_callout_aktif;
+  cfg.bgm_aktif = p.bgm_aktif;
+  cfg.bgm_volume = p.bgm_volume;
+  cfg.sfx_aktif = p.sfx_aktif;
+  cfg.vo_mastering = p.vo_mastering;
 }
 

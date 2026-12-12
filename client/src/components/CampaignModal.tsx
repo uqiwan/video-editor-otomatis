@@ -3,8 +3,13 @@ import { BookmarkPlus, ChevronDown, ChevronRight } from "lucide-react";
 import { api } from "../api";
 import type {
   CampaignSummary,
+  CtaAnimasi,
   CtaGaya,
+  CtaIkon,
   CtaJenis,
+  CtaPosisi,
+  CtaSfxPreset,
+  CtaWarnaTema,
   FontGaya,
   HookAnimasi,
   HookGaya,
@@ -51,10 +56,10 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
   const [title, setTitle] = useState("");
   const [namaProduk, setNamaProduk] = useState("");
   const [preset, setPreset] = useState("umum");
-  const [platformTarget, setPlatformTarget] = useState<PlatformTarget>("tiktok");
+  const [platformTarget, setPlatformTarget] = useState<PlatformTarget>("universal");
   const [modeBingkai, setModeBingkai] = useState<ModeBingkai>("crop");
   const [hookText, setHookText] = useState("");
-  const [ctaText, setCtaText] = useState("Cek keranjang kiri bawah sekarang!");
+  const [ctaText, setCtaText] = useState("Cek produknya di tautan sekarang!");
 
   // Progressive disclosure advanced fields
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -62,8 +67,13 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
   const [hookGaya, setHookGaya] = useState<HookGaya>("box_kontras");
   const [hookAnimasi, setHookAnimasi] = useState<HookAnimasi>("instant_pop");
   const [varHook, setVarHook] = useState(true);
-  const [ctaJenis, setCtaJenis] = useState<CtaJenis>("keranjang");
-  const [ctaGaya, setCtaGaya] = useState<CtaGaya>("dual_card");
+  const [ctaJenis, setCtaJenis] = useState<CtaJenis>("produk");
+  const [ctaGaya, setCtaGaya] = useState<CtaGaya>("floating_pill");
+  const [ctaPosisi, setCtaPosisi] = useState<CtaPosisi>("auto");
+  const [ctaWarna, setCtaWarna] = useState<CtaWarnaTema>("neutral_contrast");
+  const [ctaIkon, setCtaIkon] = useState<CtaIkon>("auto");
+  const [ctaAnimasi, setCtaAnimasi] = useState<CtaAnimasi>("shimmer_pop");
+  const [ctaSfxPreset, setCtaSfxPreset] = useState<CtaSfxPreset>("whoosh_click");
   const [ctaAlasan, setCtaAlasan] = useState("");
   const [varCta, setVarCta] = useState(true);
   const [ritme, setRitme] = useState<RitmeEditing>("standar");
@@ -99,10 +109,15 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
     if (s.hook_animasi_mode) setHookAnimasi(s.hook_animasi_mode);
     if (s.variasi_strategi_hook !== undefined) setVarHook(s.variasi_strategi_hook);
     if (s.cta_text_default !== undefined) {
-      setCtaText(s.cta_text_default || "Cek keranjang kiri bawah sekarang!");
+      setCtaText(s.cta_text_default || "Cek produknya di tautan sekarang!");
     }
     if (s.cta_jenis) setCtaJenis(s.cta_jenis);
     if (s.cta_gaya_visual) setCtaGaya(s.cta_gaya_visual);
+    if (s.cta_posisi) setCtaPosisi(s.cta_posisi);
+    if (s.cta_warna_tema) setCtaWarna(s.cta_warna_tema);
+    if (s.cta_ikon) setCtaIkon(s.cta_ikon);
+    if (s.cta_animasi) setCtaAnimasi(s.cta_animasi);
+    if (s.cta_sfx_preset) setCtaSfxPreset(s.cta_sfx_preset);
     if (s.cta_alasan_default !== undefined) setCtaAlasan(s.cta_alasan_default || "");
     if (s.variasi_strategi_cta !== undefined) setVarCta(s.variasi_strategi_cta);
     if (s.ritme_editing) setRitme(s.ritme_editing);
@@ -138,16 +153,21 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
       setTitle("");
       setNamaProduk("");
       setPreset("umum");
-      setPlatformTarget("tiktok");
+      setPlatformTarget("universal");
       setModeBingkai("crop");
       setHookText("");
       setHookWarna("kuning");
       setHookGaya("box_kontras");
       setHookAnimasi("instant_pop");
       setVarHook(true);
-      setCtaText("Cek keranjang kiri bawah sekarang!");
-      setCtaJenis("keranjang");
-      setCtaGaya("dual_card");
+      setCtaText("Cek produknya di tautan sekarang!");
+      setCtaJenis("produk");
+      setCtaGaya("floating_pill");
+      setCtaPosisi("auto");
+      setCtaWarna("neutral_contrast");
+      setCtaIkon("auto");
+      setCtaAnimasi("shimmer_pop");
+      setCtaSfxPreset("whoosh_click");
       setCtaAlasan("");
       setVarCta(true);
       setRitme("standar");
@@ -183,9 +203,14 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
     hook_gaya_teks: hookGaya,
     hook_animasi_mode: hookAnimasi,
     variasi_strategi_hook: varHook,
-    cta_text_default: ctaText.trim() || "Cek keranjang kiri bawah sekarang!",
+    cta_text_default: ctaText.trim() || "Cek produknya di tautan sekarang!",
     cta_jenis: ctaJenis,
     cta_gaya_visual: ctaGaya,
+    cta_posisi: ctaPosisi,
+    cta_warna_tema: ctaWarna,
+    cta_ikon: ctaIkon,
+    cta_animasi: ctaAnimasi,
+    cta_sfx_preset: ctaSfxPreset,
     cta_alasan_default: ctaAlasan.trim(),
     variasi_strategi_cta: varCta,
     ritme_editing: ritme,
@@ -359,6 +384,7 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
                 onChange={(e) => setPlatformTarget(e.target.value as PlatformTarget)}
                 className="w-full h-9 px-2.5 rounded-lg border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[12.5px]"
               >
+                <option value="universal">Universal (Mirroring Multi-Platform)</option>
                 <option value="tiktok">TikTok</option>
                 <option value="shopee">Shopee Video</option>
                 <option value="reels">IG Reels</option>
@@ -404,7 +430,7 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
               type="text"
               value={ctaText}
               onChange={(e) => setCtaText(e.target.value)}
-              placeholder="Cek keranjang kiri bawah sekarang!"
+              placeholder="Cek produknya di tautan sekarang!"
               className="w-full h-9 px-3 rounded-lg border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[12.5px]"
             />
           </div>
@@ -530,31 +556,138 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
 
                 <div className="space-y-1">
                   <label className="text-[11.5px] font-medium text-slate-600 dark:text-slate-400">
-                    Jenis CTA
+                    Tujuan CTA
                   </label>
                   <select
                     value={ctaJenis}
                     onChange={(e) => setCtaJenis(e.target.value as CtaJenis)}
                     className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[12px]"
                   >
-                    <option value="keranjang">Keranjang Kuning</option>
-                    <option value="follow">Follow / Cek Bio</option>
+                    <option value="produk">Produk / Tautan (Universal)</option>
+                    <option value="promo">Promo / Diskon</option>
+                    <option value="follow">Follow / Simpan</option>
+                    <option value="komentar">Komentar / Diskusi</option>
+                    <option value="keranjang">Keranjang (Khusus Toko)</option>
                   </select>
                 </div>
 
                 <div className="space-y-1">
                   <label className="text-[11.5px] font-medium text-slate-600 dark:text-slate-400">
-                    Visual Kartu CTA
+                    Gaya Visual CTA
                   </label>
                   <select
                     value={ctaGaya}
                     onChange={(e) => setCtaGaya(e.target.value as CtaGaya)}
                     className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[12px]"
                   >
+                    <option value="floating_pill">Floating Pill</option>
                     <option value="dual_card">Dual Card</option>
+                    <option value="center_spotlight">Center Spotlight</option>
+                    <option value="glass_banner">Glass Banner</option>
+                    <option value="promo_ribbon">Promo Ribbon</option>
+                    <option value="cursor_tap">Cursor Tap</option>
                     <option value="pill_minimal">Minimalis</option>
                   </select>
                 </div>
+
+                <div className="space-y-1">
+                  <label className="text-[11.5px] font-medium text-slate-600 dark:text-slate-400">
+                    Posisi CTA
+                  </label>
+                  <select
+                    value={ctaPosisi}
+                    onChange={(e) => setCtaPosisi(e.target.value as CtaPosisi)}
+                    className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[12px]"
+                  >
+                    <option value="auto">Otomatis (Anti-Tabrak)</option>
+                    <option value="atas">Atas</option>
+                    <option value="tengah">Tengah</option>
+                    <option value="bawah">Bawah</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[11.5px] font-medium text-slate-600 dark:text-slate-400">
+                    Tema Warna CTA
+                  </label>
+                  <select
+                    value={ctaWarna}
+                    onChange={(e) => setCtaWarna(e.target.value as CtaWarnaTema)}
+                    className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[12px]"
+                  >
+                    <option value="neutral_contrast">Netral Kontras</option>
+                    <option value="dark_glass">Dark Glass</option>
+                    <option value="emerald_trust">Emerald Trust</option>
+                    <option value="coral_amber">Coral Promo</option>
+                    <option value="gold_accent">Gold Accent</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[11.5px] font-medium text-slate-600 dark:text-slate-400">
+                    Ikon CTA
+                  </label>
+                  <select
+                    value={ctaIkon}
+                    onChange={(e) => setCtaIkon(e.target.value as CtaIkon)}
+                    className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[12px]"
+                  >
+                    <option value="auto">Otomatis</option>
+                    <option value="bag">Tas Belanja</option>
+                    <option value="link">Tautan / Link</option>
+                    <option value="tag">Label Promo</option>
+                    <option value="tap">Jari Tap</option>
+                    <option value="follow">Follow Akun</option>
+                    <option value="comment">Komentar</option>
+                    <option value="cart">Keranjang Netral</option>
+                    <option value="none">Tanpa Ikon</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[11.5px] font-medium text-slate-600 dark:text-slate-400">
+                    Animasi & Suara CTA
+                  </label>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <select
+                      value={ctaAnimasi}
+                      onChange={(e) => setCtaAnimasi(e.target.value as CtaAnimasi)}
+                      title="Animasi CTA"
+                      className="w-full h-8 px-1.5 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
+                    >
+                      <option value="shimmer_pop">Shimmer Pop</option>
+                      <option value="tap_pulse">Tap Pulse</option>
+                      <option value="slide_arrow">Slide Masuk</option>
+                      <option value="halo_pulse">Halo Pulse</option>
+                      <option value="statis">Statis</option>
+                    </select>
+                    <select
+                      value={ctaSfxPreset}
+                      onChange={(e) => setCtaSfxPreset(e.target.value as CtaSfxPreset)}
+                      title="Efek Suara CTA"
+                      className="w-full h-8 px-1.5 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
+                    >
+                      <option value="whoosh_click">Whoosh+Klik</option>
+                      <option value="ting_pop">Ting+Pop</option>
+                      <option value="promo_sparkle">Sparkle</option>
+                      <option value="silent">Senyap</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[11.5px] font-medium text-slate-600 dark:text-slate-400">
+                  Subteks / Alasan CTA Default (Opsional)
+                </label>
+                <input
+                  type="text"
+                  value={ctaAlasan}
+                  onChange={(e) => setCtaAlasan(e.target.value)}
+                  placeholder="Contoh: MUMPUNG PROMO & STOK TERSEDIA"
+                  maxLength={48}
+                  className="w-full h-8 px-2.5 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[12px]"
+                />
               </div>
 
               {/* Subtitle & Watermark */}

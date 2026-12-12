@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   ChevronRight,
   FolderKanban,
-  FolderPlus,
   Layers,
   ListChecks,
   Loader2,
@@ -19,9 +18,9 @@ import { BrandLogo } from "./components/BrandLogo";
 import { CampaignModal } from "./components/CampaignModal";
 import { ManualEditor } from "./components/ManualEditor";
 import { ProjectHub } from "./components/ProjectHub";
-import { QueueDrawer } from "./components/QueueDrawer";
+import { QueuePage } from "./components/QueuePage";
 import { StudioSettingsModal } from "./components/StudioSettingsModal";
-import { ConfirmModal, ToastStack, type ToastItem } from "./components/UiPrimitives";
+import { ConfirmModal, MiniEqualizer, ToastStack, type ToastItem } from "./components/UiPrimitives";
 import { VideoListTab } from "./components/VideoListTab";
 import type {
   CampaignDetailResponse,
@@ -32,7 +31,7 @@ import type {
   ThemeMode,
 } from "./types";
 
-type AppView = "hub" | "campaign";
+type AppView = "hub" | "campaign" | "queue";
 type CampaignStep = "bank" | "videos" | "editor";
 
 export const App: React.FC = () => {
@@ -77,7 +76,6 @@ export const App: React.FC = () => {
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [queueOpen, setQueueOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [campaignModalOpen, setCampaignModalOpen] = useState(false);
   const [editingCampaign, setEditingCampaign] = useState<CampaignSummary | null>(null);
@@ -303,12 +301,12 @@ export const App: React.FC = () => {
             type="button"
             title="Daftar Project"
             onClick={goHome}
-            className={`w-full h-9 rounded-lg flex items-center ${
+            className={`w-full h-9 rounded-lg flex items-center border ${
               collapsed ? "justify-center px-0" : "gap-2.5 px-3"
             } text-[12.5px] font-medium transition-colors duration-150 cursor-pointer ${
               view === "hub"
-                ? "bg-indigo-500/12 text-indigo-600 dark:text-indigo-300 font-semibold"
-                : "text-slate-600 dark:text-slate-300 hover:bg-[var(--cc-elevated)]"
+                ? "bg-indigo-500/15 text-indigo-700 dark:text-indigo-200 border-indigo-500/30 font-semibold"
+                : "border-transparent text-slate-600 dark:text-slate-300 hover:bg-indigo-500/10 hover:text-indigo-700 dark:hover:text-indigo-200"
             }`}
           >
             <FolderKanban className="w-4 h-4 shrink-0" />
@@ -323,12 +321,12 @@ export const App: React.FC = () => {
                 setView("campaign");
                 setMobileMenuOpen(false);
               }}
-              className={`w-full h-9 rounded-lg flex items-center ${
+              className={`w-full h-9 rounded-lg flex items-center border ${
                 collapsed ? "justify-center px-0" : "gap-2.5 px-3"
               } text-[12.5px] font-medium transition-colors duration-150 cursor-pointer ${
                 view === "campaign"
-                  ? "bg-indigo-500/12 text-indigo-600 dark:text-indigo-300 font-semibold"
-                  : "text-slate-600 dark:text-slate-300 hover:bg-[var(--cc-elevated)]"
+                  ? "bg-indigo-500/15 text-indigo-700 dark:text-indigo-200 border-indigo-500/30 font-semibold"
+                  : "border-transparent text-slate-600 dark:text-slate-300 hover:bg-indigo-500/10 hover:text-indigo-700 dark:hover:text-indigo-200"
               }`}
             >
               <Layers className="w-4 h-4 shrink-0" />
@@ -348,19 +346,23 @@ export const App: React.FC = () => {
             type="button"
             title="Antrean Pembuatan"
             onClick={() => {
-              setQueueOpen(true);
+              setView("queue");
               setMobileMenuOpen(false);
             }}
-            className={`relative w-full h-9 rounded-lg flex items-center ${
+            className={`relative w-full h-9 rounded-lg flex items-center border ${
               collapsed ? "justify-center px-0" : "justify-between gap-2 px-3"
-            } text-[12.5px] font-medium text-slate-600 dark:text-slate-300 hover:bg-[var(--cc-elevated)] transition-colors duration-150 cursor-pointer`}
+            } text-[12.5px] font-medium transition-colors duration-150 cursor-pointer ${
+              view === "queue"
+                ? "bg-indigo-500/15 text-indigo-700 dark:text-indigo-200 border-indigo-500/30 font-semibold"
+                : "border-transparent text-slate-600 dark:text-slate-300 hover:bg-indigo-500/10 hover:text-indigo-700 dark:hover:text-indigo-200"
+            }`}
           >
             <span className={`flex items-center ${collapsed ? "" : "gap-2.5 truncate"}`}>
-              <Loader2
-                className={`w-4 h-4 shrink-0 ${
-                  queue.status === "running" ? "animate-spin text-indigo-500" : ""
-                }`}
-              />
+              {queue.status === "running" ? (
+                <MiniEqualizer active className="text-indigo-500" />
+              ) : (
+                <Loader2 className="w-4 h-4 shrink-0" />
+              )}
               {!collapsed && <span>Antrean Pembuatan</span>}
             </span>
             {pendingQueueCount > 0 && (
@@ -381,9 +383,9 @@ export const App: React.FC = () => {
               setSettingsOpen(true);
               setMobileMenuOpen(false);
             }}
-            className={`w-full h-9 rounded-lg flex items-center ${
+            className={`w-full h-9 rounded-lg flex items-center border border-transparent ${
               collapsed ? "justify-center px-0" : "gap-2.5 px-3"
-            } text-[12.5px] font-medium text-slate-600 dark:text-slate-300 hover:bg-[var(--cc-elevated)] transition-colors duration-150 cursor-pointer`}
+            } text-[12.5px] font-medium text-slate-600 dark:text-slate-300 hover:bg-indigo-500/10 hover:text-indigo-700 dark:hover:text-indigo-200 transition-colors duration-150 cursor-pointer`}
           >
             <Settings className="w-4 h-4 shrink-0" />
             {!collapsed && <span>Pengaturan Studio</span>}
@@ -470,19 +472,28 @@ export const App: React.FC = () => {
                   </button>
                 </>
               )}
+
+              {view === "queue" && (
+                <>
+                  <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <span className="text-slate-900 dark:text-slate-100 font-semibold truncate">
+                    Antrean Pembuatan
+                  </span>
+                </>
+              )}
             </nav>
           </div>
 
           {/* Zone 2: Single Unified Production Stepper (only when inside a campaign) */}
           {view === "campaign" && activeCampaignId && campaignDetail && (
-            <div className="hidden md:flex items-center gap-1 p-0.5 rounded-lg border border-[var(--cc-border)] bg-[var(--cc-elevated)] shrink-0">
+            <div className="hidden md:flex items-center gap-1 p-0.5 rounded-lg border border-indigo-500/20 bg-indigo-500/[0.05] shrink-0">
               <button
                 type="button"
                 onClick={() => setStep("bank")}
-                className={`h-7 px-2.5 rounded-md text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-150 ${
+                className={`h-7 px-2.5 rounded-md text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-150 border ${
                   step === "bank"
-                    ? "bg-[var(--cc-panel)] text-slate-900 dark:text-slate-100 font-semibold shadow-xs"
-                    : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                    ? "bg-indigo-500/18 text-indigo-700 dark:text-indigo-200 border-indigo-500/35 font-semibold"
+                    : "border-transparent text-slate-600 dark:text-slate-400 hover:bg-indigo-500/10 hover:text-indigo-700 dark:hover:text-indigo-200"
                 }`}
               >
                 <Layers className="w-3.5 h-3.5" />
@@ -491,10 +502,10 @@ export const App: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setStep("videos")}
-                className={`h-7 px-2.5 rounded-md text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-150 ${
+                className={`h-7 px-2.5 rounded-md text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-150 border ${
                   step === "videos"
-                    ? "bg-[var(--cc-panel)] text-slate-900 dark:text-slate-100 font-semibold shadow-xs"
-                    : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                    ? "bg-indigo-500/18 text-indigo-700 dark:text-indigo-200 border-indigo-500/35 font-semibold"
+                    : "border-transparent text-slate-600 dark:text-slate-400 hover:bg-indigo-500/10 hover:text-indigo-700 dark:hover:text-indigo-200"
                 }`}
               >
                 <ListChecks className="w-3.5 h-3.5" />
@@ -509,10 +520,10 @@ export const App: React.FC = () => {
                   }
                   setStep("editor");
                 }}
-                className={`h-7 px-2.5 rounded-md text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-150 disabled:opacity-40 disabled:cursor-not-allowed ${
+                className={`h-7 px-2.5 rounded-md text-[12px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-150 disabled:opacity-40 disabled:cursor-not-allowed border ${
                   step === "editor"
-                    ? "bg-indigo-600 text-white font-semibold"
-                    : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                    ? "bg-indigo-500/18 text-indigo-700 dark:text-indigo-200 border-indigo-500/35 font-semibold"
+                    : "border-transparent text-slate-600 dark:text-slate-400 hover:bg-indigo-500/10 hover:text-indigo-700 dark:hover:text-indigo-200"
                 }`}
               >
                 <Sliders className="w-3.5 h-3.5" />
@@ -521,28 +532,16 @@ export const App: React.FC = () => {
             </div>
           )}
 
-          {/* Zone 3: 1 Primary Action */}
+          {/* Zone 3: Campaign Settings Menu Trigger (Hub button removed to avoid duplication) */}
           <div className="flex items-center gap-2 shrink-0">
-            {view === "hub" ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingCampaign(null);
-                  setCampaignModalOpen(true);
-                }}
-                className="h-8 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[12px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-150"
-              >
-                <FolderPlus className="w-3.5 h-3.5" />
-                Buat Project Baru
-              </button>
-            ) : campaignDetail ? (
+            {view === "campaign" && campaignDetail ? (
               <button
                 type="button"
                 onClick={() => {
                   setEditingCampaign(campaignDetail.campaign);
                   setCampaignModalOpen(true);
                 }}
-                className="h-8 px-3 rounded-lg border border-[var(--cc-border-strong)] bg-[var(--cc-panel)] hover:bg-[var(--cc-elevated)] text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-150"
+                className="h-8 px-3 rounded-lg border border-indigo-500/25 bg-indigo-500/12 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-200 text-[12px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-150"
               >
                 Pengaturan Project
               </button>
@@ -556,10 +555,10 @@ export const App: React.FC = () => {
             <button
               type="button"
               onClick={() => setStep("bank")}
-              className={`h-7 px-2.5 rounded-md text-[11.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`h-7 px-2.5 rounded-md text-[11.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer border ${
                 step === "bank"
-                  ? "bg-indigo-600 text-white font-semibold"
-                  : "text-slate-500 dark:text-slate-400"
+                  ? "bg-indigo-500/18 text-indigo-700 dark:text-indigo-200 border-indigo-500/35 font-semibold"
+                  : "border-transparent text-slate-500 dark:text-slate-400 hover:bg-indigo-500/10"
               }`}
             >
               1. Bahan
@@ -567,10 +566,10 @@ export const App: React.FC = () => {
             <button
               type="button"
               onClick={() => setStep("videos")}
-              className={`h-7 px-2.5 rounded-md text-[11.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`h-7 px-2.5 rounded-md text-[11.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer border ${
                 step === "videos"
-                  ? "bg-indigo-600 text-white font-semibold"
-                  : "text-slate-500 dark:text-slate-400"
+                  ? "bg-indigo-500/18 text-indigo-700 dark:text-indigo-200 border-indigo-500/35 font-semibold"
+                  : "border-transparent text-slate-500 dark:text-slate-400 hover:bg-indigo-500/10"
               }`}
             >
               2. Video ({campaignDetail.videos.length})
@@ -584,10 +583,10 @@ export const App: React.FC = () => {
                 }
                 setStep("editor");
               }}
-              className={`h-7 px-2.5 rounded-md text-[11.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 ${
+              className={`h-7 px-2.5 rounded-md text-[11.5px] font-medium whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 border ${
                 step === "editor"
-                  ? "bg-indigo-600 text-white font-semibold"
-                  : "text-slate-500 dark:text-slate-400"
+                  ? "bg-indigo-500/18 text-indigo-700 dark:text-indigo-200 border-indigo-500/35 font-semibold"
+                  : "border-transparent text-slate-500 dark:text-slate-400 hover:bg-indigo-500/10"
               }`}
             >
               3. Edit
@@ -595,7 +594,7 @@ export const App: React.FC = () => {
           </div>
         )}
 
-        {/* Workspace Viewport: Full-bleed fixed viewport in Editor, scrollable container otherwise */}
+        {/* Workspace Viewport: Full-bleed fixed viewport in Editor, scrollable container with bottom-pinned footers otherwise */}
         <main
           className={
             isEditorView
@@ -603,7 +602,13 @@ export const App: React.FC = () => {
               : "flex-1 min-h-0 overflow-y-auto p-4 sm:p-6"
           }
         >
-          <div className={isEditorView ? "flex-1 min-h-0 w-full flex flex-col" : "max-w-7xl mx-auto"}>
+          <div
+            className={
+              isEditorView
+                ? "flex-1 min-h-0 w-full flex flex-col"
+                : "max-w-7xl mx-auto min-h-full flex flex-col"
+            }
+          >
             {view === "hub" && (
               <ProjectHub
                 campaigns={campaigns}
@@ -653,7 +658,7 @@ export const App: React.FC = () => {
                       void refreshHub();
                     }}
                     onEditVideo={(vid) => openVideoEditor(activeCampaignId, vid)}
-                    onOpenQueue={() => setQueueOpen(true)}
+                    onOpenQueue={() => setView("queue")}
                     notify={notify}
                   />
                 )}
@@ -677,20 +682,32 @@ export const App: React.FC = () => {
                 )}
               </>
             )}
+            {view === "queue" && (
+              <QueuePage
+                queue={queue}
+                activeCampaignTitle={campaignDetail?.campaign.title ?? null}
+                onBackToCampaign={
+                  activeCampaignId && campaignDetail
+                    ? () => setView("campaign")
+                    : undefined
+                }
+                onBackToHub={goHome}
+                onOpenVideoEditor={(cid, vid) => openVideoEditor(cid, vid)}
+                notify={notify}
+              />
+            )}
           </div>
         </main>
 
-        {/* Compact Bottom Queue Dock (only when jobs are active and drawer closed) */}
-        {!queueOpen && pendingQueueCount > 0 && (
+        {/* Compact Bottom Queue Dock (visible on non-queue views while batch jobs are active/queued) */}
+        {view !== "queue" && pendingQueueCount > 0 && (
           <div className="shrink-0 px-4 py-1.5 border-t border-[var(--cc-border)] bg-[var(--cc-panel)] flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0 text-[12px]">
-              <Loader2
-                className={`w-3.5 h-3.5 shrink-0 ${
-                  queue.status === "running"
-                    ? "animate-spin text-indigo-500"
-                    : "text-amber-500"
-                }`}
-              />
+              {queue.status === "running" ? (
+                <MiniEqualizer active className="text-indigo-500" />
+              ) : (
+                <Loader2 className="w-3.5 h-3.5 shrink-0 text-amber-500" />
+              )}
               <span className="font-medium truncate">
                 {activeQueueJob
                   ? `${activeQueueJob.video_title}: ${activeQueueJob.step}`
@@ -704,8 +721,8 @@ export const App: React.FC = () => {
             </div>
             <button
               type="button"
-              onClick={() => setQueueOpen(true)}
-              className="h-7 px-2.5 rounded-md border border-[var(--cc-border-strong)] text-[11.5px] font-medium hover:bg-[var(--cc-elevated)] cursor-pointer shrink-0"
+              onClick={() => setView("queue")}
+              className="h-7 px-2.5 rounded-md border border-indigo-500/25 bg-indigo-500/12 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-200 text-[11.5px] font-medium cursor-pointer shrink-0 transition-colors"
             >
               Lihat Antrean
             </button>
@@ -737,14 +754,6 @@ export const App: React.FC = () => {
         theme={theme}
         onThemeChange={setTheme}
         onSaved={() => void refreshHub()}
-        notify={notify}
-      />
-
-      <QueueDrawer
-        open={queueOpen}
-        onClose={() => setQueueOpen(false)}
-        queue={queue}
-        onOpenVideoEditor={(cid, vid) => openVideoEditor(cid, vid)}
         notify={notify}
       />
 

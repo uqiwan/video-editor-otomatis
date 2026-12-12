@@ -1,10 +1,13 @@
 import fs from "node:fs";
 import { snapWaktuAtas } from "./config.js";
+import type { RenderedCtaAssets } from "./cta_renderer.js";
 import type {
+  CtaJenis,
   FontGaya,
   InfoProyek,
   KonfigurasiData,
   OverlayInfo,
+  PlatformTarget,
   SlotRencana,
   StrategiCta,
   StrategiHook,
@@ -97,6 +100,21 @@ export function hitungSafeZonePlatform(cfg: KonfigurasiData): {
   const posSub: SubtitlePosisi = cfg.subtitle_posisi || "standar";
   const offsetSubY = posSub === "bawah" ? -85 : posSub === "agak_atas" ? 95 : 0;
 
+  if (p === "universal") {
+    const hookY = Math.max(36, Math.round(235 * sy));
+    const baseSub = Math.max(460, cfg.subtitle_margin_bawah || 480);
+    const subMarginBawah = Math.max(120, Math.round((baseSub + offsetSubY) * sy));
+    return {
+      hookY,
+      proofY: hookY + Math.round(30 * sy),
+      subMarginBawah,
+      subMarginKanan: Math.max(60, Math.round(165 * sx)),
+      ctaYKeranjang: Math.round(cfg.tinggi * 0.74),
+      ctaYFollow: Math.round(cfg.tinggi * 0.48),
+      ctaReasonMarginBawah: subMarginBawah + Math.round(108 * sy),
+    };
+  }
+
   if (p === "reels" || p === "shorts") {
     const hookY = Math.max(36, Math.round(230 * sy));
     const baseSub = Math.max(360, cfg.subtitle_margin_bawah || 480);
@@ -106,8 +124,8 @@ export function hitungSafeZonePlatform(cfg: KonfigurasiData): {
       proofY: hookY + Math.round(32 * sy),
       subMarginBawah,
       subMarginKanan: Math.max(60, Math.round(165 * sx)),
-      ctaYKeranjang: Math.round(cfg.tinggi * 0.78),
-      ctaYFollow: Math.round(cfg.tinggi * 0.50),
+      ctaYKeranjang: Math.round(cfg.tinggi * 0.74),
+      ctaYFollow: Math.round(cfg.tinggi * 0.48),
       ctaReasonMarginBawah: subMarginBawah + Math.round(108 * sy),
     };
   }
@@ -123,8 +141,8 @@ export function hitungSafeZonePlatform(cfg: KonfigurasiData): {
     proofY: hookY + Math.round(26 * sy),
     subMarginBawah,
     subMarginKanan: Math.max(60, Math.round(160 * sx)),
-    ctaYKeranjang: Math.round(cfg.tinggi * 0.80),
-    ctaYFollow: Math.round(cfg.tinggi * 0.52),
+    ctaYKeranjang: Math.round(cfg.tinggi * 0.76),
+    ctaYFollow: Math.round(cfg.tinggi * 0.50),
     ctaReasonMarginBawah: subMarginBawah + Math.round(108 * sy),
   };
 }
@@ -338,8 +356,9 @@ export function deteksiJenisCta(
   infoProyek: Partial<InfoProyek> | null | undefined,
   slots: Array<Record<string, any>>,
   ctaText = "",
-  platformTarget: KonfigurasiData["platform_target"] = "tiktok"
-): { jenis: "keranjang" | "follow"; posisiKiri: boolean } {
+  platformTarget: PlatformTarget = "universal",
+  explicitJenis?: CtaJenis | null
+): { jenis: CtaJenis; posisiKiri: boolean } {
   const teksCtaVo = slots
     .filter((s) => s.peran_alur === "CTA")
     .map((s) => String(s.teks_asli || ""))
@@ -348,13 +367,35 @@ export function deteksiJenisCta(
     .join(" ")
     .toLowerCase();
 
+  if (
+    explicitJenis === "produk" ||
+    explicitJenis === "promo" ||
+    explicitJenis === "follow" ||
+    explicitJenis === "komentar" ||
+    explicitJenis === "keranjang"
+  ) {
+    return {
+      jenis: explicitJenis,
+      posisiKiri: explicitJenis === "keranjang" && (gabung.includes("kiri") || !gabung.includes("tengah")),
+    };
+  }
+
+  if (/\b(komen|komentar|comment|ketik)\b/.test(gabung)) {
+    return { jenis: "komentar", posisiKiri: false };
+  }
   if (/\b(follow|ikuti|ikutan|subscribe|subrek|akun|profil)\b/.test(gabung)) {
     return { jenis: "follow", posisiKiri: false };
   }
-  if ((platformTarget === "reels" || platformTarget === "shorts") && !gabung.includes("keranjang")) {
-    return { jenis: "follow", posisiKiri: false };
+  if (/\b(promo|diskon|flash|voucher|gratis|ongkir|terbatas)\b/.test(gabung)) {
+    return { jenis: "promo", posisiKiri: false };
   }
-  return { jenis: "keranjang", posisiKiri: gabung.includes("kiri") || !gabung.includes("tengah") };
+  if (
+    (platformTarget === "tiktok" || platformTarget === "shopee") &&
+    gabung.includes("keranjang")
+  ) {
+    return { jenis: "keranjang", posisiKiri: gabung.includes("kiri") || !gabung.includes("tengah") };
+  }
+  return { jenis: "produk", posisiKiri: false };
 }
 
 function ekstrakFrasaAlasanCta(teks: string): string {
@@ -372,7 +413,7 @@ export function buatPaketCta(
   slots: Array<Record<string, any>>,
   cfg: KonfigurasiData,
   ctaText: string,
-  ctaJenis: "keranjang" | "follow",
+  ctaJenis: CtaJenis,
   ctaPosisiKiri: boolean
 ): {
   strategiCta: StrategiCta;
@@ -388,6 +429,7 @@ export function buatPaketCta(
     .map((s) => String(s.teks_asli).trim())
     .join(" ");
   const gabunganCta = [String(infoProyek?.cta_text || ""), ctaText, teksCtaVo].join(" ").toLowerCase();
+  const isUniversal = (cfg.platform_target || "universal") === "universal";
 
   let strategi: StrategiCta =
     (infoProyek?.strategi_cta as StrategiCta | null | undefined) ||
@@ -397,7 +439,10 @@ export function buatPaketCta(
   if (strategi === "auto") {
     if (ctaJenis === "follow") {
       strategi = "sosial_follow";
-    } else if (/\b(promo|diskon|stok|terbatas|habis|gratis|ongkir|hemat|mumpung|selagi|buruan)\b/.test(gabunganCta)) {
+    } else if (
+      ctaJenis === "promo" ||
+      /\b(promo|diskon|stok|terbatas|habis|gratis|ongkir|hemat|mumpung|selagi|buruan)\b/.test(gabunganCta)
+    ) {
       strategi = "urgensi_promo";
     } else if (teksKeinginanVo) {
       strategi = "manfaat_langsung";
@@ -413,12 +458,24 @@ export function buatPaketCta(
     } else {
       ctaInstruksi = "FOLLOW UNTUK REKOMENDASI";
     }
+  } else if (ctaJenis === "komentar") {
+    ctaInstruksi = "KOMEN UNTUK INFO PRODUK";
+  } else if (ctaJenis === "promo") {
+    ctaInstruksi = "AMBIL PROMONYA SEKARANG";
+  } else if (ctaJenis === "keranjang" && !isUniversal) {
+    if (/\b(ukuran|size|varian|warna)\b/.test(gabunganCta)) {
+      ctaInstruksi = ctaPosisiKiri ? "PILIH DI KERANJANG KIRI" : "PILIH VARIAN DI KERANJANG";
+    } else if (/\b(tap|pencet|klik)\b/.test(gabunganCta)) {
+      ctaInstruksi = ctaPosisiKiri ? "TAP KERANJANG KIRI BAWAH" : "TAP KERANJANG SEKARANG";
+    } else {
+      ctaInstruksi = ctaPosisiKiri ? "CEK KERANJANG KIRI BAWAH" : "CEK KERANJANG SEKARANG";
+    }
   } else if (/\b(ukuran|size|varian|warna)\b/.test(gabunganCta)) {
-    ctaInstruksi = ctaPosisiKiri ? "PILIH DI KERANJANG KIRI" : "PILIH VARIAN DI KERANJANG";
+    ctaInstruksi = "PILIH VARIAN DI TAUTAN";
   } else if (/\b(tap|pencet|klik)\b/.test(gabunganCta)) {
-    ctaInstruksi = ctaPosisiKiri ? "TAP KERANJANG KIRI BAWAH" : "TAP KERANJANG SEKARANG";
+    ctaInstruksi = "TAP TAUTAN PRODUK SEKARANG";
   } else {
-    ctaInstruksi = ctaPosisiKiri ? "CEK KERANJANG KIRI BAWAH" : "CEK KERANJANG SEKARANG";
+    ctaInstruksi = "CEK PRODUK DI TAUTAN INI";
   }
 
   const manualAlasan = String(infoProyek?.cta_alasan || cfg.cta_alasan_default || "").trim();
@@ -441,6 +498,8 @@ export function buatPaketCta(
       ctaAlasan = "MUMPUNG PROMO & STOK TERSEDIA";
     } else if (strategi === "sosial_follow") {
       ctaAlasan = "BIAR GAK KELEWAT REKOMENDASI";
+    } else if (ctaJenis === "komentar") {
+      ctaAlasan = "TULIS KATA KUNCI DI KOMENTAR";
     } else if (strategi === "jaminan_kualitas") {
       ctaAlasan = "KUALITAS TERUJI · BISA PILIH VARIAN";
     } else {
@@ -557,17 +616,24 @@ export function hitungRencanaOverlay(
   infoProyek: Partial<InfoProyek> | null | undefined,
   slots: Array<Record<string, any>>,
   durAudio: number,
-  cfg: KonfigurasiData
+  cfg: KonfigurasiData,
+  options?: { ctaManual?: boolean }
 ): OverlayInfo {
   const { hookText: rawHook, sumber: hookSumber, strategi } = buatHookText(infoProyek, slots, cfg);
   const hookText = rawHook.toUpperCase();
   const kataPenekanan = pilihKataPenekanan(hookText, infoProyek);
   const { ctaText, sumber: ctaSumber } = buatCtaText(infoProyek, slots, cfg);
+  const explicitCtaJenis = options?.ctaManual
+    ? cfg.cta_jenis
+    : cfg.cta_jenis && cfg.cta_jenis !== "produk"
+      ? cfg.cta_jenis
+      : undefined;
   const { jenis: ctaJenis, posisiKiri: ctaPosisiKiri } = deteksiJenisCta(
     infoProyek,
     slots,
     ctaText,
-    cfg.platform_target
+    cfg.platform_target,
+    explicitCtaJenis
   );
 
   const ctaSlots = slots.filter((s) => s.peran_alur === "CTA");
@@ -648,6 +714,23 @@ export function hitungRencanaOverlay(
     ctaPosisiKiri
   );
 
+  // Sync secondary CTA click/tap SFX with spoken action word if present
+  let ctaTapTiming = Number(Math.min(ctaAkhir - 0.15, ctaMulai + 0.38).toFixed(3));
+  for (const s of ctaSlots) {
+    for (const w of s.kata || []) {
+      const cleanW = String(w?.kata || "").toLowerCase().replace(/[^a-z]/g, "");
+      if (
+        ["cek", "klik", "tap", "pencet", "ambil", "pilih", "komen", "follow", "checkout"].includes(
+          cleanW
+        ) &&
+        Number(w.mulai) >= ctaMulai
+      ) {
+        ctaTapTiming = Number(Math.min(ctaAkhir - 0.1, Number(w.mulai) + 0.04).toFixed(3));
+        break;
+      }
+    }
+  }
+
   return {
     hook_aktif: Boolean(cfg.hook_text_aktif),
     hook_text: hookText,
@@ -665,13 +748,19 @@ export function hitungRencanaOverlay(
     cta_sumber: ctaSumber,
     cta_jenis: ctaJenis,
     cta_posisi_kiri: ctaPosisiKiri,
+    cta_posisi: cfg.cta_posisi || "auto",
     cta_mulai: Number(ctaMulai.toFixed(6)),
     cta_akhir: Number(ctaAkhir.toFixed(6)),
     cta_alasan_aktif: cfg.cta_alasan_aktif !== false,
     cta_alasan_text: ctaAlasan,
     cta_instruksi_text: ctaInstruksi,
     strategi_cta: strategiCta,
-    cta_gaya_visual: cfg.cta_gaya_visual || "dual_card",
+    cta_gaya_visual: cfg.cta_gaya_visual || "floating_pill",
+    cta_warna_tema: cfg.cta_warna_tema || "neutral_contrast",
+    cta_ikon: cfg.cta_ikon || "auto",
+    cta_animasi: cfg.cta_animasi || "shimmer_pop",
+    cta_sfx_preset: cfg.cta_sfx_preset || "whoosh_click",
+    cta_tap_timing: ctaTapTiming,
     outro_detik: Number(outroDetik.toFixed(6)),
     durasi_video_total: Number(durTotalVideo.toFixed(6)),
     subtitle_aktif: Boolean(cfg.subtitle_aktif),
@@ -714,7 +803,8 @@ export function bangunFileAss(
   slots: SlotRencana[],
   cfg: KonfigurasiData,
   outAssPath: string,
-  overlayInfo?: OverlayInfo | null
+  overlayInfo?: OverlayInfo | null,
+  skipAssCtaReason = true
 ): string | null {
   const safe = hitungSafeZonePlatform(cfg);
   const includeSub = Boolean(overlayInfo ? overlayInfo.subtitle_aktif : cfg.subtitle_aktif);
@@ -724,7 +814,8 @@ export function bangunFileAss(
   const proofList = overlayInfo?.proof_callout_aktif ? overlayInfo.proof_callouts || [] : [];
   const includeProof = proofList.length > 0;
   const includeCtaReason = Boolean(
-    overlayInfo &&
+    !skipAssCtaReason &&
+      overlayInfo &&
       overlayInfo.cta_aktif &&
       overlayInfo.cta_alasan_aktif !== false &&
       overlayInfo.cta_alasan_text &&
@@ -978,8 +1069,20 @@ export function bangunFilterOverlayVideo(params: {
   overlayInfo: OverlayInfo;
   assFilename: string | null;
   cfg: KonfigurasiData;
+  ctaAssets?: RenderedCtaAssets | null;
+  ctaCardInpIdx?: number | null;
+  ctaShimmerInpIdx?: number | null;
+  ctaCursorInpIdx?: number | null;
 }): { filterChain: string; outputLabel: string } {
-  const { overlayInfo, assFilename, cfg } = params;
+  const {
+    overlayInfo,
+    assFilename,
+    cfg,
+    ctaAssets = null,
+    ctaCardInpIdx = null,
+    ctaShimmerInpIdx = null,
+    ctaCursorInpIdx = null,
+  } = params;
   const safe = hitungSafeZonePlatform(cfg);
   const bagian: string[] = [];
   let cur = "[0:v]";
@@ -992,7 +1095,8 @@ export function bangunFilterOverlayVideo(params: {
     overlayInfo.proof_callout_aktif && (overlayInfo.proof_callouts || []).length > 0
   );
   const hasCtaReasonAss = Boolean(
-    overlayInfo.cta_aktif &&
+    !ctaAssets &&
+      overlayInfo.cta_aktif &&
       overlayInfo.cta_alasan_aktif !== false &&
       overlayInfo.cta_alasan_text &&
       (overlayInfo.cta_gaya_visual || cfg.cta_gaya_visual) !== "pill_minimal"
@@ -1049,33 +1153,106 @@ export function bangunFilterOverlayVideo(params: {
   if (overlayInfo.cta_aktif) {
     const cMulai = Math.max(0, Number(overlayInfo.cta_mulai || 0)).toFixed(3);
     const cAkhir = Math.max(Number(cMulai) + 0.5, Number(overlayInfo.cta_akhir || 0)).toFixed(3);
-    const instruksi =
-      overlayInfo.cta_instruksi_text ||
-      (overlayInfo.cta_jenis === "follow" ? "FOLLOW UNTUK REKOMENDASI" : "CEK KERANJANG KIRI BAWAH");
-    const pointer = overlayInfo.cta_jenis === "follow" ? " >>" : " v";
-    const labelCta = `${instruksi}${pointer}`;
-    const fontSize = Math.max(14, Math.round(33 * skala));
-    const padBox = Math.max(6, Math.round(14 * skala));
-    const yTarget =
-      overlayInfo.cta_jenis === "follow" ? safe.ctaYFollow : safe.ctaYKeranjang;
-    const xExpr =
-      overlayInfo.cta_jenis === "follow"
-        ? `w-text_w-${Math.round(36 * skala)}`
-        : overlayInfo.cta_posisi_kiri
-          ? `${Math.round(38 * skala)}`
-          : `(w-text_w)/2`;
-    const boxColor = overlayInfo.cta_jenis === "follow" ? "#FF3A3A@0.94" : "#FFE600@0.96";
-    const textColor = overlayInfo.cta_jenis === "follow" ? "white" : "black";
 
-    const nxtCta = "[v_cta]";
-    bagian.push(
-      `${cur}drawtext=${fontArg}text='${escapeDrawtext(labelCta)}':` +
-        `fontsize=${fontSize}:fontcolor=${textColor}:` +
-        `box=1:boxcolor=${boxColor}:boxborderw=${padBox}:` +
-        `shadowcolor=black@0.45:shadowx=2:shadowy=3:` +
-        `x=${xExpr}:y=${yTarget}+7*sin(2.5*PI*t):enable='between(t,${cMulai},${cAkhir})'${nxtCta}`
-    );
-    cur = nxtCta;
+    if (ctaAssets && ctaCardInpIdx != null) {
+      if (ctaAssets.dimBackdrop) {
+        const nxtDim = "[v_cta_dim]";
+        bagian.push(
+          `${cur}drawbox=x=0:y=0:w=iw:h=ih:color=black@0.38:t=fill:enable='between(t,${cMulai},${cAkhir})'${nxtDim}`
+        );
+        cur = nxtDim;
+      }
+
+      const animasi = overlayInfo.cta_animasi || cfg.cta_animasi || "shimmer_pop";
+      const dt = `max(0\\,t-${cMulai})`;
+      let cardLabel = `[${ctaCardInpIdx}:v]`;
+
+      if (animasi === "shimmer_pop" && ctaShimmerInpIdx != null) {
+        const shimW = Math.max(48, Math.round(220 * skala));
+        const sweepDist = ctaAssets.width + shimW;
+        bagian.push(
+          `[${ctaCardInpIdx}:v]format=rgba,split[cta_cb][cta_ca];` +
+            `[cta_ca]alphaextract[cta_mask];` +
+            `[cta_cb][${ctaShimmerInpIdx}:v]overlay=x='-${shimW}+${sweepDist}*min(1\\,mod(${dt}\\,1.25)/0.55)':y=0[cta_shim];` +
+            `[cta_shim][cta_mask]alphamerge,fade=t=in:st=${cMulai}:d=0.18:alpha=1[cta_card_ready]`
+        );
+        cardLabel = "[cta_card_ready]";
+      } else if (animasi !== "statis") {
+        bagian.push(
+          `[${ctaCardInpIdx}:v]format=rgba,fade=t=in:st=${cMulai}:d=0.18:alpha=1[cta_card_ready]`
+        );
+        cardLabel = "[cta_card_ready]";
+      }
+
+      const yBase = ctaAssets.y;
+      let yExpr = `${yBase}`;
+      const xExpr = `${ctaAssets.x}`;
+      if (animasi === "shimmer_pop") {
+        const drop = Math.round(26 * skala);
+        const bob = Math.round(4 * skala);
+        yExpr = `${yBase}-${drop}*exp(-11*${dt})*cos(16*${dt})+${bob}*sin(2.4*PI*${dt})`;
+      } else if (animasi === "tap_pulse") {
+        const press = Math.round(6 * skala);
+        yExpr = `${yBase}+${press}*pow(max(0\\,sin(2.4*PI*${dt}))\\,4)`;
+      } else if (animasi === "slide_arrow") {
+        const slideDist = Math.round(36 * skala);
+        const bob = Math.round(5 * skala);
+        yExpr = `${yBase}+${slideDist}*max(0\\,1-${dt}/0.24)+${bob}*sin(2.6*PI*${dt})`;
+      } else if (animasi === "halo_pulse") {
+        const bob = Math.round(6 * skala);
+        yExpr = `${yBase}+${bob}*sin(2.5*PI*${dt})`;
+      }
+
+      const nxtCta = "[v_cta]";
+      bagian.push(
+        `${cur}${cardLabel}overlay=x='${xExpr}':y='${yExpr}':enable='between(t,${cMulai},${cAkhir})':shortest=1${nxtCta}`
+      );
+      cur = nxtCta;
+
+      if (ctaCursorInpIdx != null) {
+        const curSize = Math.max(36, Math.round(92 * skala));
+        const curX = ctaAssets.x + ctaAssets.width - Math.round(curSize * 1.15);
+        const curY = yBase + ctaAssets.height - Math.round(curSize * 0.72);
+        const tapLift = Math.round(14 * skala);
+        const nxtCur = "[v_cta_cur]";
+        bagian.push(
+          `[${ctaCursorInpIdx}:v]format=rgba,fade=t=in:st=${cMulai}:d=0.22:alpha=1[cta_cur_ready];` +
+            `${cur}[cta_cur_ready]overlay=x='${curX}+${Math.round(5 * skala)}*sin(2.4*PI*${dt})':` +
+            `y='${curY}-${tapLift}*abs(sin(2.4*PI*${dt}))':enable='between(t,${cMulai},${cAkhir})':shortest=1${nxtCur}`
+        );
+        cur = nxtCur;
+      }
+    } else {
+      // Fallback drawtext CTA when SVG rasterization is unavailable
+      const instruksi =
+        overlayInfo.cta_instruksi_text ||
+        (overlayInfo.cta_jenis === "follow" ? "FOLLOW UNTUK REKOMENDASI" : "CEK PRODUK DI TAUTAN INI");
+      const labelCta = `${instruksi} >`;
+      const fontSize = Math.max(14, Math.round(33 * skala));
+      const padBox = Math.max(6, Math.round(14 * skala));
+      const posCta = overlayInfo.cta_posisi || cfg.cta_posisi || "auto";
+      const yTarget =
+        posCta === "atas"
+          ? Math.round(255 * (cfg.tinggi / 1920))
+          : posCta === "tengah"
+            ? Math.round(cfg.tinggi * 0.47)
+            : overlayInfo.cta_jenis === "follow"
+              ? safe.ctaYFollow
+              : safe.ctaYKeranjang;
+      const xExpr = overlayInfo.cta_posisi_kiri ? `${Math.round(38 * skala)}` : `(w-text_w)/2`;
+      const boxColor = overlayInfo.cta_warna_tema === "gold_accent" ? "#FACC15@0.96" : "#FFFFFF@0.95";
+      const textColor = "black";
+
+      const nxtCta = "[v_cta]";
+      bagian.push(
+        `${cur}drawtext=${fontArg}text='${escapeDrawtext(labelCta)}':` +
+          `fontsize=${fontSize}:fontcolor=${textColor}:` +
+          `box=1:boxcolor=${boxColor}:boxborderw=${padBox}:` +
+          `shadowcolor=black@0.45:shadowx=2:shadowy=3:` +
+          `x=${xExpr}:y=${yTarget}+7*sin(2.5*PI*t):enable='between(t,${cMulai},${cAkhir})'${nxtCta}`
+      );
+      cur = nxtCta;
+    }
   }
 
   const wmRaw = String(overlayInfo.watermark_text ?? cfg.watermark_text ?? "")

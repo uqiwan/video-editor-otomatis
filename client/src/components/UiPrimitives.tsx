@@ -105,56 +105,56 @@ export function roleAccentClass(peran: string | null | undefined): {
   const p = String(peran || "").toLowerCase();
   if (p === "hook") {
     return {
-      bar: "bg-rose-500/10 border-rose-500/35 text-slate-900 dark:text-slate-100",
-      stripe: "bg-rose-500",
-      text: "text-rose-600 dark:text-rose-300",
+      bar: "bg-rose-500/[0.04] border-[var(--cc-border)] text-slate-800 dark:text-slate-100",
+      stripe: "bg-rose-500/45",
+      text: "text-rose-600/85 dark:text-rose-300/85",
       label: "Hook",
     };
   }
   if (p === "masalah") {
     return {
-      bar: "bg-amber-500/10 border-amber-500/35 text-slate-900 dark:text-slate-100",
-      stripe: "bg-amber-500",
-      text: "text-amber-600 dark:text-amber-300",
+      bar: "bg-amber-500/[0.04] border-[var(--cc-border)] text-slate-800 dark:text-slate-100",
+      stripe: "bg-amber-500/45",
+      text: "text-amber-600/85 dark:text-amber-300/85",
       label: "Masalah",
     };
   }
   if (p === "solusi") {
     return {
-      bar: "bg-emerald-500/10 border-emerald-500/35 text-slate-900 dark:text-slate-100",
-      stripe: "bg-emerald-500",
-      text: "text-emerald-600 dark:text-emerald-300",
+      bar: "bg-emerald-500/[0.04] border-[var(--cc-border)] text-slate-800 dark:text-slate-100",
+      stripe: "bg-emerald-500/45",
+      text: "text-emerald-600/85 dark:text-emerald-300/85",
       label: "Solusi",
     };
   }
   if (p === "bukti") {
     return {
-      bar: "bg-blue-500/10 border-blue-500/35 text-slate-900 dark:text-slate-100",
-      stripe: "bg-blue-500",
-      text: "text-blue-600 dark:text-blue-300",
+      bar: "bg-blue-500/[0.04] border-[var(--cc-border)] text-slate-800 dark:text-slate-100",
+      stripe: "bg-blue-500/45",
+      text: "text-blue-600/85 dark:text-blue-300/85",
       label: "Bukti",
     };
   }
   if (p === "keinginan") {
     return {
-      bar: "bg-violet-500/10 border-violet-500/35 text-slate-900 dark:text-slate-100",
-      stripe: "bg-violet-500",
-      text: "text-violet-600 dark:text-violet-300",
+      bar: "bg-violet-500/[0.04] border-[var(--cc-border)] text-slate-800 dark:text-slate-100",
+      stripe: "bg-violet-500/45",
+      text: "text-violet-600/85 dark:text-violet-300/85",
       label: "Keinginan",
     };
   }
   if (p === "cta") {
     return {
-      bar: "bg-pink-500/10 border-pink-500/35 text-slate-900 dark:text-slate-100",
-      stripe: "bg-pink-500",
-      text: "text-pink-600 dark:text-pink-300",
+      bar: "bg-pink-500/[0.04] border-[var(--cc-border)] text-slate-800 dark:text-slate-100",
+      stripe: "bg-pink-500/45",
+      text: "text-pink-600/85 dark:text-pink-300/85",
       label: "CTA",
     };
   }
   return {
-    bar: "bg-slate-500/10 border-slate-400/35 text-slate-900 dark:text-slate-100",
-    stripe: "bg-slate-500",
-    text: "text-slate-600 dark:text-slate-300",
+    bar: "bg-slate-500/[0.03] border-[var(--cc-border)] text-slate-800 dark:text-slate-100",
+    stripe: "bg-slate-500/35",
+    text: "text-slate-600/85 dark:text-slate-300/85",
     label: peran || "Klip",
   };
 }
@@ -210,7 +210,7 @@ export function SegmentedControl<T extends string>({
   size?: "sm" | "md";
 }) {
   return (
-    <div className="inline-flex p-0.5 rounded-lg border border-[var(--cc-border)] bg-[var(--cc-elevated)]">
+    <div className="inline-flex p-0.5 rounded-lg border border-indigo-500/20 bg-indigo-500/[0.05]">
       {options.map((opt) => {
         const active = value === opt.value;
         return (
@@ -222,10 +222,10 @@ export function SegmentedControl<T extends string>({
             onClick={() => onChange(opt.value)}
             className={`${
               size === "sm" ? "h-6 px-2 text-[11px]" : "h-7 px-2.5 text-[12px]"
-            } rounded-md font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
+            } rounded-md font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed border ${
               active
-                ? "bg-[var(--cc-panel)] text-slate-900 dark:text-slate-100 shadow-xs"
-                : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                ? "bg-indigo-500/18 text-indigo-700 dark:text-indigo-200 border-indigo-500/35 font-semibold"
+                : "border-transparent text-slate-600 dark:text-slate-400 hover:bg-indigo-500/10 hover:text-indigo-700 dark:hover:text-indigo-200"
             }`}
           >
             {opt.label}
@@ -235,6 +235,164 @@ export function SegmentedControl<T extends string>({
     </div>
   );
 }
+
+export const MiniEqualizer: React.FC<{ active?: boolean; className?: string }> = ({
+  active = true,
+  className = "",
+}) => (
+  <span
+    aria-hidden="true"
+    className={`inline-flex items-end gap-[2px] h-3.5 shrink-0 ${className}`}
+  >
+    {[0, 160, 320, 120].map((delay, i) => (
+      <span
+        key={i}
+        style={active ? { animationDelay: `${delay}ms` } : undefined}
+        className={`w-[2.5px] rounded-full bg-current ${
+          active ? "h-full cc-eq-bar" : "h-1.5 opacity-60"
+        }`}
+      />
+    ))}
+  </span>
+);
+
+export type StudioProcessStage =
+  | "upload"
+  | "scan"
+  | "pair"
+  | "transcribe"
+  | "ai_draft"
+  | "render";
+
+export const StudioProcessAnimation: React.FC<{
+  stage: StudioProcessStage;
+  title: string;
+  subtitle?: string;
+  pct?: number;
+  compact?: boolean;
+}> = ({ stage, title, subtitle, pct, compact = false }) => {
+  const safePct =
+    typeof pct === "number" && Number.isFinite(pct)
+      ? Math.max(6, Math.min(100, Math.round(pct)))
+      : null;
+
+  const visualScene = (
+    <div
+      className={`relative rounded-xl border border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 flex items-center justify-center overflow-hidden shrink-0 ${
+        compact ? "w-10 h-10" : "w-16 h-16 mx-auto"
+      }`}
+    >
+      {stage === "upload" && (
+        <div className="flex flex-col items-center justify-center gap-1">
+          <div className="cc-float-bob w-5 h-5 rounded-md bg-indigo-600 text-white flex items-center justify-center shadow-xs">
+            <span className="text-[11px] font-bold leading-none">↑</span>
+          </div>
+          <div className="w-7 h-1 rounded-full bg-indigo-500/35 overflow-hidden">
+            <div className="h-full w-full bg-indigo-500 cc-shimmer-bar" />
+          </div>
+        </div>
+      )}
+
+      {stage === "scan" && (
+        <div className="relative w-full h-full flex items-center justify-center">
+          <div className="grid grid-cols-2 gap-1 opacity-85">
+            <span className="w-2.5 h-2.5 rounded-xs bg-indigo-500/35" />
+            <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500/45" />
+            <span className="w-2.5 h-2.5 rounded-xs bg-amber-500/45" />
+            <span className="w-2.5 h-2.5 rounded-xs bg-indigo-500/35" />
+          </div>
+          <div className="cc-scan-sweep absolute inset-x-1.5 h-[2px] rounded-full bg-indigo-500 shadow-[0_0_8px_rgba(99,102,241,0.9)]" />
+        </div>
+      )}
+
+      {stage === "pair" && (
+        <div className="flex items-center gap-1">
+          <span className="cc-float-bob w-3.5 h-5 rounded-xs border border-indigo-500/60 bg-indigo-500/20" />
+          <span className="w-2 h-[2px] bg-indigo-500 rounded-full" />
+          <span
+            style={{ animationDelay: "280ms" }}
+            className="cc-float-bob w-3.5 h-5 rounded-xs border border-emerald-500/60 bg-emerald-500/25"
+          />
+        </div>
+      )}
+
+      {stage === "transcribe" && <MiniEqualizer active className="h-5 text-indigo-500" />}
+
+      {stage === "ai_draft" && (
+        <div className="relative w-full h-full flex items-center justify-center overflow-hidden">
+          <div className="cc-film-glide flex items-center gap-1 pl-4">
+            {[0, 1, 2, 3, 4].map((n) => (
+              <span
+                key={n}
+                className="w-3 h-5 rounded-xs border border-indigo-500/50 bg-indigo-500/25 shrink-0"
+              />
+            ))}
+          </div>
+          <Sparkles className="w-4 h-4 absolute top-1 right-1 text-amber-400 cc-float-bob" />
+        </div>
+      )}
+
+      {stage === "render" && (
+        <div className="relative flex items-center justify-center gap-1">
+          <div className="relative w-5 h-8 rounded-xs border border-indigo-500/70 bg-slate-950/80 overflow-hidden flex items-center justify-center">
+            <MiniEqualizer active className="h-3 text-indigo-400" />
+            <div className="cc-scan-sweep absolute inset-x-0 h-[1.5px] bg-emerald-400" />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  if (compact) {
+    return (
+      <div className="rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3.5 py-2.5 flex items-center gap-3">
+        {visualScene}
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex items-center justify-between gap-2 text-[12px] font-semibold text-indigo-700 dark:text-indigo-200">
+            <span className="truncate">{title}</span>
+            {safePct !== null && <span className="font-mono tabular shrink-0">{safePct}%</span>}
+          </div>
+          {subtitle && (
+            <div className="text-[11px] text-slate-600 dark:text-slate-300 truncate">{subtitle}</div>
+          )}
+          <div className="h-1.5 w-full rounded-full bg-indigo-500/20 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-indigo-600 cc-shimmer-bar transition-all duration-300"
+              style={{ width: `${safePct ?? 65}%` }}
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="py-6 px-4 text-center space-y-3.5">
+      {visualScene}
+      <div className="space-y-1">
+        <div className="text-[14px] font-semibold text-slate-900 dark:text-slate-100">{title}</div>
+        {subtitle && (
+          <div className="text-[12px] text-slate-500 dark:text-slate-400 truncate max-w-md mx-auto">
+            {subtitle}
+          </div>
+        )}
+      </div>
+      <div className="max-w-sm mx-auto space-y-1.5">
+        <div className="h-2 w-full rounded-full bg-indigo-500/15 overflow-hidden">
+          <div
+            className="h-full rounded-full bg-indigo-600 cc-shimmer-bar transition-all duration-300"
+            style={{ width: `${safePct ?? 60}%` }}
+          />
+        </div>
+        {safePct !== null && (
+          <div className="text-[11.5px] font-mono tabular text-slate-500 dark:text-slate-400">
+            {safePct}% selesai
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
 
 export const ScoreMeter: React.FC<{ label: string; score: number | null | undefined }> = ({
   label,
