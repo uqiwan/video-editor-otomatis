@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { jalankanPerintah } from "./ffmpeg.js";
+import { deteksiKapabilitasFfmpeg, jalankanPerintah } from "./ffmpeg.js";
 import type {
   CtaAnimasi,
   CtaGayaVisual,
@@ -497,6 +497,9 @@ export async function renderCtaOverlayAssets(params: {
   const { overlayInfo, cfg, folderTemp } = params;
   if (!overlayInfo.cta_aktif) return null;
 
+  const caps = await deteksiKapabilitasFfmpeg();
+  if (!caps.hasLibrsvg) return null;
+
   const gaya: CtaGayaVisual = overlayInfo.cta_gaya_visual || cfg.cta_gaya_visual || "floating_pill";
   const tema: CtaWarnaTema = overlayInfo.cta_warna_tema || cfg.cta_warna_tema || "neutral_contrast";
   const palette = CTA_THEME_PALETTES[tema] || CTA_THEME_PALETTES.neutral_contrast;
@@ -517,11 +520,11 @@ export async function renderCtaOverlayAssets(params: {
   const includeAlasan = overlayInfo.cta_alasan_aktif !== false && Boolean(alasan);
 
   const fontFamily =
-    cfg.font_gaya === "minimalis"
-      ? "DejaVu Sans"
-      : cfg.font_gaya === "rounded"
-        ? "DejaVu Sans"
-        : "DejaVu Sans";
+    cfg.font_gaya === "rounded"
+      ? "Arial Rounded MT Bold, Helvetica Neue, DejaVu Sans, Arial, sans-serif"
+      : cfg.font_gaya === "minimalis"
+        ? "Helvetica Neue, Arial, DejaVu Sans, sans-serif"
+        : "Arial, Helvetica Neue, DejaVu Sans, sans-serif";
 
   const { svg, width, height } = buildCtaSvg({
     gaya,

@@ -86,7 +86,7 @@ export const QueuePage: React.FC<QueuePageProps> = ({
     if (download) {
       return `${base}&download=1&filename=${encodeURIComponent(`${job.video_id}.mp4`)}`;
     }
-    return `${base}&t=${encodeURIComponent(job.finished_at || String(Date.now()))}`;
+    return `${base}&t=${encodeURIComponent(job.finished_at || job.started_at || job.created_at || "1")}`;
   };
 
   return (

@@ -75,6 +75,52 @@ class Semaphore {
 }
 
 const ffmpegSemaphore = new Semaphore(4);
+const resolvedBinaryCache = new Map<string, string>();
+
+export function resolveMediaBinary(bin: "ffmpeg" | "ffprobe"): string {
+  const cached = resolvedBinaryCache.get(bin);
+  if (cached) return cached;
+
+  const envKey = bin === "ffmpeg" ? "FFMPEG_PATH" : "FFPROBE_PATH";
+  const envVal = (process.env[envKey] || "").trim();
+  if (envVal && fs.existsSync(envVal)) {
+    resolvedBinaryCache.set(bin, envVal);
+    return envVal;
+  }
+
+  const exeNames = process.platform === "win32" ? [`${bin}.exe`, bin] : [bin];
+  const pathDirs = (process.env.PATH || "")
+    .split(path.delimiter)
+    .map((d) => d.trim())
+    .filter(Boolean);
+  const fallbackDirs = [
+    "/opt/homebrew/bin",
+    "/usr/local/bin",
+    "/usr/bin",
+    "/opt/local/bin",
+  ];
+  const searchDirs = [...new Set([...pathDirs, ...fallbackDirs])];
+
+  for (const dir of searchDirs) {
+    for (const name of exeNames) {
+      const candidate = path.join(dir, name);
+      try {
+        if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+          resolvedBinaryCache.set(bin, candidate);
+          return candidate;
+        }
+      } catch {
+        // try next candidate
+      }
+    }
+  }
+
+  return bin;
+}
+
+export function clearMediaBinaryCache(): void {
+  resolvedBinaryCache.clear();
+}
 
 export function setFfmpegMaxConcurrency(limit: number): void {
   ffmpegSemaphore.setLimit(limit);
@@ -87,9 +133,11 @@ export async function jalankanPerintah(
   options?: { signal?: AbortSignal; timeoutMs?: number }
 ): Promise<{ stdout: string; stderr: string }> {
   const usesLimiter = cmd === "ffmpeg" || cmd === "ffprobe";
+  const execCmd =
+    cmd === "ffmpeg" || cmd === "ffprobe" ? resolveMediaBinary(cmd) : cmd;
   const release = usesLimiter ? await ffmpegSemaphore.acquire(options?.signal) : null;
   try {
-    const { stdout, stderr } = await execFileAsync(cmd, args, {
+    const { stdout, stderr } = await execFileAsync(execCmd, args, {
       cwd,
       maxBuffer: 32 * 1024 * 1024,
       signal: options?.signal,
@@ -113,8 +161,10 @@ export function jalankanPerintahSync(
   args: string[],
   cwd?: string
 ): { stdout: string; stderr: string } {
+  const execCmd =
+    cmd === "ffmpeg" || cmd === "ffprobe" ? resolveMediaBinary(cmd) : cmd;
   try {
-    const stdout = execFileSync(cmd, args, {
+    const stdout = execFileSync(execCmd, args, {
       cwd,
       encoding: "utf8",
       maxBuffer: 16 * 1024 * 1024,
@@ -328,7 +378,7 @@ export async function deteksiJedaAudio(
   const release = await ffmpegSemaphore.acquire();
   try {
     const { stderr } = await execFileAsync(
-      "ffmpeg",
+      resolveMediaBinary("ffmpeg"),
       [
         "-i",
         audioPath,
@@ -399,7 +449,7 @@ export async function deteksiAdeganVideo(
   const hardCuts: number[] = [trimStart];
   try {
     const { stderr } = await execFileAsync(
-      "ffmpeg",
+      resolveMediaBinary("ffmpeg"),
       [
         "-i",
         videoPath,
@@ -503,7 +553,7 @@ export async function deteksiAdeganVideo(
 export async function ukurLoudnessEbur128(mediaPath: string): Promise<LoudnessInfo> {
   try {
     const { stderr } = await execFileAsync(
-      "ffmpeg",
+      resolveMediaBinary("ffmpeg"),
       ["-nostats", "-i", mediaPath, "-af", "ebur128=peak=true", "-f", "null", "-"],
       { maxBuffer: 16 * 1024 * 1024 }
     );
@@ -891,29 +941,108 @@ export function daftarSemuaBgm(folderProyek: string, cfg: KonfigurasiData): stri
 
 let cachedCaps: FfmpegCapabilities | null = null;
 
+export function markVideoToolboxUnavailable(): void {
+  if (cachedCaps) {
+    cachedCaps = { ...cachedCaps, hasVideoToolbox: false };
+  }
+}
+
 export async function deteksiKapabilitasFfmpeg(): Promise<FfmpegCapabilities> {
   if (cachedCaps) return cachedCaps;
+  const ffmpegBin = resolveMediaBinary("ffmpeg");
   let encOut = "";
   let fltOut = "";
+  let dmxOut = "";
   try {
-    const [e, f] = await Promise.all([
-      execFileAsync("ffmpeg", ["-hide_banner", "-encoders"], { maxBuffer: 4 * 1024 * 1024 }),
-      execFileAsync("ffmpeg", ["-hide_banner", "-filters"], { maxBuffer: 4 * 1024 * 1024 }),
+    const [e, f, d] = await Promise.all([
+      execFileAsync(ffmpegBin, ["-hide_banner", "-encoders"], { maxBuffer: 4 * 1024 * 1024 }),
+      execFileAsync(ffmpegBin, ["-hide_banner", "-filters"], { maxBuffer: 4 * 1024 * 1024 }),
+      execFileAsync(ffmpegBin, ["-hide_banner", "-demuxers"], { maxBuffer: 4 * 1024 * 1024 }),
     ]);
     encOut = e.stdout || "";
     fltOut = f.stdout || "";
+    dmxOut = d.stdout || "";
   } catch {
     // fallback false
   }
+
+  let hasVideoToolbox =
+    process.platform === "darwin" && encOut.includes("h264_videotoolbox");
+  if (hasVideoToolbox) {
+    try {
+      await execFileAsync(
+        ffmpegBin,
+        [
+          "-v",
+          "error",
+          "-f",
+          "lavfi",
+          "-i",
+          "color=c=black:s=64x64:d=0.04",
+          "-frames:v",
+          "1",
+          "-c:v",
+          "h264_videotoolbox",
+          "-allow_sw",
+          "1",
+          "-f",
+          "null",
+          "-",
+        ],
+        { timeout: 5000 }
+      );
+    } catch {
+      hasVideoToolbox = false;
+    }
+  }
+
   cachedCaps = {
-    hasVideoToolbox:
-      process.platform === "darwin" && encOut.includes("h264_videotoolbox"),
+    hasVideoToolbox,
     hasZscale: fltOut.includes("zscale"),
     hasTonemap: fltOut.includes("tonemap"),
+    hasColorspace: /\bcolorspace\b/.test(fltOut),
+    hasLibrsvg: dmxOut.includes("svg_pipe") || dmxOut.includes("librsvg"),
     hasAfftdn: fltOut.includes("afftdn"),
     hasSignalstats: fltOut.includes("signalstats"),
   };
   return cachedCaps;
+}
+
+export function buildLibx264EncoderConfig(cfg: KonfigurasiData): {
+  useVideoToolbox: boolean;
+  hwaccelInputArgs: string[];
+  videoCodecArgs: string[];
+  label: string;
+} {
+  const quality = cfg.render_quality_preset || "standar_1080p";
+  const preset =
+    quality === "cepat_720p" || cfg.lebar < 720
+      ? "superfast"
+      : quality === "tinggi_1080p"
+        ? "medium"
+        : "veryfast";
+  const crf =
+    quality === "cepat_720p" || cfg.lebar < 720
+      ? "23"
+      : quality === "tinggi_1080p"
+        ? "17"
+        : "20";
+
+  return {
+    useVideoToolbox: false,
+    hwaccelInputArgs: [],
+    videoCodecArgs: [
+      "-c:v",
+      "libx264",
+      "-preset",
+      preset,
+      "-crf",
+      crf,
+      "-pix_fmt",
+      "yuv420p",
+    ],
+    label: `libx264 (${preset} crf=${crf})`,
+  };
 }
 
 export async function pilihEncoderVideo(cfg: KonfigurasiData): Promise<{
@@ -954,42 +1083,21 @@ export async function pilihEncoderVideo(cfg: KonfigurasiData): Promise<{
     };
   }
 
-  const preset =
-    quality === "cepat_720p" || cfg.lebar < 720
-      ? "superfast"
-      : quality === "tinggi_1080p"
-        ? "medium"
-        : "veryfast";
-  const crf =
-    quality === "cepat_720p" || cfg.lebar < 720
-      ? "23"
-      : quality === "tinggi_1080p"
-        ? "17"
-        : "20";
-
-  return {
-    useVideoToolbox: false,
-    hwaccelInputArgs: [],
-    videoCodecArgs: [
-      "-c:v",
-      "libx264",
-      "-preset",
-      preset,
-      "-crf",
-      crf,
-      "-pix_fmt",
-      "yuv420p",
-    ],
-    label: `libx264 (${preset} crf=${crf})`,
-  };
+  return buildLibx264EncoderConfig(cfg);
 }
 
-function jalankanPerintahBuffer(cmd: string, args: string[]): Promise<Buffer> {
+export function jalankanPerintahBuffer(
+  cmd: string,
+  args: string[],
+  timeoutMs = 25000
+): Promise<Buffer> {
+  const execCmd =
+    cmd === "ffmpeg" || cmd === "ffprobe" ? resolveMediaBinary(cmd) : cmd;
   return new Promise((resolve, reject) => {
     execFile(
-      cmd,
+      execCmd,
       args,
-      { encoding: "buffer", maxBuffer: 24 * 1024 * 1024, timeout: 25000 },
+      { encoding: "buffer", maxBuffer: 24 * 1024 * 1024, timeout: timeoutMs },
       (err, stdout) => {
         if (err) {
           reject(err);
@@ -999,6 +1107,31 @@ function jalankanPerintahBuffer(cmd: string, args: string[]): Promise<Buffer> {
       }
     );
   });
+}
+
+export async function probeAudioChannelCount(filePath: string): Promise<number | null> {
+  try {
+    const { stdout } = await jalankanPerintah(
+      "ffprobe",
+      [
+        "-v",
+        "error",
+        "-select_streams",
+        "a:0",
+        "-show_entries",
+        "stream=channels",
+        "-of",
+        "default=nw=1:nk=1",
+        filePath,
+      ],
+      undefined,
+      { timeoutMs: 8000 }
+    );
+    const ch = parseInt(stdout.trim(), 10);
+    return Number.isFinite(ch) ? ch : null;
+  } catch {
+    return null;
+  }
 }
 
 export interface FrameVisualMetric {
@@ -1945,7 +2078,7 @@ export async function ukurLoudnessTwoPass(
   try {
     const fc = `${filterAudioPass1},loudnorm=I=${targetLufs.toFixed(1)}:TP=-1.5:LRA=11:print_format=json[a_m]`;
     const { stderr } = await execFileAsync(
-      "ffmpeg",
+      resolveMediaBinary("ffmpeg"),
       [...argsFilterComplexInput, "-vn", "-filter_complex", fc, "-map", "[a_m]", "-f", "null", "-"],
       { cwd, maxBuffer: 16 * 1024 * 1024, timeout: 30000 }
     );

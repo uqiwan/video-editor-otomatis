@@ -13,7 +13,14 @@ import {
   rehitungTimelineSlot,
   validasiSinkronDanAlur,
 } from "../src/edl.js";
-import { jalankanPerintah, siapkanSfxOverlay } from "../src/ffmpeg.js";
+import {
+  buildLibx264EncoderConfig,
+  clearMediaBinaryCache,
+  deteksiKapabilitasFfmpeg,
+  jalankanPerintah,
+  resolveMediaBinary,
+  siapkanSfxOverlay,
+} from "../src/ffmpeg.js";
 import { ekstrakKataVisualNarasi, selaraskanKlausaKeJeda } from "../src/narration.js";
 import { buatHookText, hitungRencanaOverlay } from "../src/overlay.js";
 import {
@@ -685,4 +692,41 @@ describe("Universal multi-style & multi-position CTA system", () => {
     }
   });
 });
+
+describe("Cross-platform & MacBook M1 FFmpeg binary resolution and encoder fallback", () => {
+  it("resolves ffmpeg/ffprobe binaries cleanly, honors FFMPEG_PATH override, and reports capabilities", async () => {
+    const resolvedFfmpeg = resolveMediaBinary("ffmpeg");
+    const resolvedFfprobe = resolveMediaBinary("ffprobe");
+    assert.ok(resolvedFfmpeg.length > 0);
+    assert.ok(resolvedFfprobe.length > 0);
+
+    const tmpBinDir = fs.mkdtempSync(path.join(os.tmpdir(), "clipcut_bin_override_"));
+    const fakeBin = path.join(tmpBinDir, "ffmpeg");
+    const prevEnv = process.env.FFMPEG_PATH;
+    try {
+      fs.writeFileSync(fakeBin, "#!/bin/sh\nexit 0\n");
+      clearMediaBinaryCache();
+      process.env.FFMPEG_PATH = fakeBin;
+      assert.equal(resolveMediaBinary("ffmpeg"), fakeBin);
+    } finally {
+      if (prevEnv === undefined) delete process.env.FFMPEG_PATH;
+      else process.env.FFMPEG_PATH = prevEnv;
+      clearMediaBinaryCache();
+      fs.rmSync(tmpBinDir, { recursive: true, force: true });
+    }
+
+    const caps = await deteksiKapabilitasFfmpeg();
+    assert.equal(typeof caps.hasVideoToolbox, "boolean");
+    assert.equal(typeof caps.hasZscale, "boolean");
+    assert.equal(typeof caps.hasTonemap, "boolean");
+    assert.equal(typeof caps.hasColorspace, "boolean");
+    assert.equal(typeof caps.hasLibrsvg, "boolean");
+
+    const swCfg = buildLibx264EncoderConfig(buatKonfigurasiDefault());
+    assert.equal(swCfg.useVideoToolbox, false);
+    assert.ok(swCfg.videoCodecArgs.includes("libx264"));
+    assert.ok(swCfg.videoCodecArgs.includes("yuv420p"));
+  });
+});
+
 

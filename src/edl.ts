@@ -7,12 +7,14 @@ import {
   terapkanPresetGayaEdit,
 } from "./config.js";
 import {
+  buildLibx264EncoderConfig,
   buatSfx,
   cariBgm,
   deteksiInfoVideo,
   deteksiKapabilitasFfmpeg,
   jalankanPerintah,
   kumpulkanSfxTransisi,
+  markVideoToolboxUnavailable,
   pilihEncoderVideo,
   siapkanSfxOverlay,
   ukurLoudnessEbur128,
@@ -1457,11 +1459,28 @@ async function renderPotongan(params: {
         : "in"
       : arahZoom;
 
-  // Real HDR-to-SDR tone mapping when iPhone/HDR footage is detected
+  // Real HDR-to-SDR tone mapping when iPhone/HDR footage is detected (with macOS Homebrew colorspace fallback)
   const hdrPrefix =
-    infoVideo.is_hdr && cfg.hdr_ke_sdr && caps.hasZscale && caps.hasTonemap
-      ? "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p,"
+    infoVideo.is_hdr && cfg.hdr_ke_sdr
+      ? caps.hasZscale && caps.hasTonemap
+        ? "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p,"
+        : caps.hasColorspace
+          ? "colorspace=all=bt709:iall=bt2020:fast=1,format=yuv420p,"
+          : ""
       : "";
+
+  const runEncodeWithFallback = async (
+    buildArgs: (encoder: Awaited<ReturnType<typeof pilihEncoderVideo>>) => string[]
+  ) => {
+    try {
+      await jalankanPerintah("ffmpeg", buildArgs(enc));
+    } catch (err) {
+      if (!enc.useVideoToolbox) throw err;
+      markVideoToolboxUnavailable();
+      const swEnc = buildLibx264EncoderConfig(cfg);
+      await jalankanPerintah("ffmpeg", buildArgs(swEnc));
+    }
+  };
 
   const colorFilter = bangunColorFilter({ kecemerlangan, peranAlur, slotIdx, cfg });
   const transFilter =
@@ -1490,9 +1509,9 @@ async function renderPotongan(params: {
         `drawbox=x=0:y=${halfH - 2}:w=${cfg.lebar}:h=4:color=white@0.92:t=fill${transFilter},` +
         `setsar=1,format=yuv420p[vout]`;
 
-      await jalankanPerintah("ffmpeg", [
+      await runEncodeWithFallback((e) => [
         "-y",
-        ...enc.hwaccelInputArgs,
+        ...e.hwaccelInputArgs,
         "-ss",
         mulaiSumber.toFixed(3),
         "-i",
@@ -1508,7 +1527,7 @@ async function renderPotongan(params: {
         "[vout]",
         "-frames:v",
         String(jumlahFrame),
-        ...enc.videoCodecArgs,
+        ...e.videoCodecArgs,
         outPath,
       ]);
       return;
@@ -1529,9 +1548,9 @@ async function renderPotongan(params: {
       `[main_v][pip_v]overlay=x=W-w-${marginR}:y=${topY}:shortest=1${transFilter},` +
       `setsar=1,format=yuv420p[vout]`;
 
-    await jalankanPerintah("ffmpeg", [
+    await runEncodeWithFallback((e) => [
       "-y",
-      ...enc.hwaccelInputArgs,
+      ...e.hwaccelInputArgs,
       "-ss",
       mulaiSumber.toFixed(3),
       "-i",
@@ -1547,7 +1566,7 @@ async function renderPotongan(params: {
       "[vout]",
       "-frames:v",
       String(jumlahFrame),
-      ...enc.videoCodecArgs,
+      ...e.videoCodecArgs,
       outPath,
     ]);
     return;
@@ -1578,9 +1597,9 @@ async function renderPotongan(params: {
       fgChain +
       `[bg][fg]overlay=(W-w)/2:(H-h)/2:shortest=1${transFilter},setsar=1,format=yuv420p[vout]`;
 
-    await jalankanPerintah("ffmpeg", [
+    await runEncodeWithFallback((e) => [
       "-y",
-      ...enc.hwaccelInputArgs,
+      ...e.hwaccelInputArgs,
       "-ss",
       mulaiSumber.toFixed(3),
       "-i",
@@ -1592,7 +1611,7 @@ async function renderPotongan(params: {
       "[vout]",
       "-frames:v",
       String(jumlahFrame),
-      ...enc.videoCodecArgs,
+      ...e.videoCodecArgs,
       outPath,
     ]);
     return;
@@ -1651,9 +1670,9 @@ async function renderPotongan(params: {
   vfParts.push("setsar=1", "format=yuv420p");
   const vf = vfParts.join(",");
 
-  await jalankanPerintah("ffmpeg", [
+  await runEncodeWithFallback((e) => [
     "-y",
-    ...enc.hwaccelInputArgs,
+    ...e.hwaccelInputArgs,
     "-ss",
     mulaiSumber.toFixed(3),
     "-i",
@@ -1663,7 +1682,7 @@ async function renderPotongan(params: {
     vf,
     "-frames:v",
     String(jumlahFrame),
-    ...enc.videoCodecArgs,
+    ...e.videoCodecArgs,
     outPath,
   ]);
 }
@@ -2198,30 +2217,7 @@ export async function rakitDariRencana(params: {
       }
     }
 
-    if (finalOverlayVf && finalVOutLbl) {
-      cmd.push(
-        "-filter_complex",
-        `${finalOverlayVf};${filterAudio}`,
-        "-map",
-        finalVOutLbl,
-        "-map",
-        "[aout]",
-        ...enc.videoCodecArgs
-      );
-    } else {
-      cmd.push(
-        "-filter_complex",
-        filterAudio,
-        "-map",
-        "0:v",
-        "-map",
-        "[aout]",
-        "-c:v",
-        "copy"
-      );
-    }
-
-    cmd.push(
+    const tailArgs = [
       "-c:a",
       "aac",
       "-b:a",
@@ -2230,10 +2226,46 @@ export async function rakitDariRencana(params: {
       durTotalVideo.toFixed(3),
       "-movflags",
       "+faststart",
-      outputAbs
-    );
+      outputAbs,
+    ];
 
-    await jalankanPerintah("ffmpeg", cmd, folderTemp);
+    if (finalOverlayVf && finalVOutLbl) {
+      const baseCmd = [
+        ...cmd,
+        "-filter_complex",
+        `${finalOverlayVf};${filterAudio}`,
+        "-map",
+        finalVOutLbl,
+        "-map",
+        "[aout]",
+      ];
+      try {
+        await jalankanPerintah("ffmpeg", [...baseCmd, ...enc.videoCodecArgs, ...tailArgs], folderTemp);
+      } catch (err) {
+        if (!enc.useVideoToolbox) throw err;
+        markVideoToolboxUnavailable();
+        const swEnc = buildLibx264EncoderConfig(cfg);
+        await jalankanPerintah("ffmpeg", [...baseCmd, ...swEnc.videoCodecArgs, ...tailArgs], folderTemp);
+      }
+    } else {
+      await jalankanPerintah(
+        "ffmpeg",
+        [
+          ...cmd,
+          "-filter_complex",
+          filterAudio,
+          "-map",
+          "0:v",
+          "-map",
+          "[aout]",
+          "-c:v",
+          "copy",
+          ...tailArgs,
+        ],
+        folderTemp
+      );
+    }
+
     return { outputPath: outputAbs, cacheHit, totalPotongan: slots.length };
   } finally {
     fs.rmSync(folderTemp, { recursive: true, force: true });

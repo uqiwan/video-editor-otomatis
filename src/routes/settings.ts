@@ -213,6 +213,7 @@ export function createSettingsRouter(): Router {
         { label: "Documents", path: path.join(os.homedir(), "Documents") },
         { label: "Desktop", path: path.join(os.homedir(), "Desktop") },
         { label: "Downloads", path: path.join(os.homedir(), "Downloads") },
+        ...(process.platform === "darwin" ? [{ label: "External Drives", path: "/Volumes" }] : []),
       ];
       const seenPaths = new Set<string>();
       const shortcuts = rawShortcuts.filter((s) => {

@@ -84,9 +84,6 @@ export interface KonfigurasiData {
   jeda_klausa_min: number;
   bahasa: string;
   terjemahkan: boolean;
-  gunakan_llm: boolean;
-  llm_api_key_env: string;
-  llm_model: string;
   volume_sfx_awal: number;
   volume_sfx_transisi: number;
   sfx_maju: number;
@@ -471,6 +468,8 @@ export interface FfmpegCapabilities {
   hasVideoToolbox: boolean;
   hasZscale: boolean;
   hasTonemap: boolean;
+  hasColorspace: boolean;
+  hasLibrsvg: boolean;
   hasAfftdn: boolean;
   hasSignalstats: boolean;
 }

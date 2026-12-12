@@ -20,11 +20,9 @@ import type {
 } from "./types.js";
 
 const ABAIKAN_FOLDER = new Set([
-  "env",
-  "venv",
-  "__pycache__",
   "editor",
   "bgm",
+  "client",
   "node_modules",
   "tests",
   "frames",

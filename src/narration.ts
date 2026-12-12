@@ -355,55 +355,6 @@ export function klasifikasiPeranAturan(
   return urutan;
 }
 
-async function klasifikasiPeranLlm(
-  slots: Array<{ mulai: number; akhir: number; teks_asli: string }>,
-  cfg: KonfigurasiData,
-  infoProyek?: InfoProyek | null
-): Promise<PeranAlur[] | null> {
-  const apiKey = (process.env[cfg.llm_api_key_env] || "").trim();
-  if (!cfg.gunakan_llm || !apiKey) return null;
-  try {
-    const daftarTeks = slots.map((s, i) => ({
-      indeks: i,
-      waktu: `${s.mulai.toFixed(2)}-${s.akhir.toFixed(2)}`,
-      teks: s.teks_asli,
-    }));
-    const produk = infoProyek?.nama_produk || "produk affiliate";
-    const prompt =
-      `Klasifikasikan setiap segmen voice over untuk '${produk}' ke tepat satu peran dari: ` +
-      `${PERAN_URUT.join(", ")}. Balas hanya JSON array string berurutan sepanjang ${slots.length}.\n` +
-      `Segmen: ${JSON.stringify(daftarTeks)}`;
-
-    const res = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model: cfg.llm_model,
-        messages: [{ role: "user", content: prompt }],
-        temperature: 0.0,
-      }),
-    });
-    if (!res.ok) return null;
-    const body: any = await res.json();
-    const konten = String(body?.choices?.[0]?.message?.content || "").trim();
-    const match = konten.match(/\[[\s\S]*\]/);
-    const hasil = JSON.parse(match ? match[0] : konten);
-    if (
-      Array.isArray(hasil) &&
-      hasil.length === slots.length &&
-      hasil.every((x) => PERAN_URUT.includes(x))
-    ) {
-      return hasil as PeranAlur[];
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
-
 function parseSrtBlocks(rawText: string): Array<{ start: number; end: number; text: string }> {
   const blocks = rawText.trim().split(/\r?\n\s*\r?\n/);
   const out: Array<{ start: number; end: number; text: string }> = [];
@@ -469,27 +420,35 @@ function pecahKalimatSkrip(skripTeks: string): string[] {
   return clauses.filter(Boolean);
 }
 
-async function cariBinaryWhisper(): Promise<{ cmd: string; jenis: "whisper-cli" | "mlx" | "python-whisper" } | null> {
-  const kandidat: Array<{ cmd: string; jenis: "whisper-cli" | "mlx" | "python-whisper" }> = [
-    { cmd: "whisper-cli", jenis: "whisper-cli" },
-    { cmd: "/opt/homebrew/bin/whisper-cli", jenis: "whisper-cli" },
-    { cmd: "/usr/local/bin/whisper-cli", jenis: "whisper-cli" },
-    { cmd: "whisper-cpp", jenis: "whisper-cli" },
-    { cmd: "/opt/homebrew/bin/whisper-cpp", jenis: "whisper-cli" },
-    { cmd: "mlx_whisper", jenis: "mlx" },
-    { cmd: "/opt/homebrew/bin/mlx_whisper", jenis: "mlx" },
-    { cmd: "whisper", jenis: "python-whisper" },
+function cariBinaryWhisper(): { cmd: string; jenis: "whisper-cli" | "mlx" | "python-whisper" } | null {
+  const specs: Array<{ name: string; jenis: "whisper-cli" | "mlx" | "python-whisper" }> = [
+    { name: "whisper-cli", jenis: "whisper-cli" },
+    { name: "whisper-cpp", jenis: "whisper-cli" },
+    { name: "mlx_whisper", jenis: "mlx" },
+    { name: "whisper", jenis: "python-whisper" },
   ];
-  for (const item of kandidat) {
-    try {
-      if (item.cmd.startsWith("/")) {
-        if (fs.existsSync(item.cmd)) return item;
-      } else {
-        await execFileAsync("which", [item.cmd], { timeout: 1500 });
-        return item;
+  const pathDirs = (process.env.PATH || "")
+    .split(path.delimiter)
+    .map((d) => d.trim())
+    .filter(Boolean);
+  const searchDirs = [
+    ...new Set([
+      ...pathDirs,
+      "/opt/homebrew/bin",
+      "/usr/local/bin",
+      path.join(os.homedir(), ".local", "bin"),
+    ]),
+  ];
+  for (const spec of specs) {
+    for (const dir of searchDirs) {
+      const candidate = path.join(dir, spec.name);
+      try {
+        if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+          return { cmd: candidate, jenis: spec.jenis };
+        }
+      } catch {
+        // try next
       }
-    } catch {
-      // try next
     }
   }
   return null;
@@ -505,7 +464,7 @@ async function transkripWhisperLokal(
   folderCache?: string
 ): Promise<WhisperResult | null> {
   if (!cfg.whisper_lokal) return null;
-  const bin = await cariBinaryWhisper();
+  const bin = cariBinaryWhisper();
   if (!bin) return null;
 
   const workDir = folderCache || os.tmpdir();
@@ -1185,26 +1144,17 @@ export async function analisisNarasi(params: {
   const namaProdukAktif = infoProyek?.nama_produk || "";
   const allHavePreset = slots.length > 0 && slots.every((s) => Boolean(s.peran_alur));
   if (!allHavePreset) {
-    const peranLlm = await klasifikasiPeranLlm(
-      slots as Array<{ mulai: number; akhir: number; teks_asli: string }>,
-      cfg,
-      infoProyek
-    );
     const metode = usedGeminiVo
       ? "gemini_vo+aturan"
-      : peranLlm
-        ? "llm"
-        : whisperRes
-          ? "whisper+aturan"
-          : "aturan";
-    const peranList =
-      peranLlm ||
-      klasifikasiPeranAturan(
-        slots as Array<{ mulai: number; akhir: number; teks_asli: string; label_bukti: string[] }>,
-        durAudio,
-        kataKunci,
-        namaProdukAktif
-      );
+      : whisperRes
+        ? "whisper+aturan"
+        : "aturan";
+    const peranList = klasifikasiPeranAturan(
+      slots as Array<{ mulai: number; akhir: number; teks_asli: string; label_bukti: string[] }>,
+      durAudio,
+      kataKunci,
+      namaProdukAktif
+    );
 
     slots.forEach((s, i) => {
       if (!s.peran_alur) s.peran_alur = peranList[i];

@@ -1,7 +1,6 @@
-import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { jalankanPerintah } from "../ffmpeg.js";
+import { jalankanPerintah, jalankanPerintahBuffer } from "../ffmpeg.js";
 import type { AssetBucket, SmartClassifierHints } from "../types.js";
 import { tokenizeRelativePath } from "./audio_classifier.js";
 
@@ -334,9 +333,9 @@ function isHumanSkinRgb(r: number, g: number, b: number): boolean {
  * Separates stationary-tripod background edges from centered vertical subject motion
  * (e.g., person holding/shaking pants) and tight macro close-ups.
  */
-export function analyzeVideoVisualSignals(videoPath: string): Promise<VideoVisualSignals | null> {
-  return new Promise((resolve) => {
-    execFile(
+export async function analyzeVideoVisualSignals(videoPath: string): Promise<VideoVisualSignals | null> {
+  try {
+    const buf = await jalankanPerintahBuffer(
       "ffmpeg",
       [
         "-v",
@@ -352,119 +351,113 @@ export function analyzeVideoVisualSignals(videoPath: string): Promise<VideoVisua
         "rawvideo",
         "-",
       ],
-      { encoding: "buffer", maxBuffer: 8 * 1024 * 1024, timeout: 14000 },
-      (err, stdout) => {
-        if (err || !stdout) {
-          resolve(null);
-          return;
-        }
-        const buf = Buffer.isBuffer(stdout) ? stdout : Buffer.from(stdout);
-        const W = 64;
-        const H = 64;
-        const frameSize = W * H * 3;
-        const frames = Math.floor(buf.length / frameSize);
-        if (frames < 2) {
-          resolve(null);
-          return;
-        }
-
-        let upperSkinSum = 0;
-        let globalDiffSum = 0;
-        let edgeDiffSum = 0;
-        let centerDiffSum = 0;
-        let upperDiffSum = 0;
-        let lowerDiffSum = 0;
-        const rowDiffs = new Float64Array(H);
-
-        for (let t = 0; t < frames; t++) {
-          const base = t * frameSize;
-          let uSkin = 0;
-          let uCount = 0;
-          for (let y = 4; y < 27; y++) {
-            for (let x = 14; x < 50; x++) {
-              const i = base + (y * W + x) * 3;
-              if (isHumanSkinRgb(buf[i], buf[i + 1], buf[i + 2])) {
-                uSkin += 1;
-              }
-              uCount += 1;
-            }
-          }
-          upperSkinSum += uCount > 0 ? uSkin / uCount : 0;
-
-          if (t === 0) continue;
-          const prev = (t - 1) * frameSize;
-          let gSum = 0;
-          let eSum = 0;
-          let eCnt = 0;
-          let cSum = 0;
-          let cCnt = 0;
-          let upSum = 0;
-          let upCnt = 0;
-          let lowSum = 0;
-          let lowCnt = 0;
-
-          for (let y = 0; y < H; y++) {
-            let rSum = 0;
-            for (let x = 0; x < W; x++) {
-              const idx = (y * W + x) * 3;
-              const d =
-                (Math.abs(buf[base + idx] - buf[prev + idx]) +
-                  Math.abs(buf[base + idx + 1] - buf[prev + idx + 1]) +
-                  Math.abs(buf[base + idx + 2] - buf[prev + idx + 2])) /
-                (3 * 255);
-              gSum += d;
-              rSum += d;
-              if (x < 8 || x >= 56 || y < 5) {
-                eSum += d;
-                eCnt += 1;
-              } else if (x >= 14 && x < 50 && y >= 8 && y < 60) {
-                cSum += d;
-                cCnt += 1;
-              }
-              if (y >= 4 && y < 26 && x >= 12 && x < 52) {
-                upSum += d;
-                upCnt += 1;
-              }
-              if (y >= 28 && y < 62 && x >= 10 && x < 54) {
-                lowSum += d;
-                lowCnt += 1;
-              }
-            }
-            rowDiffs[y] += rSum / W;
-          }
-
-          globalDiffSum += gSum / (W * H);
-          edgeDiffSum += eCnt > 0 ? eSum / eCnt : 0;
-          centerDiffSum += cCnt > 0 ? cSum / cCnt : 0;
-          upperDiffSum += upCnt > 0 ? upSum / upCnt : 0;
-          lowerDiffSum += lowCnt > 0 ? lowSum / lowCnt : 0;
-        }
-
-        const pairs = frames - 1;
-        const globalMotion = Number((globalDiffSum / pairs).toFixed(4));
-        const edgeMotion = Number((edgeDiffSum / pairs).toFixed(4));
-        const centerMotion = Number((centerDiffSum / pairs).toFixed(4));
-        const upperMotion = Number((upperDiffSum / pairs).toFixed(4));
-        const lowerMotion = Number((lowerDiffSum / pairs).toFixed(4));
-        const upperSkinRatio = Number((upperSkinSum / frames).toFixed(4));
-        const activeRows = Array.from(rowDiffs).filter((v) => v / pairs > 0.022).length;
-        const activeRowSpan = Number((activeRows / H).toFixed(3));
-        const tripodRatio = Number((centerMotion / Math.max(0.005, edgeMotion)).toFixed(2));
-
-        resolve({
-          globalMotion,
-          edgeMotion,
-          centerMotion,
-          upperMotion,
-          lowerMotion,
-          activeRowSpan,
-          upperSkinRatio,
-          tripodRatio,
-          framesAnalyzed: frames,
-        });
-      }
+      14000
     );
-  });
+    const W = 64;
+    const H = 64;
+    const frameSize = W * H * 3;
+    const frames = Math.floor(buf.length / frameSize);
+    if (frames < 2) {
+      return null;
+    }
+
+    let upperSkinSum = 0;
+    let globalDiffSum = 0;
+    let edgeDiffSum = 0;
+    let centerDiffSum = 0;
+    let upperDiffSum = 0;
+    let lowerDiffSum = 0;
+    const rowDiffs = new Float64Array(H);
+
+    for (let t = 0; t < frames; t++) {
+      const base = t * frameSize;
+      let uSkin = 0;
+      let uCount = 0;
+      for (let y = 4; y < 27; y++) {
+        for (let x = 14; x < 50; x++) {
+          const i = base + (y * W + x) * 3;
+          if (isHumanSkinRgb(buf[i], buf[i + 1], buf[i + 2])) {
+            uSkin += 1;
+          }
+          uCount += 1;
+        }
+      }
+      upperSkinSum += uCount > 0 ? uSkin / uCount : 0;
+
+      if (t === 0) continue;
+      const prev = (t - 1) * frameSize;
+      let gSum = 0;
+      let eSum = 0;
+      let eCnt = 0;
+      let cSum = 0;
+      let cCnt = 0;
+      let upSum = 0;
+      let upCnt = 0;
+      let lowSum = 0;
+      let lowCnt = 0;
+
+      for (let y = 0; y < H; y++) {
+        let rSum = 0;
+        for (let x = 0; x < W; x++) {
+          const idx = (y * W + x) * 3;
+          const d =
+            (Math.abs(buf[base + idx] - buf[prev + idx]) +
+              Math.abs(buf[base + idx + 1] - buf[prev + idx + 1]) +
+              Math.abs(buf[base + idx + 2] - buf[prev + idx + 2])) /
+            (3 * 255);
+          gSum += d;
+          rSum += d;
+          if (x < 8 || x >= 56 || y < 5) {
+            eSum += d;
+            eCnt += 1;
+          } else if (x >= 14 && x < 50 && y >= 8 && y < 60) {
+            cSum += d;
+            cCnt += 1;
+          }
+          if (y >= 4 && y < 26 && x >= 12 && x < 52) {
+            upSum += d;
+            upCnt += 1;
+          }
+          if (y >= 28 && y < 62 && x >= 10 && x < 54) {
+            lowSum += d;
+            lowCnt += 1;
+          }
+        }
+        rowDiffs[y] += rSum / W;
+      }
+
+      globalDiffSum += gSum / (W * H);
+      edgeDiffSum += eCnt > 0 ? eSum / eCnt : 0;
+      centerDiffSum += cCnt > 0 ? cSum / cCnt : 0;
+      upperDiffSum += upCnt > 0 ? upSum / upCnt : 0;
+      lowerDiffSum += lowCnt > 0 ? lowSum / lowCnt : 0;
+    }
+
+    const pairs = frames - 1;
+    const globalMotion = Number((globalDiffSum / pairs).toFixed(4));
+    const edgeMotion = Number((edgeDiffSum / pairs).toFixed(4));
+    const centerMotion = Number((centerDiffSum / pairs).toFixed(4));
+    const upperMotion = Number((upperDiffSum / pairs).toFixed(4));
+    const lowerMotion = Number((lowerDiffSum / pairs).toFixed(4));
+    const upperSkinRatio = Number((upperSkinSum / frames).toFixed(4));
+    const activeRows = Array.from(rowDiffs).filter((v) => v / pairs > 0.022).length;
+    const activeRowSpan = Number((activeRows / H).toFixed(3));
+    const tripodRatio = Number((centerMotion / Math.max(0.005, edgeMotion)).toFixed(2));
+
+    return {
+      globalMotion,
+      edgeMotion,
+      centerMotion,
+      upperMotion,
+      lowerMotion,
+      activeRowSpan,
+      upperSkinRatio,
+      tripodRatio,
+      framesAnalyzed: frames,
+    };
+  } catch {
+    return null;
+  }
 }
 
 export function scoreVisualSignals(sig: VideoVisualSignals): {

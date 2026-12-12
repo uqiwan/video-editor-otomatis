@@ -1,10 +1,6 @@
-import { execFile } from "node:child_process";
 import path from "node:path";
-import { promisify } from "node:util";
-import { deteksiJedaAudio, jalankanPerintah } from "../ffmpeg.js";
+import { deteksiJedaAudio, jalankanPerintah, probeAudioChannelCount } from "../ffmpeg.js";
 import type { AssetBucket, SmartClassifierHints } from "../types.js";
-
-const execFileAsync = promisify(execFile);
 
 const VO_PATH_KEYWORDS = [
   "vo",
@@ -158,41 +154,25 @@ export function scoreAudioFromPathAndDuration(params: {
   return { voScore, bgmScore, reasons };
 }
 
-async function probeAudioChannels(filePath: string): Promise<number | null> {
+async function measureBandMeanDb(filePath: string, filterSpec: string): Promise<number | null> {
   try {
-    const { stdout } = await execFileAsync(
-      "ffprobe",
-      [
-        "-v",
-        "error",
-        "-select_streams",
-        "a:0",
-        "-show_entries",
-        "stream=channels",
-        "-of",
-        "default=nw=1:nk=1",
-        filePath,
-      ],
-      { timeout: 8000 }
-    );
-    const ch = parseInt(stdout.trim(), 10);
-    return Number.isFinite(ch) ? ch : null;
-  } catch {
-    return null;
-  }
-}
-
-async function measureBandMeanDb(filePath: string, filter: string): Promise<number | null> {
-  try {
-    const { stderr } = await jalankanPerintah(
-      "ffmpeg",
-      ["-v", "info", "-t", "18", "-i", filePath, "-af", `${filter},volumedetect`, "-f", "null", "-"],
-      undefined,
-      { timeoutMs: 12000 }
-    );
-    const m = stderr.match(/mean_volume:\s*(-?\d+(?:\.\d+)?)\s*dB/i);
-    if (!m) return null;
-    const val = parseFloat(m[1]);
+    const res = await jalankanPerintah("ffmpeg", [
+      "-hide_banner",
+      "-nostats",
+      "-i",
+      filePath,
+      "-t",
+      "25",
+      "-vn",
+      "-af",
+      `${filterSpec},volumedetect`,
+      "-f",
+      "null",
+      "-",
+    ]);
+    const match = res.stderr.match(/mean_volume:\s*(-?[\d.]+)\s*dB/i);
+    if (!match) return null;
+    const val = Number(match[1]);
     return Number.isFinite(val) ? val : null;
   } catch {
     return null;
@@ -206,17 +186,15 @@ export async function classifyAudioFile(params: {
   durasi: number | null;
   hints?: SmartClassifierHints;
 }): Promise<AudioClassificationResult> {
-  const base = scoreAudioFromPathAndDuration({
+  const { voScore: initialVo, bgmScore: initialBgm, reasons } = scoreAudioFromPathAndDuration({
     relativePath: params.relativePath,
     durasi: params.durasi,
     hints: params.hints,
   });
+  let voScore = initialVo;
+  let bgmScore = initialBgm;
 
-  let voScore = base.voScore;
-  let bgmScore = base.bgmScore;
-  const reasons = [...base.reasons];
-
-  const channels = await probeAudioChannels(params.filePath);
+  const channels = await probeAudioChannelCount(params.filePath);
   if (channels === 1) {
     voScore += 20;
     reasons.push("Audio mono (1 channel)");

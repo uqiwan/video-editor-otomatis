@@ -57,6 +57,7 @@ export const VideoListTab: React.FC<VideoListTabProps> = ({
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [playerVideo, setPlayerVideo] = useState<VideoUnitSummary | null>(null);
+  const [playerNonce, setPlayerNonce] = useState<number>(0);
   const [variantSource, setVariantSource] = useState<VideoUnitSummary | null>(null);
   const [variantCount, setVariantCount] = useState<2 | 3>(2);
   const [variantHooks, setVariantHooks] = useState<
@@ -111,10 +112,13 @@ export const VideoListTab: React.FC<VideoListTabProps> = ({
     }
   };
 
-  const handleMove = async (idx: number, dir: -1 | 1) => {
+  const isFiltered = Boolean(search.trim()) || statusFilter !== "all";
+
+  const handleMove = async (videoId: string, dir: -1 | 1) => {
     const ids = videos.map((v) => v.id);
+    const idx = ids.indexOf(videoId);
     const target = idx + dir;
-    if (target < 0 || target >= ids.length) return;
+    if (idx < 0 || target < 0 || target >= ids.length) return;
     [ids[idx], ids[target]] = [ids[target], ids[idx]];
     try {
       await api.reorderVideos(campaign.id, ids);
@@ -375,7 +379,10 @@ export const VideoListTab: React.FC<VideoListTabProps> = ({
                       <button
                         type="button"
                         title="Putar / Unduh Video"
-                        onClick={() => setPlayerVideo(v)}
+                        onClick={() => {
+                          setPlayerNonce(Date.now());
+                          setPlayerVideo(v);
+                        }}
                         className="h-8 w-8 rounded-lg flex items-center justify-center text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 cursor-pointer"
                       >
                         <Play className="w-4 h-4" />
@@ -419,24 +426,28 @@ export const VideoListTab: React.FC<VideoListTabProps> = ({
                     >
                       <Edit3 className="w-4 h-4" />
                     </button>
-                    <button
-                      type="button"
-                      title="Naikkan Urutan"
-                      disabled={idx === 0}
-                      onClick={() => handleMove(idx, -1)}
-                      className="h-7 w-7 rounded-md flex items-center justify-center text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 disabled:opacity-30 cursor-pointer"
-                    >
-                      <ArrowUp className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      title="Turunkan Urutan"
-                      disabled={idx === filtered.length - 1}
-                      onClick={() => handleMove(idx, 1)}
-                      className="h-7 w-7 rounded-md flex items-center justify-center text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 disabled:opacity-30 cursor-pointer"
-                    >
-                      <ArrowDown className="w-3.5 h-3.5" />
-                    </button>
+                    {!isFiltered && (
+                      <>
+                        <button
+                          type="button"
+                          title="Naikkan Urutan"
+                          disabled={idx === 0}
+                          onClick={() => handleMove(v.id, -1)}
+                          className="h-7 w-7 rounded-md flex items-center justify-center text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 disabled:opacity-30 cursor-pointer"
+                        >
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          title="Turunkan Urutan"
+                          disabled={idx === filtered.length - 1}
+                          onClick={() => handleMove(v.id, 1)}
+                          className="h-7 w-7 rounded-md flex items-center justify-center text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 disabled:opacity-30 cursor-pointer"
+                        >
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        </button>
+                      </>
+                    )}
                     <button
                       type="button"
                       title="Hapus Video"
@@ -617,7 +628,7 @@ export const VideoListTab: React.FC<VideoListTabProps> = ({
               className="w-full max-w-[270px] aspect-[9/16] rounded-xl bg-black border border-[var(--cc-border)]"
               src={`/api/video?proyek=${encodeURIComponent(
                 playerVideo.proyek_key
-              )}&jenis=final&t=${Date.now()}`}
+              )}&jenis=final&t=${playerNonce}`}
             />
           </div>
         )}

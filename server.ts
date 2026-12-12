@@ -78,11 +78,13 @@ async function startServer(): Promise<void> {
   setFfmpegMaxConcurrency(Math.max(2, studioCfg.jumlah_worker_render + 1));
   initQueueWorker(appState.folderUtama, appState.folderOutput);
 
-  app.listen(PORT, HOST, () => {
+  const server = app.listen(PORT, HOST, () => {
     console.log(`ClipCut Studio server running on http://${HOST}:${PORT}`);
     console.log(`Workspace Proyek : ${appState.folderUtama}`);
     console.log(`Folder Output    : ${appState.folderOutput}`);
   });
+  server.requestTimeout = 0;
+  server.headersTimeout = 120_000;
 }
 
 startServer().catch((err) => {
