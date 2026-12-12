@@ -6,11 +6,14 @@ import {
   BarChart3,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Clock,
   Download,
   FileAudio,
   FileText,
   Film,
+  GitBranch,
   Grid,
   Layers,
   Link2,
@@ -22,12 +25,14 @@ import {
   MoreHorizontal,
   MousePointerClick,
   Music,
+  PackageCheck,
   Pause,
   Play,
   Plus,
   RefreshCw,
   Repeat,
   Save,
+  Share2,
   ShieldCheck,
   ShoppingBag,
   ShoppingCart,
@@ -43,12 +48,21 @@ import {
   UserPlus,
   Volume2,
   VolumeX,
+  Wand2,
   X,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
 import { api } from "../api";
+import {
+  COLOR_LOOK_OPTIONS,
+  EDIT_STYLE_PRESETS,
+  EFEK_LAYOUT_BUKTI_OPTIONS,
+  recommendEditStylePreset,
+  TRANSISI_GAYA_OPTIONS,
+} from "../presets";
 import type {
+  ColorLookPreset,
   CtaAnimasi,
   CtaGaya,
   CtaIkon,
@@ -56,6 +70,9 @@ import type {
   CtaPosisi,
   CtaSfxPreset,
   CtaWarnaTema,
+  CustomEditPreset,
+  EditStylePreset,
+  EfekLayoutBukti,
   FontGaya,
   HookAnimasi,
   HookGaya,
@@ -66,9 +83,12 @@ import type {
   RencanaResponse,
   SlotRencana,
   SubtitlePosisi,
+  SubtitleUkuranPreset,
+  TransisiGaya,
   VideoUnitSummary,
   WatermarkPosisi,
 } from "../types";
+import { ExportPackageModal, MultiPlatformExportModal } from "./ExportModals";
 import {
   fmtDur,
   fmtTimecode,
@@ -351,6 +371,26 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
   const [progressBarAktif, setProgressBarAktif] = useState(true);
   const [proofCalloutAktif, setProofCalloutAktif] = useState(true);
   const [modeBingkai, setModeBingkai] = useState<ModeBingkai>("crop");
+  const [gayaEdit, setGayaEdit] = useState<EditStylePreset>("custom");
+  const [profilWarna, setProfilWarna] = useState<ColorLookPreset>("natural_crisp");
+  const [transisiGaya, setTransisiGaya] = useState<TransisiGaya>("key_flash");
+  const [efekVignette, setEfekVignette] = useState(false);
+  const [voMastering, setVoMastering] = useState(true);
+  const [promoBadgeText, setPromoBadgeText] = useState("");
+  const [varAntiDup, setVarAntiDup] = useState(false);
+  const [autoTrimEdgeBlur, setAutoTrimEdgeBlur] = useState(true);
+  const [subHighlightBukti, setSubHighlightBukti] = useState(true);
+  const [seamlessLoop, setSeamlessLoop] = useState(false);
+  const [efekLayoutBukti, setEfekLayoutBukti] = useState<EfekLayoutBukti>("normal");
+  const [efekSpotlightBukti, setEfekSpotlightBukti] = useState(false);
+  const [customPresets, setCustomPresets] = useState<CustomEditPreset[]>([]);
+  const [customPresetId, setCustomPresetId] = useState("");
+  const [customPresetName, setCustomPresetName] = useState("");
+  const [showSaveCustomInput, setShowSaveCustomInput] = useState(false);
+  const [exportPkgModalOpen, setExportPkgModalOpen] = useState(false);
+  const [multiPlatModalOpen, setMultiPlatModalOpen] = useState(false);
+  const [showAdvancedHookCta, setShowAdvancedHookCta] = useState(false);
+  const [showAdvancedStyle, setShowAdvancedStyle] = useState(false);
   const [savedOverlaySnap, setSavedOverlaySnap] = useState("");
 
   // Inline Inspector slot timing state
@@ -404,6 +444,18 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
       progressBarAktif: boolean;
       proofCalloutAktif: boolean;
       modeBingkai: ModeBingkai;
+      gayaEdit: EditStylePreset;
+      profilWarna: ColorLookPreset;
+      transisiGaya: TransisiGaya;
+      efekVignette: boolean;
+      voMastering: boolean;
+      promoBadgeText: string;
+      varAntiDup: boolean;
+      autoTrimEdgeBlur: boolean;
+      subHighlightBukti: boolean;
+      seamlessLoop: boolean;
+      efekLayoutBukti: EfekLayoutBukti;
+      efekSpotlightBukti: boolean;
     }) => JSON.stringify(vals),
     []
   );
@@ -439,6 +491,18 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
         progressBarAktif,
         proofCalloutAktif,
         modeBingkai,
+        gayaEdit,
+        profilWarna,
+        transisiGaya,
+        efekVignette,
+        voMastering,
+        promoBadgeText,
+        varAntiDup,
+        autoTrimEdgeBlur,
+        subHighlightBukti,
+        seamlessLoop,
+        efekLayoutBukti,
+        efekSpotlightBukti,
       }),
     [
       serializeOverlay,
@@ -470,6 +534,18 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
       progressBarAktif,
       proofCalloutAktif,
       modeBingkai,
+      gayaEdit,
+      profilWarna,
+      transisiGaya,
+      efekVignette,
+      voMastering,
+      promoBadgeText,
+      varAntiDup,
+      autoTrimEdgeBlur,
+      subHighlightBukti,
+      seamlessLoop,
+      efekLayoutBukti,
+      efekSpotlightBukti,
     ]
   );
 
@@ -525,6 +601,37 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
       const nBgmVol = Number(peng.bgm_volume ?? 0.22);
       const nSfxAktif = peng.sfx_aktif !== false;
       const nModeBingkai: ModeBingkai = peng.mode_bingkai === "blur" ? "blur" : "crop";
+      const nGayaEdit = (ov?.gaya_edit || peng.gaya_edit || "custom") as EditStylePreset;
+      const nProfilWarna = (ov?.profil_warna || peng.profil_warna || "natural_crisp") as ColorLookPreset;
+      const nTransisiGaya = (ov?.transisi_gaya || peng.transisi_gaya || "key_flash") as TransisiGaya;
+      const nEfekVignette =
+        ov?.efek_vignette !== undefined ? Boolean(ov.efek_vignette) : Boolean(peng.efek_vignette);
+      const nVoMastering =
+        ov?.vo_mastering !== undefined ? Boolean(ov.vo_mastering) : peng.vo_mastering !== false;
+      const nPromoBadgeText = String(ov?.promo_badge_text ?? peng.promo_badge_text ?? "");
+      const nVarAntiDup =
+        ov?.variasi_anti_duplikat !== undefined
+          ? Boolean(ov.variasi_anti_duplikat)
+          : Boolean(peng.variasi_anti_duplikat);
+      const nAutoTrimEdgeBlur =
+        ov?.auto_trim_edge_blur !== undefined
+          ? Boolean(ov.auto_trim_edge_blur)
+          : peng.auto_trim_edge_blur !== false;
+      const nSubHighlightBukti =
+        ov?.subtitle_highlight_bukti !== undefined
+          ? Boolean(ov.subtitle_highlight_bukti)
+          : peng.subtitle_highlight_bukti !== false;
+      const nSeamlessLoop =
+        ov?.seamless_loop !== undefined
+          ? Boolean(ov.seamless_loop)
+          : Boolean(peng.seamless_loop);
+      const nEfekLayoutBukti = (ov?.efek_layout_bukti ||
+        peng.efek_layout_bukti ||
+        "normal") as EfekLayoutBukti;
+      const nEfekSpotlightBukti =
+        ov?.efek_spotlight_bukti !== undefined
+          ? Boolean(ov.efek_spotlight_bukti)
+          : Boolean(peng.efek_spotlight_bukti);
 
       setHookAktif(nHookAktif);
       setHookText(nHookText);
@@ -555,6 +662,18 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
       setBgmVol(nBgmVol);
       setSfxAktif(nSfxAktif);
       setModeBingkai(nModeBingkai);
+      setGayaEdit(nGayaEdit);
+      setProfilWarna(nProfilWarna);
+      setTransisiGaya(nTransisiGaya);
+      setEfekVignette(nEfekVignette);
+      setVoMastering(nVoMastering);
+      setPromoBadgeText(nPromoBadgeText);
+      setVarAntiDup(nVarAntiDup);
+      setAutoTrimEdgeBlur(nAutoTrimEdgeBlur);
+      setSubHighlightBukti(nSubHighlightBukti);
+      setSeamlessLoop(nSeamlessLoop);
+      setEfekLayoutBukti(nEfekLayoutBukti);
+      setEfekSpotlightBukti(nEfekSpotlightBukti);
 
       setSavedOverlaySnap(
         serializeOverlay({
@@ -586,6 +705,18 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
           progressBarAktif: nProgressBar,
           proofCalloutAktif: nProofCallout,
           modeBingkai: nModeBingkai,
+          gayaEdit: nGayaEdit,
+          profilWarna: nProfilWarna,
+          transisiGaya: nTransisiGaya,
+          efekVignette: nEfekVignette,
+          voMastering: nVoMastering,
+          promoBadgeText: nPromoBadgeText,
+          varAntiDup: nVarAntiDup,
+          autoTrimEdgeBlur: nAutoTrimEdgeBlur,
+          subHighlightBukti: nSubHighlightBukti,
+          seamlessLoop: nSeamlessLoop,
+          efekLayoutBukti: nEfekLayoutBukti,
+          efekSpotlightBukti: nEfekSpotlightBukti,
         })
       );
 
@@ -609,6 +740,10 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
     seekTargetRef.current = null;
     endedFullRef.current = false;
     setMoreMenuOpen(false);
+    api
+      .listCustomPresets()
+      .then((res) => setCustomPresets(res.presets || []))
+      .catch(() => {});
     void loadAll();
   }, [loadAll]);
 
@@ -1021,6 +1156,175 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
     void audio.play().catch(() => setPlayingVo(null));
   };
 
+  const applyEditStylePresetInEditor = useCallback((presetId: EditStylePreset) => {
+    setGayaEdit(presetId);
+    setCustomPresetId("");
+    if (presetId === "custom") return;
+    const p = EDIT_STYLE_PRESETS.find((x) => x.id === presetId);
+    if (!p) return;
+    setProfilWarna(p.profil_warna);
+    setTransisiGaya(p.transisi_gaya);
+    setEfekVignette(p.efek_vignette);
+    setHookGaya(p.hook_gaya_teks);
+    setHookAnimasi(p.hook_animasi_mode);
+    setHookWarna(p.hook_warna_tekanan);
+    setSubFontSize(p.subtitle_ukuran_font);
+    setFontGaya(p.font_gaya);
+    setCtaGaya(p.cta_gaya_visual);
+    setCtaWarna(p.cta_warna_tema);
+    setCtaAnimasi(p.cta_animasi);
+    setCtaSfxPreset(p.cta_sfx_preset);
+    setProgressBarAktif(p.progress_bar_aktif);
+    setProofCalloutAktif(p.proof_callout_aktif);
+    setBgmAktif(p.bgm_aktif);
+    setBgmVol(p.bgm_volume);
+    setSfxAktif(p.sfx_aktif);
+    setVoMastering(p.vo_mastering);
+  }, []);
+
+  const applyCustomPresetInEditor = useCallback(
+    (cp: CustomEditPreset) => {
+      const s = cp.settings || {};
+      setGayaEdit("custom");
+      setCustomPresetId(cp.id);
+      if (s.profil_warna) setProfilWarna(s.profil_warna);
+      if (s.transisi_gaya) setTransisiGaya(s.transisi_gaya);
+      if (s.efek_vignette !== undefined) setEfekVignette(Boolean(s.efek_vignette));
+      if (s.efek_layout_bukti) setEfekLayoutBukti(s.efek_layout_bukti);
+      if (s.efek_spotlight_bukti !== undefined) {
+        setEfekSpotlightBukti(Boolean(s.efek_spotlight_bukti));
+      }
+      if (s.seamless_loop !== undefined) setSeamlessLoop(Boolean(s.seamless_loop));
+      if (s.auto_trim_edge_blur !== undefined) {
+        setAutoTrimEdgeBlur(Boolean(s.auto_trim_edge_blur));
+      }
+      if (s.subtitle_highlight_bukti !== undefined) {
+        setSubHighlightBukti(Boolean(s.subtitle_highlight_bukti));
+      }
+      if (s.hook_gaya_teks) setHookGaya(s.hook_gaya_teks);
+      if (s.hook_animasi_mode) setHookAnimasi(s.hook_animasi_mode);
+      if (s.hook_warna_tekanan) setHookWarna(s.hook_warna_tekanan);
+      if (s.subtitle_ukuran) {
+        setSubFontSize(
+          s.subtitle_ukuran === "kecil" ? 46 : s.subtitle_ukuran === "besar" ? 68 : 58
+        );
+      }
+      if (s.subtitle_posisi) setSubPosisi(s.subtitle_posisi);
+      if (s.font_gaya) setFontGaya(s.font_gaya);
+      if (s.cta_gaya_visual) setCtaGaya(s.cta_gaya_visual);
+      if (s.cta_warna_tema) setCtaWarna(s.cta_warna_tema);
+      if (s.cta_animasi) setCtaAnimasi(s.cta_animasi);
+      if (s.cta_sfx_preset) setCtaSfxPreset(s.cta_sfx_preset);
+      if (s.progress_bar_aktif !== undefined) setProgressBarAktif(Boolean(s.progress_bar_aktif));
+      if (s.proof_callout_aktif !== undefined) setProofCalloutAktif(Boolean(s.proof_callout_aktif));
+      if (s.bgm_aktif !== undefined) setBgmAktif(Boolean(s.bgm_aktif));
+      if (typeof s.bgm_volume === "number") setBgmVol(s.bgm_volume);
+      if (s.sfx_aktif !== undefined) setSfxAktif(Boolean(s.sfx_aktif));
+      if (s.vo_mastering !== undefined) setVoMastering(Boolean(s.vo_mastering));
+      notify(`Preset '${cp.name}' diterapkan.`, "info");
+    },
+    [notify]
+  );
+
+  const handleRecommendPresetInEditor = useCallback(() => {
+    const rec = recommendEditStylePreset({
+      preset: data?.rencana?.produk?.preset || "umum",
+      voDurasi: totalDurasi,
+      namaProduk: data?.rencana?.produk?.nama_produk || "",
+    });
+    applyEditStylePresetInEditor(rec.preset_id);
+    notify(`Rekomendasi: ${rec.nama} — ${rec.alasan}`, "info");
+  }, [data?.rencana?.produk, totalDurasi, applyEditStylePresetInEditor, notify]);
+
+  const handleSaveCustomPresetInEditor = useCallback(async () => {
+    if (!customPresetName.trim()) {
+      notify("Masukkan nama preset saya terlebih dahulu.", "error");
+      return;
+    }
+    try {
+      const subUk: SubtitleUkuranPreset =
+        subFontSize <= 50 ? "kecil" : subFontSize >= 64 ? "besar" : "sedang";
+      const saved = await api.saveCustomPreset({
+        name: customPresetName.trim(),
+        settings: {
+          profil_warna: profilWarna,
+          transisi_gaya: transisiGaya,
+          efek_vignette: efekVignette,
+          efek_layout_bukti: efekLayoutBukti,
+          efek_spotlight_bukti: efekSpotlightBukti,
+          seamless_loop: seamlessLoop,
+          auto_trim_edge_blur: autoTrimEdgeBlur,
+          subtitle_highlight_bukti: subHighlightBukti,
+          hook_gaya_teks: hookGaya,
+          hook_animasi_mode: hookAnimasi,
+          hook_warna_tekanan: hookWarna,
+          subtitle_ukuran: subUk,
+          subtitle_posisi: subPosisi,
+          font_gaya: fontGaya,
+          cta_gaya_visual: ctaGaya,
+          cta_warna_tema: ctaWarna,
+          cta_animasi: ctaAnimasi,
+          cta_sfx_preset: ctaSfxPreset,
+          progress_bar_aktif: progressBarAktif,
+          proof_callout_aktif: proofCalloutAktif,
+          bgm_aktif: bgmAktif,
+          bgm_volume: bgmVol,
+          sfx_aktif: sfxAktif,
+          vo_mastering: voMastering,
+        },
+      });
+      setCustomPresets((prev) => [saved, ...prev.filter((p) => p.id !== saved.id)]);
+      setCustomPresetId(saved.id);
+      setGayaEdit("custom");
+      setCustomPresetName("");
+      setShowSaveCustomInput(false);
+      notify(`Preset '${saved.name}' disimpan.`, "success");
+    } catch (err: any) {
+      notify(err.message, "error");
+    }
+  }, [
+    customPresetName,
+    subFontSize,
+    profilWarna,
+    transisiGaya,
+    efekVignette,
+    efekLayoutBukti,
+    efekSpotlightBukti,
+    seamlessLoop,
+    autoTrimEdgeBlur,
+    subHighlightBukti,
+    hookGaya,
+    hookAnimasi,
+    hookWarna,
+    subPosisi,
+    fontGaya,
+    ctaGaya,
+    ctaWarna,
+    ctaAnimasi,
+    ctaSfxPreset,
+    progressBarAktif,
+    proofCalloutAktif,
+    bgmAktif,
+    bgmVol,
+    sfxAktif,
+    voMastering,
+    notify,
+  ]);
+
+  const handleDeleteCustomPresetInEditor = useCallback(
+    async (id: string) => {
+      try {
+        await api.deleteCustomPreset(id);
+        setCustomPresets((prev) => prev.filter((p) => p.id !== id));
+        if (customPresetId === id) setCustomPresetId("");
+        notify("Preset kustom dihapus.", "info");
+      } catch (err: any) {
+        notify(err.message, "error");
+      }
+    },
+    [customPresetId, notify]
+  );
+
   const buildOverlayPayload = useCallback(
     () => ({
       proyek: proyekKey,
@@ -1052,6 +1356,18 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
       progress_bar_aktif: progressBarAktif,
       proof_callout_aktif: proofCalloutAktif,
       mode_bingkai: modeBingkai,
+      gaya_edit: gayaEdit,
+      profil_warna: profilWarna,
+      transisi_gaya: transisiGaya,
+      efek_vignette: efekVignette,
+      vo_mastering: voMastering,
+      promo_badge_text: promoBadgeText,
+      variasi_anti_duplikat: varAntiDup,
+      auto_trim_edge_blur: autoTrimEdgeBlur,
+      subtitle_highlight_bukti: subHighlightBukti,
+      seamless_loop: seamlessLoop,
+      efek_layout_bukti: efekLayoutBukti,
+      efek_spotlight_bukti: efekSpotlightBukti,
     }),
     [
       proyekKey,
@@ -1083,6 +1399,18 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
       progressBarAktif,
       proofCalloutAktif,
       modeBingkai,
+      gayaEdit,
+      profilWarna,
+      transisiGaya,
+      efekVignette,
+      voMastering,
+      promoBadgeText,
+      varAntiDup,
+      autoTrimEdgeBlur,
+      subHighlightBukti,
+      seamlessLoop,
+      efekLayoutBukti,
+      efekSpotlightBukti,
     ]
   );
 
@@ -1326,7 +1654,7 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
   // Global NLE Keyboard Shortcuts (Space = play/pause, Arrows = prev/next slot, L = lock, Cmd/Ctrl+S = save)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (swapModalSlot || timeModalSlot) return;
+      if (swapModalSlot || timeModalSlot || exportPkgModalOpen || multiPlatModalOpen) return;
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName?.toLowerCase() || "";
       const isEditingText =
@@ -1369,6 +1697,8 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
   }, [
     swapModalSlot,
     timeModalSlot,
+    exportPkgModalOpen,
+    multiPlatModalOpen,
     binTab,
     compactTab,
     data?.has_rencana,
@@ -1483,11 +1813,74 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
     playingSlot &&
     (playingSlot.peran_alur?.toLowerCase() === "cta" ||
       playingSlot.indeks === slots.length - 1);
+  const roleLower = playingSlot?.peran_alur?.toLowerCase() || "";
+  const isBuktiSlot = roleLower === "bukti";
+  const isProofLayoutSlot =
+    isBuktiSlot ||
+    (efekLayoutBukti === "pip_bukti" &&
+      (roleLower === "solusi" || roleLower === "keinginan"));
+  const secondaryProofClip = useMemo(() => {
+    if (!playingSlot) return null;
+    const sources = data?.rencana?.video_sumber || [];
+    return sources.find((s) => s.id !== playingSlot.video_id) || null;
+  }, [data?.rencana?.video_sumber, playingSlot]);
+
+  const highlightKeywordSet = useMemo(() => {
+    const words = new Set<string>([
+      "bukti",
+      "hasil",
+      "promo",
+      "diskon",
+      "gratis",
+      "cek",
+      "keranjang",
+      "tautan",
+      "hemat",
+      "asli",
+      "ori",
+      "halal",
+      "bpom",
+      "terbukti",
+      "awet",
+      "adem",
+      "lembut",
+      "cerah",
+      "glowing",
+    ]);
+    const sources = [
+      data?.rencana?.produk?.nama_produk || "",
+      ...(data?.rencana?.produk?.daftar_bukti || []),
+      promoBadgeText || "",
+    ];
+    for (const src of sources) {
+      for (const token of src.toLowerCase().split(/[^a-z0-9]+/)) {
+        if (token.length >= 3) words.add(token);
+      }
+    }
+    return words;
+  }, [data?.rencana?.produk, promoBadgeText]);
+
+  const isMidRollBadgeSlot =
+    Boolean(promoBadgeText.trim()) &&
+    !isHookSlot &&
+    !isCtaSlot &&
+    Boolean(playingSlot) &&
+    (roleLower === "bukti" || roleLower === "solusi" || roleLower === "keinginan");
   const showProofSlot =
-    proofCalloutAktif &&
+    (proofCalloutAktif || Boolean(promoBadgeText.trim())) &&
     playingSlot &&
-    (playingSlot.peran_alur?.toLowerCase() === "bukti" ||
+    (isMidRollBadgeSlot ||
+      roleLower === "bukti" ||
       (playingSlot.label_bukti && playingSlot.label_bukti.length > 0));
+
+  const simColorFilterClass =
+    profilWarna === "vivid_promo"
+      ? "contrast-110 saturate-125 brightness-105"
+      : profilWarna === "warm_cozy"
+        ? "sepia-[.12] saturate-105 brightness-105"
+        : profilWarna === "clean_bright"
+          ? "brightness-105 contrast-105"
+          : "contrast-105";
 
   const simFontClass =
     fontGaya === "minimalis"
@@ -2100,7 +2493,7 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
 
             {inspectorTab === "hook_cta" && (
               <div className="space-y-4">
-                {/* Hook Group */}
+                {/* Hook Group (Core Upfront) */}
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="text-[12px] font-semibold">Hook Pembuka</span>
@@ -2114,54 +2507,52 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                     className="w-full h-8 px-2.5 rounded-lg border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[12px]"
                   />
 
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="space-y-1">
-                      <label className="text-[11px] text-slate-500">Warna Aksen</label>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setHookWarna("kuning")}
-                          className={`h-8 px-2 rounded-md border text-[11.5px] font-medium flex items-center gap-1.5 cursor-pointer ${
-                            hookWarna === "kuning"
-                              ? "border-indigo-500 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300"
-                              : "border-[var(--cc-border)]"
-                          }`}
-                        >
-                          <span className="w-3 h-3 rounded-sm bg-amber-400 shrink-0" />
-                          Kuning
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setHookWarna("merah")}
-                          className={`h-8 px-2 rounded-md border text-[11.5px] font-medium flex items-center gap-1.5 cursor-pointer ${
-                            hookWarna === "merah"
-                              ? "border-indigo-500 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300"
-                              : "border-[var(--cc-border)]"
-                          }`}
-                        >
-                          <span className="w-3 h-3 rounded-sm bg-rose-600 shrink-0" />
-                          Merah
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-[11px] text-slate-500">Gaya Teks</label>
-                      <select
-                        value={hookGaya}
-                        onChange={(e) => setHookGaya(e.target.value as HookGaya)}
-                        className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
-                      >
-                        <option value="box_kontras">Box Kontras</option>
-                        <option value="outline">Outline</option>
-                      </select>
-                    </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setHookWarna("kuning")}
+                      className={`h-8 px-2 rounded-md border text-[11.5px] font-medium flex items-center gap-1.5 cursor-pointer ${
+                        hookWarna === "kuning"
+                          ? "border-indigo-500 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300"
+                          : "border-[var(--cc-border)]"
+                      }`}
+                    >
+                      <span className="w-3 h-3 rounded-sm bg-amber-400 shrink-0" />
+                      Aksen Kuning
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setHookWarna("merah")}
+                      className={`h-8 px-2 rounded-md border text-[11.5px] font-medium flex items-center gap-1.5 cursor-pointer ${
+                        hookWarna === "merah"
+                          ? "border-indigo-500 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300"
+                          : "border-[var(--cc-border)]"
+                      }`}
+                    >
+                      <span className="w-3 h-3 rounded-sm bg-rose-600 shrink-0" />
+                      Aksen Merah
+                    </button>
                   </div>
+                </div>
+
+                {/* Mid-Roll Promo / Trust Badge */}
+                <div className="space-y-1.5">
+                  <label className="text-[12px] font-semibold block">
+                    Badge Promo Tengah Video
+                  </label>
+                  <input
+                    type="text"
+                    value={promoBadgeText}
+                    onChange={(e) => setPromoBadgeText(e.target.value)}
+                    placeholder="Contoh: BEST SELLER · CEK PROMO"
+                    maxLength={40}
+                    className="w-full h-8 px-2.5 rounded-lg border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[12px]"
+                  />
                 </div>
 
                 <hr className="border-[var(--cc-border)]" />
 
-                {/* CTA Group */}
+                {/* CTA Group (Core Text Upfront) */}
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="text-[12px] font-semibold">CTA Penutup</span>
@@ -2174,232 +2565,496 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                     placeholder="Cek produknya di tautan sekarang!"
                     className="w-full h-8 px-2.5 rounded-lg border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[12px]"
                   />
+                </div>
 
-                  <div className="flex items-center justify-between gap-2">
-                    <input
-                      type="text"
-                      value={ctaAlasan}
-                      onChange={(e) => setCtaAlasan(e.target.value)}
-                      placeholder="Subteks alasan / urgensi CTA..."
-                      maxLength={48}
-                      className="flex-1 h-8 px-2.5 rounded-lg border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
-                    />
-                    <ToggleSwitch
-                      checked={ctaAlasanAktif}
-                      onChange={setCtaAlasanAktif}
-                      label="Alasan"
-                    />
-                  </div>
+                {/* Collapsible Advanced Hook & CTA Controls */}
+                <div className="border border-[var(--cc-border)] rounded-lg overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setShowAdvancedHookCta((v) => !v)}
+                    className="w-full px-3 py-2 flex items-center justify-between text-left bg-[var(--cc-elevated)]/40 hover:bg-[var(--cc-elevated)]/70 transition-colors cursor-pointer"
+                  >
+                    <span className="text-[11.5px] font-semibold text-slate-700 dark:text-slate-200">
+                      Pengaturan Lanjutan Hook & CTA
+                    </span>
+                    {showAdvancedHookCta ? (
+                      <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
+                    ) : (
+                      <ChevronRight className="w-3.5 h-3.5 text-slate-500" />
+                    )}
+                  </button>
 
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="space-y-1">
-                      <label className="text-[11px] text-slate-500">Tujuan CTA</label>
-                      <select
-                        value={ctaJenis}
-                        onChange={(e) => setCtaJenis(e.target.value as CtaJenis)}
-                        className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
-                      >
-                        <option value="produk">Produk / Tautan</option>
-                        <option value="promo">Promo / Diskon</option>
-                        <option value="follow">Follow / Simpan</option>
-                        <option value="komentar">Komentar</option>
-                        <option value="keranjang">Keranjang Toko</option>
-                      </select>
+                  {showAdvancedHookCta && (
+                    <div className="p-3 space-y-3 border-t border-[var(--cc-border)]">
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="space-y-1">
+                          <label className="text-[11px] text-slate-500">Gaya Teks Hook</label>
+                          <select
+                            value={hookGaya}
+                            onChange={(e) => setHookGaya(e.target.value as HookGaya)}
+                            className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
+                          >
+                            <option value="box_kontras">Box Kontras</option>
+                            <option value="outline">Outline</option>
+                          </select>
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="text-[11px] text-slate-500">Animasi Hook</label>
+                          <select
+                            value={hookAnimasi}
+                            onChange={(e) => setHookAnimasi(e.target.value as HookAnimasi)}
+                            className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
+                          >
+                            <option value="instant_pop">Instant Pop</option>
+                            <option value="ketik_cepat">Ketik Cepat</option>
+                            <option value="statis">Statis</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2">
+                        <input
+                          type="text"
+                          value={ctaAlasan}
+                          onChange={(e) => setCtaAlasan(e.target.value)}
+                          placeholder="Subteks alasan / urgensi CTA..."
+                          maxLength={48}
+                          className="flex-1 h-8 px-2.5 rounded-lg border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
+                        />
+                        <ToggleSwitch
+                          checked={ctaAlasanAktif}
+                          onChange={setCtaAlasanAktif}
+                          label="Alasan"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="space-y-1">
+                          <label className="text-[11px] text-slate-500">Tujuan CTA</label>
+                          <select
+                            value={ctaJenis}
+                            onChange={(e) => setCtaJenis(e.target.value as CtaJenis)}
+                            className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
+                          >
+                            <option value="produk">Produk / Tautan</option>
+                            <option value="promo">Promo / Diskon</option>
+                            <option value="follow">Follow / Simpan</option>
+                            <option value="komentar">Komentar</option>
+                            <option value="keranjang">Keranjang Toko</option>
+                          </select>
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="text-[11px] text-slate-500">Gaya Visual</label>
+                          <select
+                            value={ctaGaya}
+                            onChange={(e) => setCtaGaya(e.target.value as CtaGaya)}
+                            className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
+                          >
+                            <option value="floating_pill">Floating Pill</option>
+                            <option value="dual_card">Dual Card</option>
+                            <option value="center_spotlight">Center Spotlight</option>
+                            <option value="glass_banner">Glass Banner</option>
+                            <option value="promo_ribbon">Promo Ribbon</option>
+                            <option value="cursor_tap">Cursor Tap</option>
+                            <option value="pill_minimal">Minimalis</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[11px] text-slate-500">Posisi CTA</label>
+                        <SegmentedControl
+                          value={ctaPosisi}
+                          onChange={setCtaPosisi}
+                          size="sm"
+                          options={[
+                            { value: "auto", label: "Auto" },
+                            { value: "atas", label: "Atas" },
+                            { value: "tengah", label: "Tengah" },
+                            { value: "bawah", label: "Bawah" },
+                          ]}
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="space-y-1">
+                          <label className="text-[11px] text-slate-500">Tema Warna</label>
+                          <select
+                            value={ctaWarna}
+                            onChange={(e) => setCtaWarna(e.target.value as CtaWarnaTema)}
+                            className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
+                          >
+                            <option value="neutral_contrast">Netral Kontras</option>
+                            <option value="dark_glass">Dark Glass</option>
+                            <option value="emerald_trust">Emerald Trust</option>
+                            <option value="coral_amber">Coral Promo</option>
+                            <option value="gold_accent">Gold Accent</option>
+                          </select>
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="text-[11px] text-slate-500">Ikon CTA</label>
+                          <select
+                            value={ctaIkon}
+                            onChange={(e) => setCtaIkon(e.target.value as CtaIkon)}
+                            className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
+                          >
+                            <option value="auto">Otomatis</option>
+                            <option value="bag">Tas Belanja</option>
+                            <option value="link">Tautan</option>
+                            <option value="tag">Label Promo</option>
+                            <option value="tap">Jari Tap</option>
+                            <option value="follow">Follow Akun</option>
+                            <option value="comment">Komentar</option>
+                            <option value="cart">Keranjang Netral</option>
+                            <option value="none">Tanpa Ikon</option>
+                          </select>
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="text-[11px] text-slate-500">Animasi CTA</label>
+                          <select
+                            value={ctaAnimasi}
+                            onChange={(e) => setCtaAnimasi(e.target.value as CtaAnimasi)}
+                            className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
+                          >
+                            <option value="shimmer_pop">Shimmer Pop</option>
+                            <option value="tap_pulse">Tap Pulse</option>
+                            <option value="slide_arrow">Slide Masuk</option>
+                            <option value="halo_pulse">Halo Pulse</option>
+                            <option value="statis">Statis</option>
+                          </select>
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="text-[11px] text-slate-500">Efek Suara CTA</label>
+                          <select
+                            value={ctaSfxPreset}
+                            onChange={(e) => setCtaSfxPreset(e.target.value as CtaSfxPreset)}
+                            className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
+                          >
+                            <option value="whoosh_click">Whoosh + Klik</option>
+                            <option value="ting_pop">Ting + Pop</option>
+                            <option value="promo_sparkle">Promo Sparkle</option>
+                            <option value="silent">Tanpa SFX</option>
+                          </select>
+                        </div>
+                      </div>
                     </div>
-
-                    <div className="space-y-1">
-                      <label className="text-[11px] text-slate-500">Gaya Visual</label>
-                      <select
-                        value={ctaGaya}
-                        onChange={(e) => setCtaGaya(e.target.value as CtaGaya)}
-                        className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
-                      >
-                        <option value="floating_pill">Floating Pill</option>
-                        <option value="dual_card">Dual Card</option>
-                        <option value="center_spotlight">Center Spotlight</option>
-                        <option value="glass_banner">Glass Banner</option>
-                        <option value="promo_ribbon">Promo Ribbon</option>
-                        <option value="cursor_tap">Cursor Tap</option>
-                        <option value="pill_minimal">Minimalis</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-[11px] text-slate-500">Posisi CTA</label>
-                    <SegmentedControl
-                      value={ctaPosisi}
-                      onChange={setCtaPosisi}
-                      size="sm"
-                      options={[
-                        { value: "auto", label: "Auto" },
-                        { value: "atas", label: "Atas" },
-                        { value: "tengah", label: "Tengah" },
-                        { value: "bawah", label: "Bawah" },
-                      ]}
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="space-y-1">
-                      <label className="text-[11px] text-slate-500">Tema Warna</label>
-                      <select
-                        value={ctaWarna}
-                        onChange={(e) => setCtaWarna(e.target.value as CtaWarnaTema)}
-                        className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
-                      >
-                        <option value="neutral_contrast">Netral Kontras</option>
-                        <option value="dark_glass">Dark Glass</option>
-                        <option value="emerald_trust">Emerald Trust</option>
-                        <option value="coral_amber">Coral Promo</option>
-                        <option value="gold_accent">Gold Accent</option>
-                      </select>
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-[11px] text-slate-500">Ikon CTA</label>
-                      <select
-                        value={ctaIkon}
-                        onChange={(e) => setCtaIkon(e.target.value as CtaIkon)}
-                        className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
-                      >
-                        <option value="auto">Otomatis</option>
-                        <option value="bag">Tas Belanja</option>
-                        <option value="link">Tautan</option>
-                        <option value="tag">Label Promo</option>
-                        <option value="tap">Jari Tap</option>
-                        <option value="follow">Follow Akun</option>
-                        <option value="comment">Komentar</option>
-                        <option value="cart">Keranjang Netral</option>
-                        <option value="none">Tanpa Ikon</option>
-                      </select>
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-[11px] text-slate-500">Animasi CTA</label>
-                      <select
-                        value={ctaAnimasi}
-                        onChange={(e) => setCtaAnimasi(e.target.value as CtaAnimasi)}
-                        className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
-                      >
-                        <option value="shimmer_pop">Shimmer Pop</option>
-                        <option value="tap_pulse">Tap Pulse</option>
-                        <option value="slide_arrow">Slide Masuk</option>
-                        <option value="halo_pulse">Halo Pulse</option>
-                        <option value="statis">Statis</option>
-                      </select>
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-[11px] text-slate-500">Efek Suara CTA</label>
-                      <select
-                        value={ctaSfxPreset}
-                        onChange={(e) => setCtaSfxPreset(e.target.value as CtaSfxPreset)}
-                        className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
-                      >
-                        <option value="whoosh_click">Whoosh + Klik</option>
-                        <option value="ting_pop">Ting + Pop</option>
-                        <option value="promo_sparkle">Promo Sparkle</option>
-                        <option value="silent">Tanpa SFX</option>
-                      </select>
-                    </div>
-                  </div>
+                  )}
                 </div>
               </div>
             )}
 
             {inspectorTab === "style" && (
               <div className="space-y-4">
+                {/* 1-Click Preset Gaya Edit */}
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <label className="text-[12px] font-semibold">Preset Gaya Edit</label>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={handleRecommendPresetInEditor}
+                        title="Rekomendasikan preset berdasarkan durasi VO & produk"
+                        className="h-6 px-2 rounded border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 text-[10.5px] font-medium text-indigo-700 dark:text-indigo-200 inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Wand2 className="w-3 h-3" />
+                        Rekomendasi
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowSaveCustomInput((v) => !v)}
+                        title="Simpan gaya saat ini ke Preset Saya"
+                        className="h-6 px-2 rounded border border-[var(--cc-border)] hover:bg-[var(--cc-elevated)] text-[10.5px] font-medium text-slate-600 dark:text-slate-300 cursor-pointer"
+                      >
+                        + Simpan
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGayaEdit("custom");
+                          setCustomPresetId("");
+                        }}
+                        className={`h-6 px-2 rounded border text-[10.5px] font-medium cursor-pointer ${
+                          gayaEdit === "custom" && !customPresetId
+                            ? "border-indigo-500 bg-indigo-500/15 text-indigo-700 dark:text-indigo-200"
+                            : "border-[var(--cc-border)] text-slate-500"
+                        }`}
+                      >
+                        Kustom
+                      </button>
+                    </div>
+                  </div>
+                  {showSaveCustomInput && (
+                    <div className="flex items-center gap-1.5 pb-1">
+                      <input
+                        type="text"
+                        value={customPresetName}
+                        onChange={(e) => setCustomPresetName(e.target.value)}
+                        placeholder="Nama preset gaya saya..."
+                        className="flex-1 h-7 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void handleSaveCustomPresetInEditor()}
+                        className="h-7 px-2.5 rounded-md bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-semibold cursor-pointer shrink-0"
+                      >
+                        Simpan
+                      </button>
+                    </div>
+                  )}
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {EDIT_STYLE_PRESETS.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => applyEditStylePresetInEditor(p.id)}
+                        className={`text-left px-2.5 py-2 rounded-lg border transition-colors cursor-pointer ${
+                          gayaEdit === p.id
+                            ? "border-indigo-500 bg-indigo-500/14 text-indigo-700 dark:text-indigo-100"
+                            : "border-[var(--cc-border)] bg-[var(--cc-elevated)]/30 hover:border-[var(--cc-border-strong)]"
+                        }`}
+                      >
+                        <div className="text-[11.5px] font-semibold truncate">{p.nama}</div>
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                          {p.badge}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                  {customPresets.length > 0 && (
+                    <div className="pt-1 space-y-1">
+                      <div className="text-[10.5px] font-medium text-slate-500">
+                        Preset Saya ({customPresets.length})
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {customPresets.map((cp) => {
+                          const activeCp = customPresetId === cp.id && gayaEdit === "custom";
+                          return (
+                            <div
+                              key={cp.id}
+                              className={`inline-flex items-center rounded-md border text-[11px] ${
+                                activeCp
+                                  ? "border-indigo-500 bg-indigo-500/14 text-indigo-700 dark:text-indigo-200 font-semibold"
+                                  : "border-[var(--cc-border)] bg-[var(--cc-elevated)]/30 text-slate-700 dark:text-slate-200"
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => applyCustomPresetInEditor(cp)}
+                                className="px-2 py-1 cursor-pointer"
+                              >
+                                {cp.name}
+                              </button>
+                              <button
+                                type="button"
+                                title="Hapus preset saya"
+                                onClick={() => void handleDeleteCustomPresetInEditor(cp.id)}
+                                className="pr-1.5 pl-0.5 py-1 text-slate-400 hover:text-rose-500 cursor-pointer"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Curated Visual Effects */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1">
+                    <label className="text-[11px] text-slate-500">Look Warna Video</label>
+                    <select
+                      value={profilWarna}
+                      onChange={(e) => setProfilWarna(e.target.value as ColorLookPreset)}
+                      className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
+                    >
+                      {COLOR_LOOK_OPTIONS.map((c) => (
+                        <option key={c.value} value={c.value}>
+                          {c.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[11px] text-slate-500">Transisi Segmen</label>
+                    <select
+                      value={transisiGaya}
+                      onChange={(e) => setTransisiGaya(e.target.value as TransisiGaya)}
+                      className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
+                    >
+                      {TRANSISI_GAYA_OPTIONS.map((t) => (
+                        <option key={t.value} value={t.value}>
+                          {t.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[11px] text-slate-500">Efek Layout Segmen Bukti</label>
+                  <select
+                    value={efekLayoutBukti}
+                    onChange={(e) => setEfekLayoutBukti(e.target.value as EfekLayoutBukti)}
+                    className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
+                  >
+                    {EFEK_LAYOUT_BUKTI_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
                 <div className="flex items-center justify-between">
                   <span className="text-[12px] font-semibold">Subtitle Otomatis</span>
                   <ToggleSwitch checked={subAktif} onChange={setSubAktif} />
                 </div>
 
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-[11.5px]">
-                    <span className="text-slate-500">Ukuran Subtitle</span>
-                    <span className="font-mono tabular font-semibold">{subFontSize} px</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={36}
-                    max={76}
-                    step={2}
-                    value={subFontSize}
-                    onChange={(e) => setSubFontSize(Number(e.target.value))}
-                    className="w-full cc-range"
-                  />
-                </div>
+                {/* Collapsible Advanced Appearance */}
+                <div className="border border-[var(--cc-border)] rounded-lg overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setShowAdvancedStyle((v) => !v)}
+                    className="w-full px-3 py-2 flex items-center justify-between text-left bg-[var(--cc-elevated)]/40 hover:bg-[var(--cc-elevated)]/70 transition-colors cursor-pointer"
+                  >
+                    <span className="text-[11.5px] font-semibold text-slate-700 dark:text-slate-200">
+                      Pengaturan Lanjutan Tampilan & Anti-Duplikasi
+                    </span>
+                    {showAdvancedStyle ? (
+                      <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
+                    ) : (
+                      <ChevronRight className="w-3.5 h-3.5 text-slate-500" />
+                    )}
+                  </button>
 
-                <div className="space-y-1">
-                  <label className="text-[11px] text-slate-500">Posisi Subtitle</label>
-                  <SegmentedControl
-                    value={subPosisi}
-                    onChange={setSubPosisi}
-                    size="sm"
-                    options={[
-                      { value: "bawah", label: "Bawah" },
-                      { value: "standar", label: "Standar" },
-                      { value: "agak_atas", label: "Agak Atas" },
-                    ]}
-                  />
-                </div>
+                  {showAdvancedStyle && (
+                    <div className="p-3 space-y-3 border-t border-[var(--cc-border)]">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11.5px] font-medium">Spotlight Produk pada Bukti</span>
+                          <ToggleSwitch
+                            checked={efekSpotlightBukti}
+                            onChange={setEfekSpotlightBukti}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11.5px] font-medium">Highlight Kata Kunci Subtitle</span>
+                          <ToggleSwitch
+                            checked={subHighlightBukti}
+                            onChange={setSubHighlightBukti}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11.5px] font-medium">Auto-Trim Klip Goyang/Blur</span>
+                          <ToggleSwitch
+                            checked={autoTrimEdgeBlur}
+                            onChange={setAutoTrimEdgeBlur}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11.5px] font-medium">Vignette Fokus Hook/CTA</span>
+                          <ToggleSwitch checked={efekVignette} onChange={setEfekVignette} />
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11.5px] font-medium">Variasi Anti-Duplikasi Akun</span>
+                          <ToggleSwitch checked={varAntiDup} onChange={setVarAntiDup} />
+                        </div>
+                      </div>
 
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="space-y-1">
-                    <label className="text-[11px] text-slate-500">Gaya Font</label>
-                    <select
-                      value={fontGaya}
-                      onChange={(e) => setFontGaya(e.target.value as FontGaya)}
-                      className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
-                    >
-                      <option value="tebal_modern">Tebal Modern</option>
-                      <option value="rounded">Rounded</option>
-                      <option value="minimalis">Minimalis</option>
-                    </select>
-                  </div>
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-[11.5px]">
+                          <span className="text-slate-500">Ukuran Subtitle</span>
+                          <span className="font-mono tabular font-semibold">{subFontSize} px</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={36}
+                          max={76}
+                          step={2}
+                          value={subFontSize}
+                          onChange={(e) => setSubFontSize(Number(e.target.value))}
+                          className="w-full cc-range"
+                        />
+                      </div>
 
-                  <div className="space-y-1">
-                    <label className="text-[11px] text-slate-500">Mode Bingkai</label>
-                    <select
-                      value={modeBingkai}
-                      onChange={(e) => setModeBingkai(e.target.value as ModeBingkai)}
-                      className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
-                    >
-                      <option value="crop">Crop Penuh</option>
-                      <option value="blur">Latar Blur</option>
-                    </select>
-                  </div>
-                </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] text-slate-500">Posisi Subtitle</label>
+                        <SegmentedControl
+                          value={subPosisi}
+                          onChange={setSubPosisi}
+                          size="sm"
+                          options={[
+                            { value: "bawah", label: "Bawah" },
+                            { value: "standar", label: "Standar" },
+                            { value: "agak_atas", label: "Agak Atas" },
+                          ]}
+                        />
+                      </div>
 
-                <hr className="border-[var(--cc-border)]" />
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="space-y-1">
+                          <label className="text-[11px] text-slate-500">Gaya Font</label>
+                          <select
+                            value={fontGaya}
+                            onChange={(e) => setFontGaya(e.target.value as FontGaya)}
+                            className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
+                          >
+                            <option value="tebal_modern">Tebal Modern</option>
+                            <option value="rounded">Rounded</option>
+                            <option value="minimalis">Minimalis</option>
+                          </select>
+                        </div>
 
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="space-y-1">
-                    <label className="text-[11px] text-slate-500">Watermark</label>
-                    <input
-                      type="text"
-                      value={watermarkText}
-                      onChange={(e) => setWatermarkText(e.target.value)}
-                      placeholder="@akun_anda"
-                      maxLength={32}
-                      className="w-full h-8 px-2.5 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-[11px] text-slate-500">Posisi Watermark</label>
-                    <select
-                      value={watermarkPosisi}
-                      onChange={(e) =>
-                        setWatermarkPosisi(e.target.value as WatermarkPosisi)
-                      }
-                      className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
-                    >
-                      <option value="kiri_atas">Kiri Atas</option>
-                      <option value="kanan_atas">Kanan Atas</option>
-                      <option value="bawah_kanan">Bawah Kanan</option>
-                    </select>
-                  </div>
+                        <div className="space-y-1">
+                          <label className="text-[11px] text-slate-500">Mode Bingkai</label>
+                          <select
+                            value={modeBingkai}
+                            onChange={(e) => setModeBingkai(e.target.value as ModeBingkai)}
+                            className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
+                          >
+                            <option value="crop">Crop Penuh</option>
+                            <option value="blur">Latar Blur</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="space-y-1">
+                          <label className="text-[11px] text-slate-500">Watermark</label>
+                          <input
+                            type="text"
+                            value={watermarkText}
+                            onChange={(e) => setWatermarkText(e.target.value)}
+                            placeholder="@akun_anda"
+                            maxLength={32}
+                            className="w-full h-8 px-2.5 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-[11px] text-slate-500">Posisi Watermark</label>
+                          <select
+                            value={watermarkPosisi}
+                            onChange={(e) =>
+                              setWatermarkPosisi(e.target.value as WatermarkPosisi)
+                            }
+                            className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11.5px]"
+                          >
+                            <option value="kiri_atas">Kiri Atas</option>
+                            <option value="kanan_atas">Kanan Atas</option>
+                            <option value="bawah_kanan">Bawah Kanan</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -2432,6 +3087,14 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                 </div>
 
                 <div className="space-y-2.5 p-3 rounded-lg border border-[var(--cc-border)]">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[12px] font-medium">Auto-Mastering VO (-14 LUFS)</span>
+                    <ToggleSwitch checked={voMastering} onChange={setVoMastering} />
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[12px] font-medium">Mode Seamless Loop (Tanpa Outro Beku)</span>
+                    <ToggleSwitch checked={seamlessLoop} onChange={setSeamlessLoop} />
+                  </div>
                   <div className="flex items-center justify-between">
                     <span className="text-[12px] font-medium">Efek Suara (SFX)</span>
                     <ToggleSwitch checked={sfxAktif} onChange={setSfxAktif} />
@@ -2685,6 +3348,62 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                       </span>
                     </button>
                   )}
+
+                  {(data?.has_rencana || data?.has_output) && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMoreMenuOpen(false);
+                          setExportPkgModalOpen(true);
+                        }}
+                        className="w-full px-3 py-2 text-left text-[12px] font-medium text-slate-700 dark:text-slate-200 hover:bg-[var(--cc-elevated)] flex items-center gap-2 cursor-pointer"
+                      >
+                        <PackageCheck className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                        <span>Paket Upload (Cover & Caption)</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMoreMenuOpen(false);
+                          setMultiPlatModalOpen(true);
+                        }}
+                        className="w-full px-3 py-2 text-left text-[12px] font-medium text-slate-700 dark:text-slate-200 hover:bg-[var(--cc-elevated)] flex items-center gap-2 cursor-pointer"
+                      >
+                        <Share2 className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                        <span>Ekspor Multi-Platform</span>
+                      </button>
+                    </>
+                  )}
+
+                  {neighbors?.current?.has_vo &&
+                    (neighbors.current.has_detail ||
+                      neighbors.current.has_demo ||
+                      neighbors.current.umum_files.length > 0) && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setMoreMenuOpen(false);
+                          try {
+                            const res = await api.createHookVariants(campaignId, videoId, {
+                              count: 2,
+                            });
+                            notify(
+                              `${res.created.length} variasi Hook A/B ditambahkan ke Daftar Video.`,
+                              "success"
+                            );
+                            onCampaignChanged();
+                          } catch (err: any) {
+                            notify(err.message, "error");
+                          }
+                        }}
+                        className="w-full px-3 py-2 text-left text-[12px] font-medium text-slate-700 dark:text-slate-200 hover:bg-[var(--cc-elevated)] flex items-center gap-2 cursor-pointer"
+                      >
+                        <GitBranch className="w-3.5 h-3.5 text-violet-500 shrink-0" />
+                        <span>Buat 2 Variasi Hook A/B</span>
+                      </button>
+                    )}
                 </div>
               )}
             </div>
@@ -3023,7 +3742,7 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                     modeBingkai === "blur" && playerMode !== "raw"
                       ? "object-contain bg-slate-950"
                       : "object-cover"
-                  }`}
+                  } ${!fullUseFinal && playerMode !== "raw" ? simColorFilterClass : ""}`}
                 />
               ) : (
                 <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 text-[12px] p-4 text-center">
@@ -3220,6 +3939,43 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
 
                 return (
                   <div className="pointer-events-none absolute inset-0 flex flex-col justify-between p-2.5">
+                    {((efekVignette && (isHookSlot || isCtaSlot)) ||
+                      (efekSpotlightBukti && isBuktiSlot)) && (
+                      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_40%,rgba(0,0,0,0.52)_100%)]" />
+                    )}
+
+                    {efekLayoutBukti === "pip_bukti" && isProofLayoutSlot && (
+                      <div className="absolute top-12 right-2.5 z-10 w-[33%] aspect-[9/16] rounded-md border border-white/80 bg-slate-900/90 shadow-lg overflow-hidden flex flex-col justify-between">
+                        {secondaryProofClip && (
+                          <img
+                            src={`/api/thumb?proyek=${encodeURIComponent(
+                              proyekKey
+                            )}&video_id=${secondaryProofClip.id}&t=0.5`}
+                            alt=""
+                            className="w-full h-full object-cover"
+                          />
+                        )}
+                        <div className="absolute inset-x-0 bottom-0 bg-black/70 px-1 py-0.5 text-[7px] font-semibold text-white truncate text-center">
+                          PiP Bukti
+                        </div>
+                      </div>
+                    )}
+
+                    {efekLayoutBukti === "split_before_after" && isBuktiSlot && (
+                      <div className="absolute inset-0 z-0 pointer-events-none">
+                        <div className="absolute inset-x-0 top-0 h-1/2 bg-black/20 border-b border-white/80 flex items-start justify-end p-1.5">
+                          <span className="px-1.5 py-0.5 rounded bg-black/65 text-[7px] font-semibold text-slate-200">
+                            Pembanding
+                          </span>
+                        </div>
+                        <div className="absolute inset-x-0 bottom-0 h-1/2 flex items-end justify-end p-1.5">
+                          <span className="px-1.5 py-0.5 rounded bg-emerald-600/85 text-[7px] font-semibold text-white">
+                            Bukti Produk
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
                     {isCtaSlot && ctaGaya === "center_spotlight" && (
                       <div className="absolute inset-0 bg-black/40" />
                     )}
@@ -3274,9 +4030,19 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                       )}
 
                       {showProofSlot && (
-                        <div className="px-2 py-0.5 rounded bg-emerald-600/90 text-white text-[9.5px] font-semibold inline-flex items-center gap-1">
-                          <ShieldCheck className="w-3 h-3" />
-                          {playingSlot.label_bukti?.[0] || "Bukti Teruji"}
+                        <div
+                          className={`px-2 py-0.5 rounded text-white text-[9.5px] font-semibold inline-flex items-center gap-1 shadow ${
+                            isMidRollBadgeSlot ? "bg-amber-600/95" : "bg-emerald-600/90"
+                          }`}
+                        >
+                          {isMidRollBadgeSlot ? (
+                            <Tag className="w-3 h-3" />
+                          ) : (
+                            <ShieldCheck className="w-3 h-3" />
+                          )}
+                          {isMidRollBadgeSlot
+                            ? promoBadgeText.trim()
+                            : playingSlot.label_bukti?.[0] || "Bukti Teruji"}
                         </div>
                       )}
 
@@ -3305,7 +4071,23 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                           style={{ fontSize: `${simSubFontPx}px` }}
                           className={`px-2 py-1 rounded bg-black/75 text-white leading-snug max-w-[92%] ${simFontClass}`}
                         >
-                          {playingSlot.teks_terjemahan}
+                          {subHighlightBukti
+                            ? playingSlot.teks_terjemahan.split(/(\s+)/).map((part, idx) => {
+                                const cleaned = part
+                                  .toLowerCase()
+                                  .replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, "");
+                                const hit =
+                                  cleaned.length > 0 &&
+                                  (/\d/.test(cleaned) || highlightKeywordSet.has(cleaned));
+                                return hit ? (
+                                  <span key={idx} className="text-amber-300 font-extrabold">
+                                    {part}
+                                  </span>
+                                ) : (
+                                  <React.Fragment key={idx}>{part}</React.Fragment>
+                                );
+                              })
+                            : playingSlot.teks_terjemahan}
                         </div>
                       )}
                     </div>
@@ -3472,7 +4254,7 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
       </div>
 
       {/* BOTTOM MULTI-TRACK VISUAL TIMELINE DOCK */}
-      <div className="shrink-0 xl:h-[238px] rounded-xl border border-[var(--cc-border)] bg-[var(--cc-panel)] flex flex-col overflow-hidden">
+      <div className="shrink-0 xl:h-[272px] rounded-xl border border-[var(--cc-border)] bg-[var(--cc-panel)] flex flex-col overflow-hidden">
         {/* Timeline Toolbar */}
         <div className="px-3 py-1.5 border-b border-[var(--cc-border)] flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2.5 text-[12px]">
@@ -3681,7 +4463,7 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                 </div>
 
                 {/* Track V1: Main Video Clips with Proportional 9:16 Thumbnails */}
-                <div className="flex items-stretch gap-1.5 flex-1 min-h-[96px]">
+                <div className="flex items-stretch gap-1.5 flex-1 min-h-[132px]">
                   <div
                     title="Track Video Adegan"
                     className="w-7 shrink-0 text-[10px] font-mono text-slate-400 text-right pr-0.5 flex items-center justify-end"
@@ -3700,7 +4482,9 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                         <div
                           key={slot.indeks}
                           draggable
-                          title={`#${idx + 1} ${role.label} · ${slot.video_file} (Klik untuk putar visual + VO)`}
+                          title={`#${idx + 1} ${role.label} · ${slot.video_file}${
+                            slot.teks_terjemahan ? ` — ${slot.teks_terjemahan}` : ""
+                          } (Klik untuk putar visual + VO)`}
                           onDragStart={() => setDragFromIdx(idx)}
                           onDragOver={(e) => {
                             e.preventDefault();
@@ -3757,63 +4541,59 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
                             }`}
                           />
 
-                          <div className="px-2 py-1.5 flex items-center gap-2 min-w-0 flex-1 min-h-0">
-                            {/* Proportional 9:16 Thumbnail (larger than before, contained cleanly inside card) */}
-                            <div
-                              className={`relative w-11 aspect-[9/16] rounded overflow-hidden bg-slate-900 shrink-0 border ${
-                                selected ? "border-indigo-400/70" : "border-white/10"
-                              }`}
-                            >
-                              <img
-                                src={`/api/thumb?proyek=${encodeURIComponent(
-                                  proyekKey
-                                )}&video_id=${slot.video_id}&t=${slot.sumber_mulai}`}
-                                alt=""
-                                loading="lazy"
-                                referrerPolicy="no-referrer"
-                                className="w-full h-full object-cover"
-                              />
-                              <div
-                                className={`pointer-events-none absolute inset-0 flex items-center justify-center bg-black/35 transition-opacity ${
-                                  selected && isPlaying
-                                    ? "opacity-100"
-                                    : "opacity-0 group-hover:opacity-100"
+                          <div className="px-2 py-1.5 flex flex-col items-center justify-between gap-1.5 min-w-0 flex-1 min-h-0 text-center">
+                            {/* 1. Segment Info at Top (Centered) */}
+                            <div className="w-full flex items-center justify-center gap-1 text-[10.5px] leading-tight min-w-0 shrink-0">
+                              <span
+                                className={`font-bold truncate ${
+                                  selected ? "text-indigo-600 dark:text-indigo-300" : role.text
                                 }`}
                               >
-                                {selected && isPlaying ? (
-                                  <Pause className="w-3.5 h-3.5 text-white fill-current" />
-                                ) : (
-                                  <Play className="w-3.5 h-3.5 ml-0.5 text-white fill-current" />
-                                )}
+                                #{idx + 1} · {role.label}
+                              </span>
+                              {slot.terkunci && (
+                                <Lock className="w-2.5 h-2.5 text-amber-500 shrink-0" />
+                              )}
+                              <span className="font-mono tabular text-[9.5px] text-slate-500 dark:text-slate-400 shrink-0">
+                                {slot.durasi.toFixed(1)}s
+                              </span>
+                            </div>
+
+                            {/* 2. Proportional 9:16 Thumbnail Centered in Middle */}
+                            <div className="flex-1 min-h-0 w-full flex items-center justify-center">
+                              <div
+                                className={`relative h-[76px] xl:h-[84px] aspect-[9/16] rounded-md overflow-hidden bg-slate-900 shrink-0 border ${
+                                  selected ? "border-indigo-400/70" : "border-white/10"
+                                }`}
+                              >
+                                <img
+                                  src={`/api/thumb?proyek=${encodeURIComponent(
+                                    proyekKey
+                                  )}&video_id=${slot.video_id}&t=${slot.sumber_mulai}`}
+                                  alt=""
+                                  loading="lazy"
+                                  referrerPolicy="no-referrer"
+                                  className="w-full h-full object-cover"
+                                />
+                                <div
+                                  className={`pointer-events-none absolute inset-0 flex items-center justify-center bg-black/35 transition-opacity ${
+                                    selected && isPlaying
+                                      ? "opacity-100"
+                                      : "opacity-0 group-hover:opacity-100"
+                                  }`}
+                                >
+                                  {selected && isPlaying ? (
+                                    <Pause className="w-3.5 h-3.5 text-white fill-current" />
+                                  ) : (
+                                    <Play className="w-3.5 h-3.5 ml-0.5 text-white fill-current" />
+                                  )}
+                                </div>
                               </div>
                             </div>
 
-                            {/* Clean Non-Colliding Slot Metadata */}
-                            <div className="min-w-0 flex-1 flex flex-col justify-center gap-1 overflow-hidden">
-                              <div className="flex items-center justify-between gap-1 text-[10px] leading-none">
-                                <span
-                                  className={`font-bold truncate ${
-                                    selected ? "text-indigo-600 dark:text-indigo-300" : role.text
-                                  }`}
-                                >
-                                  #{idx + 1} · {role.label}
-                                </span>
-                                <span className="font-mono tabular text-slate-500 dark:text-slate-400 shrink-0 inline-flex items-center gap-0.5">
-                                  {slot.terkunci && <Lock className="w-2.5 h-2.5 text-amber-500" />}
-                                  {slot.durasi.toFixed(1)}s
-                                </span>
-                              </div>
-
-                              <div className="space-y-0.5 min-w-0">
-                                <div className="text-[11px] font-medium truncate text-slate-800 dark:text-slate-100">
-                                  {slot.video_file}
-                                </div>
-                                {slot.teks_terjemahan && (
-                                  <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                                    {slot.teks_terjemahan}
-                                  </div>
-                                )}
-                              </div>
+                            {/* 3. Filename at Bottom (Centered) */}
+                            <div className="w-full text-[10.5px] font-medium truncate text-center text-slate-800 dark:text-slate-100 leading-tight shrink-0">
+                              {slot.video_file}
                             </div>
                           </div>
                         </div>
@@ -4037,6 +4817,29 @@ export const ManualEditor: React.FC<ManualEditorProps> = ({
           </div>
         </div>
       </Modal>
+
+      <ExportPackageModal
+        open={exportPkgModalOpen}
+        campaignId={campaignId}
+        videoId={videoId}
+        videoTitle={neighbors?.current?.title || videoId}
+        defaultPlatform={safeZonePlatform}
+        onClose={() => setExportPkgModalOpen(false)}
+        notify={notify}
+      />
+
+      <MultiPlatformExportModal
+        open={multiPlatModalOpen}
+        campaignId={campaignId}
+        videoId={videoId}
+        videoTitle={neighbors?.current?.title || videoId}
+        onClose={() => setMultiPlatModalOpen(false)}
+        onExportDone={() => {
+          void loadAll();
+          onCampaignChanged();
+        }}
+        notify={notify}
+      />
     </div>
   );
 };

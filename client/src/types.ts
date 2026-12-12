@@ -41,6 +41,8 @@ export type FontGaya = "tebal_modern" | "rounded" | "minimalis";
 export type WatermarkPosisi = "kiri_atas" | "kanan_atas" | "bawah_kanan";
 export type OutputNamingFormat = "id" | "order_title" | "product_title" | "date_product";
 export type RenderQualityPreset = "cepat_720p" | "standar_1080p" | "tinggi_1080p";
+export type BgmMood = "enerjik" | "santai" | "estetik";
+export type EfekLayoutBukti = "normal" | "pip_bukti" | "split_before_after";
 export type QueueMode = "full_auto" | "auto_draft" | "render_only";
 export type QueueJobStatus = "queued" | "running" | "completed" | "failed" | "skipped";
 export type ThemeMode = "dark" | "light";
@@ -87,6 +89,7 @@ export interface VideoUnitSummary {
   notes?: string;
   strategi_hook?: string;
   strategi_cta?: string;
+  gaya_edit?: EditStylePreset;
   variant_of?: string | null;
   is_variant?: boolean;
   hook_text_override?: string | null;
@@ -154,6 +157,13 @@ export interface CampaignConfig {
   vo_mastering?: boolean;
   promo_badge_text?: string;
   variasi_anti_duplikat?: boolean;
+  auto_trim_edge_blur?: boolean;
+  subtitle_highlight_bukti?: boolean;
+  seamless_loop?: boolean;
+  efek_layout_bukti?: EfekLayoutBukti;
+  efek_spotlight_bukti?: boolean;
+  custom_preset_id?: string;
+  bgm_moods?: Record<string, BgmMood>;
   order: number;
   archived?: boolean;
   created_at: string;
@@ -261,6 +271,7 @@ export interface CampaignDetailResponse {
   ledger: LedgerEntry[];
   videos: VideoUnitSummary[];
   bgm_files: string[];
+  bgm_items?: Array<{ filename: string; mood: BgmMood; manual: boolean }>;
   auto_pair_preview: AutoPairPreview;
 }
 
@@ -363,6 +374,11 @@ export interface OverlayInfo {
   vo_mastering?: boolean;
   promo_badge_text?: string;
   variasi_anti_duplikat?: boolean;
+  seamless_loop?: boolean;
+  subtitle_highlight_bukti?: boolean;
+  efek_layout_bukti?: EfekLayoutBukti;
+  efek_spotlight_bukti?: boolean;
+  auto_trim_edge_blur?: boolean;
 }
 
 export interface Rencana {
@@ -501,5 +517,58 @@ export interface SmartCommitResult {
   scripts_linked: number;
   learned_hints_count: number;
   by_bucket: Record<AssetBucket | "script", number>;
+}
+
+export interface CustomEditPreset {
+  id: string;
+  name: string;
+  deskripsi?: string;
+  created_at: string;
+  updated_at: string;
+  settings: Partial<CampaignConfig>;
+}
+
+export interface PresetRecommendation {
+  preset_id: Exclude<EditStylePreset, "custom">;
+  nama: string;
+  alasan: string;
+}
+
+export interface ExportPackageMetadata {
+  campaign_id: string;
+  video_id: string;
+  video_title: string;
+  platform_target: PlatformTarget;
+  title_hook: string;
+  caption: string;
+  hashtags: string[];
+  caption_txt: string;
+  cta_text: string;
+  cover_file: string | null;
+  cover_url: string | null;
+  video_file: string | null;
+  generated_at: string;
+}
+
+export interface MultiPlatformExportItem {
+  platform: Exclude<PlatformTarget, "universal">;
+  platform_label: string;
+  video_file: string;
+  cover_file: string | null;
+  caption_file: string;
+  cta_text: string;
+  title_hook: string;
+  caption: string;
+  hashtags: string[];
+  durasi_total: number;
+}
+
+export interface MultiPlatformExportResult {
+  campaign_id: string;
+  video_id: string;
+  video_title: string;
+  exported_at: string;
+  items: MultiPlatformExportItem[];
+  zip_download_url: string;
 }
 

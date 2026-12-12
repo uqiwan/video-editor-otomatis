@@ -6,22 +6,33 @@ import {
   EKSTENSI_AUDIO,
   EKSTENSI_SKRIP,
   EKSTENSI_VIDEO,
+  PRESET_GAYA_EDIT,
   PRESET_KATEGORI_PRODUK,
   resolusiOutputDefault,
   resolusiWorkspaceDefault,
   ukuranFontDariPreset,
 } from "./config.js";
-import { validasiSinkronDanAlur } from "./edl.js";
+import { perbaruiOverlayRencana, eksporFinal, validasiSinkronDanAlur } from "./edl.js";
+import {
+  adaptCtaForPlatform,
+  buatDanSimpanPaketUpload,
+  labelPlatform,
+} from "./export_package.js";
 import { durasiFile, stripAudioFromVideoLossless } from "./ffmpeg.js";
 import {
   bersihkanNamaFile,
+  muatRencana,
   pathOutputProyek,
+  simpanRencana,
 } from "./project.js";
+import type { ZipEntryInput } from "./zip_stream.js";
 import { atomicWriteJsonSync, hashFileStream } from "./utils/fs_safe.js";
 import type {
   AssetBucket,
+  BgmMood,
   CampaignConfig,
   CampaignSummary,
+  ColorLookPreset,
   CtaAnimasi,
   CtaGayaVisual,
   CtaIkon,
@@ -29,9 +40,15 @@ import type {
   CtaPosisi,
   CtaSfxPreset,
   CtaWarnaTema,
+  CustomEditPreset,
+  EditStylePreset,
+  EfekLayoutBukti,
+  ExportPackageMetadata,
   FontGaya,
   LedgerEntry,
   MediaRole,
+  MultiPlatformExportItem,
+  MultiPlatformExportResult,
   OutputNamingFormat,
   PlatformTarget,
   ProjectLedger,
@@ -44,6 +61,7 @@ import type {
   StudioSettings,
   SubtitlePosisi,
   SubtitleUkuranPreset,
+  TransisiGaya,
   VideoUnitMeta,
   VideoUnitStatus,
   VideoUnitSummary,
@@ -614,6 +632,11 @@ function loadVideoMeta(vDir: string, fallbackOrder = 1): VideoUnitMeta {
         notes: m.notes || "",
         ...(m.strategi_hook ? { strategi_hook: m.strategi_hook } : {}),
         ...(m.strategi_cta ? { strategi_cta: m.strategi_cta } : {}),
+        ...(m.gaya_edit ? { gaya_edit: m.gaya_edit } : {}),
+        ...(m.variant_of !== undefined ? { variant_of: m.variant_of } : {}),
+        ...(m.is_variant !== undefined ? { is_variant: Boolean(m.is_variant) } : {}),
+        ...(m.hook_text_override !== undefined ? { hook_text_override: m.hook_text_override } : {}),
+        ...(m.anti_duplikat_seed !== undefined ? { anti_duplikat_seed: m.anti_duplikat_seed } : {}),
       };
     } catch {
       // fallback below
@@ -691,22 +714,56 @@ function writeVideoProyekJson(
     campCfg.subtitle_posisi === "bawah" || campCfg.subtitle_posisi === "agak_atas"
       ? campCfg.subtitle_posisi
       : "standar";
-  const fontGaya: FontGaya =
-    campCfg.font_gaya === "rounded" || campCfg.font_gaya === "minimalis"
-      ? campCfg.font_gaya
-      : "tebal_modern";
   const watermarkText = sanitizeWatermarkText(campCfg.watermark_text || "");
   const watermarkPosisi: WatermarkPosisi =
     campCfg.watermark_posisi === "kiri_atas" || campCfg.watermark_posisi === "bawah_kanan"
       ? campCfg.watermark_posisi
       : "kanan_atas";
 
+  const gayaEdit: EditStylePreset = meta.gaya_edit || campCfg.gaya_edit || "custom";
+  const gayaDef = gayaEdit !== "custom" ? PRESET_GAYA_EDIT[gayaEdit] : undefined;
+  const overrideVideoPreset = Boolean(meta.gaya_edit && meta.gaya_edit !== campCfg.gaya_edit && gayaDef);
+
+  const effHookWarna = overrideVideoPreset ? gayaDef!.hook_warna_tekanan : campCfg.hook_warna_tekanan || "kuning";
+  const effHookGaya = overrideVideoPreset ? gayaDef!.hook_gaya_teks : campCfg.hook_gaya_teks || "box_kontras";
+  const effHookAnim = overrideVideoPreset ? gayaDef!.hook_animasi_mode : campCfg.hook_animasi_mode || "instant_pop";
+  const effCtaGaya = overrideVideoPreset ? gayaDef!.cta_gaya_visual : campCfg.cta_gaya_visual || "floating_pill";
+  const effCtaTema = overrideVideoPreset ? gayaDef!.cta_warna_tema : campCfg.cta_warna_tema || "neutral_contrast";
+  const effCtaAnim = overrideVideoPreset ? gayaDef!.cta_animasi : campCfg.cta_animasi || "shimmer_pop";
+  const effCtaSfx = overrideVideoPreset ? gayaDef!.cta_sfx_preset : campCfg.cta_sfx_preset || "whoosh_click";
+  const effFontGaya: FontGaya = overrideVideoPreset
+    ? gayaDef!.font_gaya
+    : campCfg.font_gaya === "rounded" || campCfg.font_gaya === "minimalis"
+      ? campCfg.font_gaya
+      : "tebal_modern";
+  const effSubFont = overrideVideoPreset
+    ? ukuranFontDariPreset(gayaDef!.subtitle_ukuran)
+    : subtitleUkuranFont;
+  const effRitme: RitmeEditing = overrideVideoPreset ? gayaDef!.ritme_editing : ritmeEditing;
+  const effSpeedLift = overrideVideoPreset ? gayaDef!.pacing_speed_lift : pacingSpeedLift;
+  const effBgmVol = overrideVideoPreset ? gayaDef!.bgm_volume : bgmVolume;
+  const effBgmAktif = overrideVideoPreset ? gayaDef!.bgm_aktif : campCfg.bgm_aktif !== false;
+  const effProfilWarna: ColorLookPreset = overrideVideoPreset
+    ? gayaDef!.profil_warna
+    : campCfg.profil_warna || "natural_crisp";
+  const effTransisiGaya: TransisiGaya = overrideVideoPreset
+    ? gayaDef!.transisi_gaya
+    : campCfg.transisi_gaya || "none";
+  const effVignette = overrideVideoPreset ? gayaDef!.efek_vignette : Boolean(campCfg.efek_vignette);
+  const effVoMaster = overrideVideoPreset ? gayaDef!.vo_mastering : campCfg.vo_mastering !== false;
+
+  const hookOverride =
+    typeof meta.hook_text_override === "string" && meta.hook_text_override.trim()
+      ? meta.hook_text_override.trim()
+      : null;
+
   const proyekJson = {
     nama_produk: campCfg.nama_produk || campCfg.title,
     kategori_produk: presetDef.kategori_produk,
     preset: campCfg.preset || "umum",
     daftar_bukti: presetDef.daftar_bukti,
-    hook_text: campCfg.hook_text_default || null,
+    hook_text: hookOverride || campCfg.hook_text_default || null,
+    ...(hookOverride ? { hook_text_override: hookOverride } : {}),
     cta_text: campCfg.cta_text_default || null,
     cta_alasan: campCfg.cta_alasan_default || null,
     strategi_hook: strategiVideo,
@@ -717,33 +774,48 @@ function writeVideoProyekJson(
     pengaturan: {
       platform_target: campCfg.platform_target || "universal",
       mode_bingkai: campCfg.mode_bingkai || "crop",
-      hook_warna_tekanan: campCfg.hook_warna_tekanan || "kuning",
-      hook_gaya_teks: campCfg.hook_gaya_teks || "box_kontras",
-      hook_animasi_mode: campCfg.hook_animasi_mode || "instant_pop",
+      gaya_edit: gayaEdit,
+      profil_warna: effProfilWarna,
+      transisi_gaya: effTransisiGaya,
+      efek_vignette: effVignette,
+      vo_mastering: effVoMaster,
+      promo_badge_text: String(campCfg.promo_badge_text || "").trim().slice(0, 28),
+      variasi_anti_duplikat: Boolean(campCfg.variasi_anti_duplikat),
+      anti_duplikat_seed: meta.anti_duplikat_seed || meta.id,
+      ...(gayaDef ? { zoom_maks: gayaDef.zoom_maks, zoom_hook: gayaDef.zoom_hook } : {}),
+      hook_warna_tekanan: effHookWarna,
+      hook_gaya_teks: effHookGaya,
+      hook_animasi_mode: effHookAnim,
       strategi_hook: strategiVideo,
       strategi_cta: strategiCtaVideo,
       cta_jenis: campCfg.cta_jenis || "produk",
       cta_alasan_default: campCfg.cta_alasan_default || "",
-      cta_gaya_visual: campCfg.cta_gaya_visual || "floating_pill",
+      cta_gaya_visual: effCtaGaya,
       cta_posisi: campCfg.cta_posisi || "auto",
-      cta_warna_tema: campCfg.cta_warna_tema || "neutral_contrast",
+      cta_warna_tema: effCtaTema,
       cta_ikon: campCfg.cta_ikon || "auto",
-      cta_animasi: campCfg.cta_animasi || "shimmer_pop",
-      cta_sfx_preset: campCfg.cta_sfx_preset || "whoosh_click",
+      cta_animasi: effCtaAnim,
+      cta_sfx_preset: effCtaSfx,
       subtitle_aktif: campCfg.subtitle_aktif !== false,
-      subtitle_ukuran_font: subtitleUkuranFont,
+      subtitle_ukuran_font: effSubFont,
       subtitle_posisi: subtitlePosisi,
-      font_gaya: fontGaya,
+      font_gaya: effFontGaya,
       watermark_text: watermarkText,
       watermark_posisi: watermarkPosisi,
       retention_progress_bar: campCfg.progress_bar_aktif !== false,
       retention_proof_callout: campCfg.proof_callout_aktif !== false,
-      ritme_editing: ritmeEditing,
-      pacing_speed_lift: pacingSpeedLift,
-      bgm_aktif: campCfg.bgm_aktif !== false,
-      bgm_volume: bgmVolume,
+      ritme_editing: effRitme,
+      pacing_speed_lift: effSpeedLift,
+      bgm_aktif: effBgmAktif,
+      bgm_volume: effBgmVol,
       sfx_aktif: campCfg.sfx_aktif !== false,
       trim_hening_vo: campCfg.trim_hening_vo !== false,
+      auto_trim_edge_blur: campCfg.auto_trim_edge_blur !== false,
+      subtitle_highlight_bukti: campCfg.subtitle_highlight_bukti !== false,
+      seamless_loop: Boolean(campCfg.seamless_loop),
+      efek_layout_bukti: campCfg.efek_layout_bukti || "normal",
+      efek_spotlight_bukti: Boolean(campCfg.efek_spotlight_bukti),
+      ...(campCfg.custom_preset_id ? { custom_preset_id: campCfg.custom_preset_id } : {}),
       ...(hasCampaignBgm ? { bgm_folder: bgmPoolDir } : {}),
     },
   };
@@ -793,6 +865,19 @@ export function createCampaign(
     autopair_min_detail?: number;
     autopair_min_demo?: number;
     autopair_rasio_durasi?: number;
+    gaya_edit?: EditStylePreset;
+    profil_warna?: ColorLookPreset;
+    transisi_gaya?: TransisiGaya;
+    efek_vignette?: boolean;
+    vo_mastering?: boolean;
+    promo_badge_text?: string;
+    variasi_anti_duplikat?: boolean;
+    auto_trim_edge_blur?: boolean;
+    subtitle_highlight_bukti?: boolean;
+    seamless_loop?: boolean;
+    efek_layout_bukti?: EfekLayoutBukti;
+    efek_spotlight_bukti?: boolean;
+    custom_preset_id?: string;
   },
   wsRoot?: string | null
 ): CampaignSummary {
@@ -809,6 +894,9 @@ export function createCampaign(
   const existing = listCampaigns(wsRoot, true);
   const maxOrder = existing.reduce((m, x) => Math.max(m, x.order || 0), 0);
 
+  const gayaEdit: EditStylePreset = params.gaya_edit || "custom";
+  const gayaDef = gayaEdit !== "custom" ? PRESET_GAYA_EDIT[gayaEdit] : undefined;
+
   const cfg: CampaignConfig = {
     id,
     title,
@@ -817,44 +905,58 @@ export function createCampaign(
     platform_target: params.platform_target || "universal",
     mode_bingkai: params.mode_bingkai || "crop",
     hook_text_default: String(params.hook_text_default || "").trim(),
-    hook_warna_tekanan: params.hook_warna_tekanan || "kuning",
+    hook_warna_tekanan: params.hook_warna_tekanan || gayaDef?.hook_warna_tekanan || "kuning",
     cta_text_default: String(params.cta_text_default || "Cek produknya di tautan sekarang!").trim(),
     cta_alasan_default: String(params.cta_alasan_default || "").trim(),
     cta_jenis: params.cta_jenis || "produk",
-    cta_gaya_visual: params.cta_gaya_visual || "floating_pill",
+    cta_gaya_visual: params.cta_gaya_visual || gayaDef?.cta_gaya_visual || "floating_pill",
     cta_posisi: params.cta_posisi || "auto",
-    cta_warna_tema: params.cta_warna_tema || "neutral_contrast",
+    cta_warna_tema: params.cta_warna_tema || gayaDef?.cta_warna_tema || "neutral_contrast",
     cta_ikon: params.cta_ikon || "auto",
-    cta_animasi: params.cta_animasi || "shimmer_pop",
-    cta_sfx_preset: params.cta_sfx_preset || "whoosh_click",
+    cta_animasi: params.cta_animasi || gayaDef?.cta_animasi || "shimmer_pop",
+    cta_sfx_preset: params.cta_sfx_preset || gayaDef?.cta_sfx_preset || "whoosh_click",
     variasi_strategi_cta: params.variasi_strategi_cta !== false,
     subtitle_aktif: params.subtitle_aktif !== false,
     progress_bar_aktif: params.progress_bar_aktif !== false,
     proof_callout_aktif: params.proof_callout_aktif !== false,
     larang_pakai_ulang_ketat: true,
     variasi_strategi_hook: params.variasi_strategi_hook !== false,
-    hook_gaya_teks: params.hook_gaya_teks || "box_kontras",
-    hook_animasi_mode: params.hook_animasi_mode || "instant_pop",
-    ritme_editing: params.ritme_editing || "standar",
+    hook_gaya_teks: params.hook_gaya_teks || gayaDef?.hook_gaya_teks || "box_kontras",
+    hook_animasi_mode: params.hook_animasi_mode || gayaDef?.hook_animasi_mode || "instant_pop",
+    ritme_editing: params.ritme_editing || gayaDef?.ritme_editing || "standar",
     pacing_speed_lift: Number.isFinite(Number(params.pacing_speed_lift))
       ? Math.max(1.0, Math.min(1.25, Number(params.pacing_speed_lift)))
-      : 1.05,
-    bgm_aktif: params.bgm_aktif !== false,
+      : (gayaDef?.pacing_speed_lift ?? 1.05),
+    bgm_aktif: params.bgm_aktif !== undefined ? params.bgm_aktif : (gayaDef?.bgm_aktif ?? true),
     bgm_volume: Number.isFinite(Number(params.bgm_volume))
       ? Math.max(0.05, Math.min(0.6, Number(params.bgm_volume)))
-      : 0.22,
+      : (gayaDef?.bgm_volume ?? 0.22),
     sfx_aktif: params.sfx_aktif !== false,
     trim_hening_vo: params.trim_hening_vo !== false,
     bisukan_audio_footage: params.bisukan_audio_footage !== false,
     subtitle_ukuran: params.subtitle_ukuran || "sedang",
     subtitle_posisi: params.subtitle_posisi || "standar",
-    font_gaya: params.font_gaya || "tebal_modern",
+    font_gaya: params.font_gaya || gayaDef?.font_gaya || "tebal_modern",
     watermark_text: sanitizeWatermarkText(params.watermark_text || ""),
     watermark_posisi: params.watermark_posisi || "kanan_atas",
     autopair_wajib_detail_demo: Boolean(params.autopair_wajib_detail_demo),
     autopair_min_detail: Math.max(0, Math.min(5, Number(params.autopair_min_detail ?? 0))),
     autopair_min_demo: Math.max(0, Math.min(5, Number(params.autopair_min_demo ?? 0))),
     autopair_rasio_durasi: Math.max(0.8, Math.min(2.5, Number(params.autopair_rasio_durasi ?? 1.2))),
+    gaya_edit: gayaEdit,
+    profil_warna: params.profil_warna || gayaDef?.profil_warna || "natural_crisp",
+    transisi_gaya: params.transisi_gaya || gayaDef?.transisi_gaya || "none",
+    efek_vignette: params.efek_vignette !== undefined ? Boolean(params.efek_vignette) : Boolean(gayaDef?.efek_vignette),
+    vo_mastering: params.vo_mastering !== undefined ? Boolean(params.vo_mastering) : (gayaDef?.vo_mastering ?? true),
+    promo_badge_text: String(params.promo_badge_text || "").replace(/[\r\n\t\0<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, 28),
+    variasi_anti_duplikat: Boolean(params.variasi_anti_duplikat),
+    auto_trim_edge_blur: params.auto_trim_edge_blur !== false,
+    subtitle_highlight_bukti: params.subtitle_highlight_bukti !== false,
+    seamless_loop: Boolean(params.seamless_loop),
+    efek_layout_bukti: params.efek_layout_bukti || "normal",
+    efek_spotlight_bukti: Boolean(params.efek_spotlight_bukti),
+    ...(params.custom_preset_id ? { custom_preset_id: String(params.custom_preset_id) } : {}),
+    bgm_moods: {},
     order: maxOrder + 1,
     archived: false,
     created_at: nowIso(),
@@ -878,6 +980,13 @@ export function updateCampaign(
   const cleanPatch: Partial<CampaignConfig> = { ...patch };
   if (cleanPatch.watermark_text !== undefined) {
     cleanPatch.watermark_text = sanitizeWatermarkText(cleanPatch.watermark_text);
+  }
+  if (cleanPatch.promo_badge_text !== undefined) {
+    cleanPatch.promo_badge_text = String(cleanPatch.promo_badge_text || "")
+      .replace(/[\r\n\t\0<>]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 28);
   }
   if (cleanPatch.bgm_volume !== undefined) {
     const v = Number(cleanPatch.bgm_volume);
@@ -907,6 +1016,20 @@ export function updateCampaign(
     }
   }
   return summarizeCampaign(campaignId, wsRoot);
+}
+
+export function setCampaignBgmMood(
+  campaignId: string,
+  filename: string,
+  mood: BgmMood,
+  wsRoot?: string | null
+): Record<string, BgmMood> {
+  const cfg = loadCampaignConfig(campaignId, wsRoot);
+  const base = path.basename(String(filename || "").trim());
+  if (!base) throw new Error("Nama file BGM tidak valid.");
+  cfg.bgm_moods = { ...(cfg.bgm_moods || {}), [base]: mood };
+  saveCampaignConfig(cfg, wsRoot);
+  return cfg.bgm_moods;
 }
 
 export function archiveOrDeleteCampaign(
@@ -942,13 +1065,21 @@ export function summarizeVideoUnit(
     throw new Error(`Video '${videoId}' tidak ditemukan di '${campaignId}'.`);
   }
   const meta = loadVideoMeta(vDir);
-  const entries = ledger.entries.filter((e) => e.assigned_video_id === videoId);
-  const isConsumed = entries.some((e) => e.status === "consumed");
+  const directEntries = ledger.entries.filter((e) => e.assigned_video_id === videoId);
+  const sourceEntries =
+    directEntries.length > 0
+      ? directEntries
+      : meta.variant_of
+        ? ledger.entries.filter((e) => e.assigned_video_id === meta.variant_of)
+        : [];
+  const isConsumed =
+    directEntries.some((e) => e.status === "consumed") ||
+    Boolean(meta.is_variant && (meta.output_file || meta.rendered_at));
 
-  const voEntry = entries.find((e) => e.bucket === "vo");
-  const detailEntries = entries.filter((e) => e.bucket === "detail");
-  const demoEntries = entries.filter((e) => e.bucket === "demo");
-  const umumEntries = entries.filter((e) => e.bucket === "umum");
+  const voEntry = sourceEntries.find((e) => e.bucket === "vo");
+  const detailEntries = sourceEntries.filter((e) => e.bucket === "detail");
+  const demoEntries = sourceEntries.filter((e) => e.bucket === "demo");
+  const umumEntries = sourceEntries.filter((e) => e.bucket === "umum");
 
   const hasVo = Boolean(meta.vo_file && fs.existsSync(path.join(vDir, meta.vo_file)));
   const hasDetail = meta.detail_files.some((f) => fs.existsSync(path.join(vDir, f)));
@@ -2045,6 +2176,9 @@ export function updateVideoUnitMeta(
     marked_ready?: boolean;
     notes?: string;
     strategi_hook?: StrategiHook;
+    strategi_cta?: StrategiCta;
+    gaya_edit?: EditStylePreset;
+    hook_text_override?: string | null;
   },
   wsRoot?: string | null,
   outputDir?: string | null
@@ -2062,13 +2196,155 @@ export function updateVideoUnitMeta(
   if (patch.strategi_hook !== undefined) {
     meta.strategi_hook = patch.strategi_hook;
   }
+  if (patch.strategi_cta !== undefined) {
+    meta.strategi_cta = patch.strategi_cta;
+  }
+  if (patch.gaya_edit !== undefined) {
+    meta.gaya_edit = patch.gaya_edit;
+  }
+  if (patch.hook_text_override !== undefined) {
+    const cleanH = patch.hook_text_override === null ? null : String(patch.hook_text_override).trim() || null;
+    meta.hook_text_override = cleanH;
+  }
   saveVideoMeta(vDir, meta);
-  if (patch.strategi_hook !== undefined) {
+
+  const shouldSyncConfig =
+    patch.strategi_hook !== undefined ||
+    patch.strategi_cta !== undefined ||
+    patch.gaya_edit !== undefined ||
+    patch.hook_text_override !== undefined;
+  if (shouldSyncConfig) {
     const campCfg = loadCampaignConfig(campaignId, wsRoot);
     writeVideoProyekJson(vDir, campCfg, meta);
+    const rencanaPath = path.join(vDir, "rencana.json");
+    if (fs.existsSync(rencanaPath)) {
+      try {
+        const rencana = muatRencana(rencanaPath);
+        perbaruiOverlayRencana(rencana, {
+          ...(patch.strategi_hook ? { strategiHook: patch.strategi_hook } : {}),
+          ...(patch.strategi_cta ? { strategiCta: patch.strategi_cta } : {}),
+          ...(patch.gaya_edit ? { gayaEdit: patch.gaya_edit } : {}),
+          ...(patch.hook_text_override !== undefined
+            ? { hookText: patch.hook_text_override || campCfg.hook_text_default || "" }
+            : {}),
+        });
+        simpanRencana(rencana, rencanaPath);
+      } catch {
+        // ignore invalid existing rencana
+      }
+    }
   }
   const ledger = loadLedger(campaignId, wsRoot);
   return summarizeVideoUnit(campaignId, videoId, ledger, wsRoot, outputDir);
+}
+
+export function createHookVariants(
+  params: {
+    campaignId: string;
+    sourceVideoId: string;
+    count?: number;
+    variants?: Array<{
+      title?: string;
+      hook_text_override?: string | null;
+      strategi_hook?: StrategiHook;
+      gaya_edit?: EditStylePreset;
+    }>;
+  },
+  wsRoot?: string | null,
+  outputDir?: string | null
+): VideoUnitSummary[] {
+  const { campaignId, sourceVideoId } = params;
+  const campCfg = loadCampaignConfig(campaignId, wsRoot);
+  const cDir = campaignDir(campaignId, wsRoot);
+  const srcDir = path.join(cDir, "videos", sourceVideoId);
+  if (!fs.existsSync(srcDir)) {
+    throw new Error(`Video sumber '${sourceVideoId}' tidak ditemukan.`);
+  }
+  const srcMeta = loadVideoMeta(srcDir);
+  if (!srcMeta.vo_file || !fs.existsSync(path.join(srcDir, srcMeta.vo_file))) {
+    throw new Error("Video sumber harus memiliki Suara Narasi (VO) terlebih dahulu.");
+  }
+  const hasFootage =
+    srcMeta.detail_files.length + srcMeta.demo_files.length + srcMeta.umum_files.length > 0;
+  if (!hasFootage) {
+    throw new Error("Video sumber harus memiliki minimal 1 video bahan.");
+  }
+
+  const desiredCount = params.variants?.length
+    ? Math.max(1, Math.min(3, params.variants.length))
+    : Math.max(1, Math.min(3, Math.round(Number(params.count || 2))));
+
+  const srcStrategy = srcMeta.strategi_hook || "auto";
+  const candidateStrategies = STRATEGI_HOOK_ROTASI.filter((s) => s !== srcStrategy);
+  const labels = ["B", "C", "D"];
+
+  const existingVideos = listCampaignVideos(campaignId, wsRoot, outputDir);
+  let nextOrder = existingVideos.reduce((m, x) => Math.max(m, x.order || 0), 0) + 1;
+  const created: VideoUnitSummary[] = [];
+  const ledger = loadLedger(campaignId, wsRoot);
+
+  for (let idx = 0; idx < desiredCount; idx++) {
+    const spec = params.variants?.[idx] || {};
+    const strat =
+      spec.strategi_hook ||
+      candidateStrategies[idx % candidateStrategies.length] ||
+      STRATEGI_HOOK_ROTASI[idx % STRATEGI_HOOK_ROTASI.length];
+    const tag = labels[idx] || String(idx + 2);
+    const title =
+      String(spec.title || "").trim() || `${srcMeta.title} [Hook ${tag}]`;
+    const newId = nextVideoId(campaignId, `${sourceVideoId}_hook_${tag}`, wsRoot);
+    const vDir = path.join(cDir, "videos", newId);
+    fs.mkdirSync(vDir, { recursive: true });
+
+    // Share physical VO, script, and footage safely via hardlink/copy without touching source ledger ownership
+    copyOrHardlinkSafely(path.join(srcDir, srcMeta.vo_file), path.join(vDir, srcMeta.vo_file));
+    if (srcMeta.skrip_file && fs.existsSync(path.join(srcDir, srcMeta.skrip_file))) {
+      copyOrHardlinkSafely(path.join(srcDir, srcMeta.skrip_file), path.join(vDir, srcMeta.skrip_file));
+    }
+    for (const f of [...srcMeta.detail_files, ...srcMeta.demo_files, ...srcMeta.umum_files]) {
+      const fp = path.join(srcDir, f);
+      if (fs.existsSync(fp)) {
+        copyOrHardlinkSafely(fp, path.join(vDir, f));
+      }
+    }
+
+    const tsNow = nowIso();
+    const newMeta: VideoUnitMeta = {
+      id: newId,
+      title,
+      order: nextOrder++,
+      vo_file: srcMeta.vo_file,
+      skrip_file: srcMeta.skrip_file,
+      detail_files: [...srcMeta.detail_files],
+      demo_files: [...srcMeta.demo_files],
+      umum_files: [...srcMeta.umum_files],
+      marked_ready: false,
+      created_at: tsNow,
+      updated_at: tsNow,
+      rendered_at: null,
+      output_file: null,
+      notes: srcMeta.notes || "",
+      strategi_hook: strat,
+      ...(srcMeta.strategi_cta ? { strategi_cta: srcMeta.strategi_cta } : {}),
+      ...(spec.gaya_edit
+        ? { gaya_edit: spec.gaya_edit }
+        : srcMeta.gaya_edit
+          ? { gaya_edit: srcMeta.gaya_edit }
+          : {}),
+      is_variant: true,
+      variant_of: sourceVideoId,
+      ...(spec.hook_text_override !== undefined
+        ? { hook_text_override: spec.hook_text_override ? String(spec.hook_text_override).trim() : null }
+        : {}),
+      anti_duplikat_seed: `${newId}_${strat}_${idx + 1}`,
+    };
+
+    saveVideoMeta(vDir, newMeta);
+    writeVideoProyekJson(vDir, campCfg, newMeta);
+    created.push(summarizeVideoUnit(campaignId, newId, ledger, wsRoot, outputDir));
+  }
+
+  return created;
 }
 
 export function reorderCampaignVideos(
@@ -2100,6 +2376,13 @@ export function releaseOrDeleteVideoUnit(
   const cDir = campaignDir(campaignId, wsRoot);
   const vDir = path.join(cDir, "videos", videoId);
   if (!fs.existsSync(vDir)) throw new Error(`Video '${videoId}' tidak ditemukan.`);
+  const meta = loadVideoMeta(vDir);
+
+  if (meta.is_variant || meta.variant_of) {
+    fs.rmSync(vDir, { recursive: true, force: true });
+    return { released_to_bank: 0, permanently_consumed: false };
+  }
+
   const ledger = loadLedger(campaignId, wsRoot);
   const assigned = ledger.entries.filter((e) => e.assigned_video_id === videoId);
   const hasConsumed = assigned.some((e) => e.status === "consumed");
@@ -2466,6 +2749,19 @@ export function extractReusableTemplateSettings(cfg: Partial<CampaignConfig>): P
     autopair_min_detail: Number(cfg.autopair_min_detail ?? 0),
     autopair_min_demo: Number(cfg.autopair_min_demo ?? 0),
     autopair_rasio_durasi: Number(cfg.autopair_rasio_durasi ?? 1.2),
+    gaya_edit: cfg.gaya_edit || "custom",
+    profil_warna: cfg.profil_warna || "natural_crisp",
+    transisi_gaya: cfg.transisi_gaya || "none",
+    efek_vignette: Boolean(cfg.efek_vignette),
+    vo_mastering: cfg.vo_mastering !== false,
+    promo_badge_text: String(cfg.promo_badge_text || "").trim(),
+    variasi_anti_duplikat: Boolean(cfg.variasi_anti_duplikat),
+    auto_trim_edge_blur: cfg.auto_trim_edge_blur !== false,
+    subtitle_highlight_bukti: cfg.subtitle_highlight_bukti !== false,
+    seamless_loop: Boolean(cfg.seamless_loop),
+    efek_layout_bukti: cfg.efek_layout_bukti || "normal",
+    efek_spotlight_bukti: Boolean(cfg.efek_spotlight_bukti),
+    ...(cfg.custom_preset_id ? { custom_preset_id: cfg.custom_preset_id } : {}),
   };
 }
 
@@ -2513,4 +2809,316 @@ export function deleteProjectTemplate(templateId: string, wsRoot?: string | null
   const next = list.filter((t) => t.id !== safeId);
   atomicWriteJsonSync(templatesFilePath(wsRoot), next);
 }
+
+/* ---------------- Custom User Edit Presets (_custom_presets.json) ---------------- */
+
+function customPresetsFilePath(wsRoot?: string | null): string {
+  const base = path.resolve(wsRoot || resolusiWorkspaceDefault());
+  fs.mkdirSync(base, { recursive: true });
+  return path.join(base, "_custom_presets.json");
+}
+
+export function listCustomEditPresets(wsRoot?: string | null): CustomEditPreset[] {
+  const fp = customPresetsFilePath(wsRoot);
+  if (!fs.existsSync(fp)) return [];
+  try {
+    const raw = JSON.parse(fs.readFileSync(fp, "utf8"));
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveCustomEditPreset(
+  params: {
+    id?: string;
+    name: string;
+    deskripsi?: string;
+    settings: CustomEditPreset["settings"];
+  },
+  wsRoot?: string | null
+): CustomEditPreset {
+  const cleanName = String(params.name || "").trim().slice(0, 48);
+  if (!cleanName) throw new Error("Nama preset tidak boleh kosong.");
+  const cleanDesc = String(params.deskripsi || "").trim().slice(0, 140);
+  const list = listCustomEditPresets(wsRoot);
+  const id = params.id ? slugAman(params.id, `preset_${Date.now()}`) : slugAman(cleanName, `preset_${Date.now()}`);
+  const now = nowIso();
+  const idx = list.findIndex((p) => p.id === id);
+
+  const s = params.settings || {};
+  const normalizedSettings: CustomEditPreset["settings"] = {
+    ritme_editing: s.ritme_editing || "standar",
+    profil_warna: s.profil_warna || "natural_crisp",
+    transisi_gaya: s.transisi_gaya || "none",
+    efek_vignette: Boolean(s.efek_vignette),
+    efek_layout_bukti: s.efek_layout_bukti || "normal",
+    efek_spotlight_bukti: Boolean(s.efek_spotlight_bukti),
+    seamless_loop: Boolean(s.seamless_loop),
+    auto_trim_edge_blur: s.auto_trim_edge_blur !== false,
+    subtitle_highlight_bukti: s.subtitle_highlight_bukti !== false,
+    hook_gaya_teks: s.hook_gaya_teks || "box_kontras",
+    hook_animasi_mode: s.hook_animasi_mode || "instant_pop",
+    hook_warna_tekanan: s.hook_warna_tekanan || "kuning",
+    subtitle_ukuran: s.subtitle_ukuran || "sedang",
+    subtitle_posisi: s.subtitle_posisi || "standar",
+    font_gaya: s.font_gaya || "tebal_modern",
+    cta_gaya_visual: s.cta_gaya_visual || "floating_pill",
+    cta_warna_tema: s.cta_warna_tema || "neutral_contrast",
+    cta_animasi: s.cta_animasi || "shimmer_pop",
+    cta_sfx_preset: s.cta_sfx_preset || "whoosh_click",
+    progress_bar_aktif: s.progress_bar_aktif !== false,
+    proof_callout_aktif: s.proof_callout_aktif !== false,
+    bgm_aktif: s.bgm_aktif !== false,
+    bgm_volume: Number.isFinite(Number(s.bgm_volume)) ? Math.max(0.05, Math.min(0.6, Number(s.bgm_volume))) : 0.22,
+    sfx_aktif: s.sfx_aktif !== false,
+    vo_mastering: s.vo_mastering !== false,
+    pacing_speed_lift: Number.isFinite(Number(s.pacing_speed_lift))
+      ? Math.max(1.0, Math.min(1.25, Number(s.pacing_speed_lift)))
+      : 1.05,
+  };
+
+  const preset: CustomEditPreset = {
+    id,
+    name: cleanName,
+    ...(cleanDesc ? { deskripsi: cleanDesc } : {}),
+    created_at: idx >= 0 ? list[idx].created_at : now,
+    updated_at: now,
+    settings: normalizedSettings,
+  };
+  if (idx >= 0) {
+    list[idx] = preset;
+  } else {
+    list.push(preset);
+  }
+  atomicWriteJsonSync(customPresetsFilePath(wsRoot), list);
+  return preset;
+}
+
+export function deleteCustomEditPreset(presetId: string, wsRoot?: string | null): void {
+  const safeId = slugAman(presetId, "");
+  if (!safeId) throw new Error("ID preset tidak valid.");
+  const list = listCustomEditPresets(wsRoot);
+  const next = list.filter((p) => p.id !== safeId);
+  atomicWriteJsonSync(customPresetsFilePath(wsRoot), next);
+}
+
+/* ---------------- Paket Siap Upload & Ekspor Multi-Platform ---------------- */
+
+export async function exportVideoPaketSiapUpload(params: {
+  campaignId: string;
+  videoId: string;
+  platformOverride?: PlatformTarget | null;
+  wsRoot?: string | null;
+  outputDir?: string | null;
+}): Promise<ExportPackageMetadata> {
+  const { campaignId, videoId, platformOverride, wsRoot, outputDir } = params;
+  const cDir = campaignDir(campaignId, wsRoot);
+  const vDir = path.join(cDir, "videos", videoId);
+  const rencanaPath = path.join(vDir, "rencana.json");
+  if (!fs.existsSync(rencanaPath)) {
+    throw new Error("Video belum memiliki timeline (rencana.json). Proses video terlebih dahulu.");
+  }
+  const rencana = muatRencana(rencanaPath);
+  const ledger = loadLedger(campaignId, wsRoot);
+  const summary = summarizeVideoUnit(campaignId, videoId, ledger, wsRoot, outputDir);
+  const videoPath = summary.has_output && summary.output_path ? summary.output_path : null;
+
+  const pkg = await buatDanSimpanPaketUpload({
+    rencana,
+    videoPath,
+    folderProyek: vDir,
+    platformOverride,
+  });
+
+  const paketMeta: ExportPackageMetadata = {
+    campaign_id: campaignId,
+    video_id: videoId,
+    video_title: summary.title || videoId,
+    platform_target: pkg.platform_target,
+    title_hook: pkg.title_hook,
+    caption: pkg.caption,
+    hashtags: pkg.hashtags,
+    caption_txt: pkg.caption_txt,
+    cta_text: pkg.cta_text,
+    cover_file: pkg.cover_path ? path.basename(pkg.cover_path) : null,
+    cover_url: pkg.cover_path
+      ? `/api/campaigns/${encodeURIComponent(campaignId)}/videos/${encodeURIComponent(videoId)}/export-package/cover?platform=${encodeURIComponent(pkg.platform_target)}`
+      : null,
+    video_file: videoPath ? path.basename(videoPath) : null,
+    generated_at: nowIso(),
+  };
+
+  atomicWriteJsonSync(
+    path.join(vDir, "_exports_paket", pkg.platform_target, "paket.json"),
+    paketMeta
+  );
+  return paketMeta;
+}
+
+export function getVideoPaketCoverPath(
+  campaignId: string,
+  videoId: string,
+  platform: PlatformTarget | string,
+  wsRoot?: string | null
+): string | null {
+  const cDir = campaignDir(campaignId, wsRoot);
+  const vDir = path.join(cDir, "videos", videoId);
+  const safePlat = slugAman(String(platform || "universal"), "universal");
+  const coverPath = path.join(vDir, "_exports_paket", safePlat, "cover.jpg");
+  return fs.existsSync(coverPath) ? coverPath : null;
+}
+
+export function resolveVideoPaketZipEntries(
+  campaignId: string,
+  videoId: string,
+  platform: PlatformTarget | string,
+  wsRoot?: string | null,
+  outputDir?: string | null
+): ZipEntryInput[] {
+  const cDir = campaignDir(campaignId, wsRoot);
+  const vDir = path.join(cDir, "videos", videoId);
+  const safePlat = slugAman(String(platform || "universal"), "universal");
+  const pkgDir = path.join(vDir, "_exports_paket", safePlat);
+  const ledger = loadLedger(campaignId, wsRoot);
+  const summary = summarizeVideoUnit(campaignId, videoId, ledger, wsRoot, outputDir);
+  const stem = slugAman(summary.title || videoId, videoId);
+
+  const entries: ZipEntryInput[] = [];
+  if (summary.has_output && summary.output_path && fs.existsSync(summary.output_path)) {
+    entries.push({
+      archiveName: `${stem}_${safePlat}.mp4`,
+      filePath: summary.output_path,
+    });
+  }
+  const coverPath = path.join(pkgDir, "cover.jpg");
+  if (fs.existsSync(coverPath)) {
+    entries.push({ archiveName: "cover.jpg", filePath: coverPath });
+  }
+  const captionPath = path.join(pkgDir, "caption.txt");
+  if (fs.existsSync(captionPath)) {
+    entries.push({ archiveName: "caption.txt", filePath: captionPath });
+  }
+  return entries;
+}
+
+export async function exportVideoMultiPlatform(params: {
+  campaignId: string;
+  videoId: string;
+  platforms: Array<Exclude<PlatformTarget, "universal">>;
+  wsRoot?: string | null;
+  outputDir?: string | null;
+}): Promise<MultiPlatformExportResult> {
+  const { campaignId, videoId, platforms, wsRoot, outputDir } = params;
+  const uniquePlatforms = Array.from(
+    new Set(
+      platforms.filter(
+        (p): p is Exclude<PlatformTarget, "universal"> =>
+          p === "tiktok" || p === "shopee" || p === "reels" || p === "shorts"
+      )
+    )
+  );
+  if (!uniquePlatforms.length) {
+    throw new Error("Pilih minimal 1 platform target (TikTok, Shopee, Reels, atau Shorts).");
+  }
+
+  const cDir = campaignDir(campaignId, wsRoot);
+  const vDir = path.join(cDir, "videos", videoId);
+  const rencanaPath = path.join(vDir, "rencana.json");
+  if (!fs.existsSync(rencanaPath)) {
+    throw new Error("Video belum memiliki timeline (rencana.json). Proses video terlebih dahulu.");
+  }
+
+  const baseRencana = muatRencana(rencanaPath);
+  const ledger = loadLedger(campaignId, wsRoot);
+  const summary = summarizeVideoUnit(campaignId, videoId, ledger, wsRoot, outputDir);
+  const stem = slugAman(summary.title || videoId, videoId);
+
+  const items: MultiPlatformExportItem[] = [];
+  for (const plat of uniquePlatforms) {
+    const clone: Rencana = JSON.parse(JSON.stringify(baseRencana));
+    const currentCta = String(clone.overlay?.cta_text || clone.produk?.cta_text || "").trim();
+    const adapted = adaptCtaForPlatform({
+      ctaText: currentCta,
+      ctaJenis: clone.overlay?.cta_jenis,
+      platform: plat,
+    });
+
+    perbaruiOverlayRencana(clone, {
+      platformTarget: plat,
+      ctaText: adapted.ctaText,
+      ctaJenis: adapted.ctaJenis,
+    });
+
+    const platDir = path.join(vDir, "_exports_paket", plat);
+    fs.mkdirSync(platDir, { recursive: true });
+    const outMp4 = path.join(platDir, `${stem}_${plat}.mp4`);
+
+    await eksporFinal(clone, vDir, null, outMp4);
+
+    const pkg = await buatDanSimpanPaketUpload({
+      rencana: clone,
+      videoPath: outMp4,
+      folderProyek: vDir,
+      platformOverride: plat,
+    });
+
+    items.push({
+      platform: plat,
+      platform_label: labelPlatform(plat),
+      video_file: path.basename(outMp4),
+      cover_file: pkg.cover_path ? path.basename(pkg.cover_path) : null,
+      caption_file: path.basename(pkg.caption_path),
+      cta_text: pkg.cta_text,
+      title_hook: pkg.title_hook,
+      caption: pkg.caption,
+      hashtags: pkg.hashtags,
+      durasi_total: Number(clone.overlay?.durasi_video_total || clone.durasi_audio || 0),
+    });
+  }
+
+  const result: MultiPlatformExportResult = {
+    campaign_id: campaignId,
+    video_id: videoId,
+    video_title: summary.title || videoId,
+    exported_at: nowIso(),
+    items,
+    zip_download_url: `/api/campaigns/${encodeURIComponent(campaignId)}/videos/${encodeURIComponent(videoId)}/export-multi-platform/download`,
+  };
+  atomicWriteJsonSync(path.join(vDir, "_exports_paket", "multi_platform_manifest.json"), result);
+  return result;
+}
+
+export function resolveMultiPlatformZipEntries(
+  campaignId: string,
+  videoId: string,
+  wsRoot?: string | null
+): ZipEntryInput[] {
+  const cDir = campaignDir(campaignId, wsRoot);
+  const vDir = path.join(cDir, "videos", videoId);
+  const manifestPath = path.join(vDir, "_exports_paket", "multi_platform_manifest.json");
+  if (!fs.existsSync(manifestPath)) return [];
+
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8")) as MultiPlatformExportResult;
+  const entries: ZipEntryInput[] = [];
+  for (const item of manifest.items || []) {
+    const platDir = path.join(vDir, "_exports_paket", item.platform);
+    const mp4 = path.join(platDir, item.video_file);
+    if (fs.existsSync(mp4)) {
+      entries.push({ archiveName: `${item.platform}/${item.video_file}`, filePath: mp4 });
+    }
+    if (item.cover_file) {
+      const cov = path.join(platDir, item.cover_file);
+      if (fs.existsSync(cov)) {
+        entries.push({ archiveName: `${item.platform}/${item.cover_file}`, filePath: cov });
+      }
+    }
+    const cap = path.join(platDir, item.caption_file);
+    if (fs.existsSync(cap)) {
+      entries.push({ archiveName: `${item.platform}/${item.caption_file}`, filePath: cap });
+    }
+  }
+  return entries;
+}
+
 

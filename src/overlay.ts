@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import { snapWaktuAtas } from "./config.js";
 import type { RenderedCtaAssets } from "./cta_renderer.js";
@@ -540,11 +541,59 @@ const LABEL_BUKTI_CALLOUT: Record<string, string> = {
 function buatProofCallouts(
   slots: Array<Record<string, any>>,
   hookAkhir: number,
-  ctaMulai: number
+  ctaMulai: number,
+  promoBadgeText?: string | null
 ): Array<{ mulai: number; akhir: number; teks: string; peran: string }> {
   const callouts: Array<{ mulai: number; akhir: number; teks: string; peran: string }> = [];
   const usedTexts = new Set<string>();
   let lastStart = -99;
+
+  const customBadge = String(promoBadgeText || "")
+    .replace(/[\r\n\t\0<>]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 28)
+    .toUpperCase();
+
+  if (customBadge) {
+    const midCandidates = slots.filter((s) =>
+      ["Bukti", "Solusi", "Keinginan"].includes(String(s.peran_alur || ""))
+    );
+    const orderedCandidates = [
+      ...midCandidates.filter((s) => s.peran_alur === "Bukti"),
+      ...midCandidates.filter((s) => s.peran_alur === "Solusi"),
+      ...midCandidates.filter((s) => s.peran_alur === "Keinginan"),
+    ];
+    for (const s of orderedCandidates) {
+      const sStart = Math.max(Number(s.mulai || 0), hookAkhir + 0.15);
+      const sEnd = Math.min(Number(s.akhir || 0), ctaMulai - 0.12);
+      if (sEnd - sStart >= 1.0) {
+        const durBadge = Math.min(2.0, sEnd - sStart);
+        callouts.push({
+          mulai: Number(sStart.toFixed(3)),
+          akhir: Number((sStart + durBadge).toFixed(3)),
+          teks: customBadge,
+          peran: String(s.peran_alur || "Bukti"),
+        });
+        usedTexts.add(customBadge);
+        lastStart = sStart;
+        break;
+      }
+    }
+    if (callouts.length === 0 && ctaMulai - hookAkhir > 1.6) {
+      const midStart = Number(((hookAkhir + ctaMulai) * 0.5 - 0.9).toFixed(3));
+      const clampedStart = Math.max(hookAkhir + 0.2, midStart);
+      const durBadge = Math.min(1.85, Math.max(1.0, ctaMulai - clampedStart - 0.15));
+      callouts.push({
+        mulai: clampedStart,
+        akhir: Number((clampedStart + durBadge).toFixed(3)),
+        teks: customBadge,
+        peran: "Bukti",
+      });
+      usedTexts.add(customBadge);
+      lastStart = clampedStart;
+    }
+  }
 
   for (const s of slots) {
     const peran = String(s.peran_alur || "");
@@ -552,7 +601,9 @@ function buatProofCallouts(
     const sStart = Math.max(Number(s.mulai || 0), hookAkhir + 0.15);
     const sEnd = Math.min(Number(s.akhir || 0), ctaMulai - 0.12);
     if (sEnd - sStart < 1.1) continue;
-    if (sStart - lastStart < 2.2) continue;
+    if (Math.abs(sStart - lastStart) < 2.2 || (callouts.some((c) => Math.abs(sStart - c.mulai) < 2.2))) {
+      continue;
+    }
 
     const rawTeks = String(s.teks_asli || "").trim();
     let badgeText = "";
@@ -609,6 +660,7 @@ function buatProofCallouts(
     if (callouts.length >= 4) break;
   }
 
+  callouts.sort((a, b) => a.mulai - b.mulai);
   return callouts;
 }
 
@@ -694,17 +746,20 @@ export function hitungRencanaOverlay(
     ketikTimings = timingsSfxKetik(karTimings, cfg.hook_ketik_interval_sfx);
   }
 
+  const seamlessLoop = Boolean(cfg.seamless_loop);
   const durSisa = durAudio - ctaMulai;
   let outroDetik = 0;
-  if (cfg.cta_aktif && durSisa < cfg.cta_durasi_min) {
+  if (!seamlessLoop && cfg.cta_aktif && durSisa < cfg.cta_durasi_min) {
     const needed = Math.max(0, snapWaktuAtas(cfg.cta_durasi_min - durSisa, cfg.fps));
     outroDetik = cfg.anti_frozen_outro ? Math.min(0.5, needed) : needed;
   }
   const durTotalVideo = snapWaktuAtas(durAudio + outroDetik, cfg.fps);
   const ctaAkhir = durTotalVideo;
-  const proofCallouts = cfg.retention_proof_callout
-    ? buatProofCallouts(slots, hookAkhir, ctaMulai)
-    : [];
+  const promoBadgeRaw = String(cfg.promo_badge_text || "").trim();
+  const proofCallouts =
+    cfg.retention_proof_callout || promoBadgeRaw.length > 0
+      ? buatProofCallouts(slots, hookAkhir, ctaMulai, promoBadgeRaw)
+      : [];
   const { strategiCta, ctaAlasan, ctaInstruksi } = buatPaketCta(
     infoProyek,
     slots,
@@ -713,6 +768,19 @@ export function hitungRencanaOverlay(
     ctaJenis,
     ctaPosisiKiri
   );
+
+  let ctaPosisiFinal = cfg.cta_posisi || "auto";
+  let ctaAnimasiFinal = cfg.cta_animasi || "shimmer_pop";
+  if (cfg.variasi_anti_duplikat && !options?.ctaManual && cfg.anti_duplikat_seed) {
+    const digest = crypto.createHash("sha256").update(String(cfg.anti_duplikat_seed)).digest();
+    if (ctaPosisiFinal === "auto" && ctaJenis !== "keranjang" && digest[0] % 3 === 1) {
+      ctaPosisiFinal = "tengah";
+    }
+    const animPool = ["shimmer_pop", "tap_pulse", "slide_arrow", "halo_pulse"] as const;
+    if (ctaAnimasiFinal === "shimmer_pop" && digest[1] % 2 === 1) {
+      ctaAnimasiFinal = animPool[digest[1] % animPool.length];
+    }
+  }
 
   // Sync secondary CTA click/tap SFX with spoken action word if present
   let ctaTapTiming = Number(Math.min(ctaAkhir - 0.15, ctaMulai + 0.38).toFixed(3));
@@ -748,7 +816,7 @@ export function hitungRencanaOverlay(
     cta_sumber: ctaSumber,
     cta_jenis: ctaJenis,
     cta_posisi_kiri: ctaPosisiKiri,
-    cta_posisi: cfg.cta_posisi || "auto",
+    cta_posisi: ctaPosisiFinal,
     cta_mulai: Number(ctaMulai.toFixed(6)),
     cta_akhir: Number(ctaAkhir.toFixed(6)),
     cta_alasan_aktif: cfg.cta_alasan_aktif !== false,
@@ -758,14 +826,14 @@ export function hitungRencanaOverlay(
     cta_gaya_visual: cfg.cta_gaya_visual || "floating_pill",
     cta_warna_tema: cfg.cta_warna_tema || "neutral_contrast",
     cta_ikon: cfg.cta_ikon || "auto",
-    cta_animasi: cfg.cta_animasi || "shimmer_pop",
+    cta_animasi: ctaAnimasiFinal,
     cta_sfx_preset: cfg.cta_sfx_preset || "whoosh_click",
     cta_tap_timing: ctaTapTiming,
     outro_detik: Number(outroDetik.toFixed(6)),
     durasi_video_total: Number(durTotalVideo.toFixed(6)),
     subtitle_aktif: Boolean(cfg.subtitle_aktif),
     progress_bar_aktif: Boolean(cfg.retention_progress_bar),
-    proof_callout_aktif: Boolean(cfg.retention_proof_callout),
+    proof_callout_aktif: Boolean(cfg.retention_proof_callout || promoBadgeRaw.length > 0),
     proof_callouts: proofCallouts,
     subtitle_ukuran_font: Number(cfg.subtitle_ukuran_font || 58),
     subtitle_posisi: cfg.subtitle_posisi || "standar",
@@ -773,6 +841,17 @@ export function hitungRencanaOverlay(
     watermark_text: String(cfg.watermark_text || "").trim(),
     watermark_posisi: cfg.watermark_posisi || "kanan_atas",
     watermark_opasitas: Number(cfg.watermark_opasitas ?? 0.45),
+    gaya_edit: cfg.gaya_edit || "custom",
+    profil_warna: cfg.profil_warna || "natural_crisp",
+    transisi_gaya: cfg.transisi_gaya || "none",
+    efek_vignette: Boolean(cfg.efek_vignette),
+    vo_mastering: Boolean(cfg.vo_mastering),
+    promo_badge_text: promoBadgeRaw,
+    variasi_anti_duplikat: Boolean(cfg.variasi_anti_duplikat),
+    seamless_loop: seamlessLoop,
+    subtitle_highlight_bukti: cfg.subtitle_highlight_bukti !== false,
+    efek_layout_bukti: cfg.efek_layout_bukti || "normal",
+    efek_spotlight_bukti: Boolean(cfg.efek_spotlight_bukti),
   };
 }
 
@@ -804,7 +883,8 @@ export function bangunFileAss(
   cfg: KonfigurasiData,
   outAssPath: string,
   overlayInfo?: OverlayInfo | null,
-  skipAssCtaReason = true
+  skipAssCtaReason = true,
+  extraKeywords?: string[]
 ): string | null {
   const safe = hitungSafeZonePlatform(cfg);
   const includeSub = Boolean(overlayInfo ? overlayInfo.subtitle_aktif : cfg.subtitle_aktif);
@@ -1001,11 +1081,35 @@ export function bangunFileAss(
     "SIMPAN", "KERANJANG", "KRANJANG", "STOK", "TERBATAS", "ONGKIR", "BURUAN",
     "SEKARANG", "MUMPUNG", "SELAGI",
   ]);
+  const extraKeywordSet = new Set<string>();
+  const tambahKeywordTokens = (raw: string | null | undefined) => {
+    if (!raw) return;
+    for (const part of String(raw).split(/[\s,_/|+.-]+/)) {
+      const clean = part.toUpperCase().replace(/^[^A-Z0-9]+|[^A-Z0-9]+$/g, "");
+      if (clean.length >= 3 && !KATA_TUGAS_HOOK.has(clean)) {
+        extraKeywordSet.add(clean);
+      }
+    }
+  };
+  (extraKeywords || []).forEach((kw) => tambahKeywordTokens(kw));
+  tambahKeywordTokens(overlayInfo?.promo_badge_text);
+  for (const pc of proofList) tambahKeywordTokens(pc.teks);
+
+  const highlightAktif =
+    overlayInfo?.subtitle_highlight_bukti !== undefined
+      ? Boolean(overlayInfo.subtitle_highlight_bukti)
+      : cfg.subtitle_highlight_bukti !== false;
+
   const isProofWord = (tok: string): boolean => {
-    if (!cfg.subtitle_highlight_bukti) return false;
+    if (!highlightAktif) return false;
     const clean = tok.toUpperCase().replace(/^[^A-Z0-9]+|[^A-Z0-9]+$/g, "");
     if (!clean) return false;
-    return /\d/.test(clean) || PROOF_SUB_WORDS.has(clean) || KATA_PRIORITAS_PENEKANAN.has(clean);
+    return (
+      /\d/.test(clean) ||
+      PROOF_SUB_WORDS.has(clean) ||
+      KATA_PRIORITAS_PENEKANAN.has(clean) ||
+      extraKeywordSet.has(clean)
+    );
   };
 
   if (kataAll.length) {

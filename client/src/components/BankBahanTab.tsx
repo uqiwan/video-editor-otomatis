@@ -907,31 +907,94 @@ export const BankBahanTab: React.FC<BankBahanTabProps> = ({
         </div>
 
         {activeBucket === "bgm" ? (
-          bgm_files.length === 0 ? (
-            <div className="p-8 text-center text-[12.5px] text-slate-500">
-              Belum ada file musik BGM di project ini.
-            </div>
-          ) : (
-            <div className="divide-y divide-[var(--cc-border)]">
-              {bgm_files
-                .filter((name) => !search || name.toLowerCase().includes(search.toLowerCase()))
-                .map((name) => (
-                  <div key={name} className="px-4 py-2.5 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <Music className="w-4 h-4 text-indigo-500 shrink-0" />
-                      <span className="text-[12.5px] font-medium truncate">{name}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteAsset(name, "bgm")}
-                      className="h-7 w-7 rounded-md flex items-center justify-center text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+          (() => {
+            const bgmList =
+              detail.bgm_items && detail.bgm_items.length > 0
+                ? detail.bgm_items
+                : bgm_files.map((filename) => ({
+                    filename,
+                    mood: "santai" as const,
+                    manual: false,
+                  }));
+            const filteredBgm = bgmList.filter(
+              (item) => !search || item.filename.toLowerCase().includes(search.toLowerCase())
+            );
+            const moodLabel = {
+              enerjik: "Enerjik Promo",
+              santai: "Santai Review",
+              estetik: "Estetik Elegan",
+            } as const;
+            const moodTone = {
+              enerjik: "bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25",
+              santai: "bg-sky-500/12 text-sky-700 dark:text-sky-300 border-sky-500/25",
+              estetik: "bg-fuchsia-500/12 text-fuchsia-700 dark:text-fuchsia-300 border-fuchsia-500/25",
+            } as const;
+
+            return bgmList.length === 0 ? (
+              <div className="p-8 text-center text-[12.5px] text-slate-500">
+                Belum ada file musik BGM di project ini.
+              </div>
+            ) : (
+              <div>
+                <div className="px-4 py-2 border-b border-[var(--cc-border)] bg-indigo-500/[0.04] text-[11.5px] text-slate-600 dark:text-slate-300 flex items-center justify-between gap-2">
+                  <span>
+                    Musik latar otomatis dipilih berdasarkan mood yang cocok dengan Preset Gaya Edit project.
+                  </span>
+                </div>
+                <div className="divide-y divide-[var(--cc-border)]">
+                  {filteredBgm.map((item) => (
+                    <div
+                      key={item.filename}
+                      className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-3"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-            </div>
-          )
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        <Music className="w-4 h-4 text-indigo-500 shrink-0" />
+                        <span className="text-[12.5px] font-medium truncate">{item.filename}</span>
+                        <span
+                          className={`px-2 py-0.5 rounded border text-[10.5px] font-semibold shrink-0 ${moodTone[item.mood]}`}
+                        >
+                          {moodLabel[item.mood]}
+                          {item.manual ? " · Manual" : ""}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <select
+                          aria-label={`Mood BGM ${item.filename}`}
+                          value={item.mood}
+                          onChange={async (e) => {
+                            const nextMood = e.target.value as "enerjik" | "santai" | "estetik";
+                            try {
+                              await api.setBgmMood(campaign.id, item.filename, nextMood);
+                              notify(
+                                `Mood BGM '${item.filename}' diatur ke ${moodLabel[nextMood]}.`,
+                                "success"
+                              );
+                              onRefresh();
+                            } catch (err: any) {
+                              notify(err.message, "error");
+                            }
+                          }}
+                          className="h-7 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[11px] font-medium text-slate-700 dark:text-slate-200 cursor-pointer"
+                        >
+                          <option value="enerjik">Enerjik Promo</option>
+                          <option value="santai">Santai Review</option>
+                          <option value="estetik">Estetik Elegan</option>
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteAsset(item.filename, "bgm")}
+                          title="Hapus musik BGM"
+                          className="h-7 w-7 rounded-md flex items-center justify-center text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()
         ) : !filteredEntries.length ? (
           <div className="p-8 text-center text-[12.5px] text-slate-500">
             Belum ada bahan di kategori {currentMeta.title}.

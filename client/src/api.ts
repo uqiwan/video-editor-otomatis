@@ -1,12 +1,19 @@
 import type {
   AssetBucket,
   AutoPairPreview,
+  BgmMood,
   CampaignConfig,
   CampaignDetailResponse,
   CampaignSummary,
+  CustomEditPreset,
   DirectoryListResponse,
+  EditStylePreset,
+  ExportPackageMetadata,
   KandidatItem,
+  MultiPlatformExportResult,
   OutputNamingFormat,
+  PlatformTarget,
+  PresetRecommendation,
   ProjectTemplate,
   QueueMode,
   QueueState,
@@ -124,6 +131,36 @@ export const api = {
   deleteTemplate: (id: string) =>
     requestJson<{ ok: boolean }>(`/api/templates/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
+  // Custom Edit Presets & Recommendations
+  listCustomPresets: () =>
+    requestJson<{ presets: CustomEditPreset[] }>("/api/presets/custom"),
+
+  saveCustomPreset: (payload: {
+    id?: string;
+    name: string;
+    deskripsi?: string;
+    settings: Partial<CampaignConfig>;
+  }) => postJson<CustomEditPreset>("/api/presets/custom", payload),
+
+  deleteCustomPreset: (id: string) =>
+    requestJson<{ ok: boolean }>(`/api/presets/custom/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
+
+  recommendPreset: (params: {
+    preset?: string | null;
+    nama_produk?: string | null;
+    vo_durasi?: number | null;
+  }) => {
+    const q = new URLSearchParams();
+    if (params.preset) q.set("preset", params.preset);
+    if (params.nama_produk) q.set("nama_produk", params.nama_produk);
+    if (typeof params.vo_durasi === "number" && params.vo_durasi > 0) {
+      q.set("vo_durasi", String(params.vo_durasi));
+    }
+    return requestJson<PresetRecommendation>(`/api/presets/recommend?${q.toString()}`);
+  },
+
   saveSession: (payload: {
     last_campaign_id?: string | null;
     last_video_id?: string | null;
@@ -168,6 +205,12 @@ export const api = {
     patchJson<{ ok: boolean }>(
       `/api/campaigns/${encodeURIComponent(campaignId)}/bank/${encodeURIComponent(entryId)}/bucket`,
       { bucket }
+    ),
+
+  setBgmMood: (campaignId: string, filename: string, mood: BgmMood) =>
+    patchJson<{ ok: boolean; bgm_moods: Record<string, BgmMood> }>(
+      `/api/campaigns/${encodeURIComponent(campaignId)}/bgm/mood`,
+      { filename, mood }
     ),
 
   // Smart Auto-Intake (1-Folder Mixed Import)
@@ -290,11 +333,36 @@ export const api = {
   updateVideoMeta: (
     campaignId: string,
     videoId: string,
-    patch: { title?: string; marked_ready?: boolean; strategi_hook?: string }
+    patch: {
+      title?: string;
+      marked_ready?: boolean;
+      strategi_hook?: string;
+      strategi_cta?: string;
+      gaya_edit?: EditStylePreset;
+      hook_text_override?: string | null;
+    }
   ) =>
     patchJson<VideoUnitSummary>(
       `/api/campaigns/${encodeURIComponent(campaignId)}/videos/${encodeURIComponent(videoId)}`,
       patch
+    ),
+
+  createHookVariants: (
+    campaignId: string,
+    videoId: string,
+    payload: {
+      count?: number;
+      variants?: Array<{
+        title?: string;
+        hook_text_override?: string | null;
+        strategi_hook?: string;
+        gaya_edit?: EditStylePreset;
+      }>;
+    }
+  ) =>
+    postJson<{ ok: boolean; created: VideoUnitSummary[] }>(
+      `/api/campaigns/${encodeURIComponent(campaignId)}/videos/${encodeURIComponent(videoId)}/hook-variants`,
+      payload
     ),
 
   reorderVideos: (campaignId: string, videoIds: string[]) =>
@@ -421,6 +489,45 @@ export const api = {
 
   renderFinal: (proyekKey: string) =>
     postJson<{ ok: boolean; output_path: string }>("/api/ekspor", { proyek: proyekKey }),
+
+  // Export Upload Package & Multi-Platform Export
+  exportPackage: (
+    campaignId: string,
+    videoId: string,
+    platformTarget?: PlatformTarget
+  ) =>
+    postJson<ExportPackageMetadata>(
+      `/api/campaigns/${encodeURIComponent(campaignId)}/videos/${encodeURIComponent(
+        videoId
+      )}/export-package`,
+      platformTarget ? { platform_target: platformTarget } : {}
+    ),
+
+  exportPackageDownloadUrl: (
+    campaignId: string,
+    videoId: string,
+    platformTarget: PlatformTarget = "universal"
+  ) =>
+    `/api/campaigns/${encodeURIComponent(campaignId)}/videos/${encodeURIComponent(
+      videoId
+    )}/export-package/download?platform=${encodeURIComponent(platformTarget)}`,
+
+  exportMultiPlatform: (
+    campaignId: string,
+    videoId: string,
+    platforms: Array<Exclude<PlatformTarget, "universal">>
+  ) =>
+    postJson<MultiPlatformExportResult>(
+      `/api/campaigns/${encodeURIComponent(campaignId)}/videos/${encodeURIComponent(
+        videoId
+      )}/export-multi-platform`,
+      { platforms }
+    ),
+
+  exportMultiPlatformDownloadUrl: (campaignId: string, videoId: string) =>
+    `/api/campaigns/${encodeURIComponent(campaignId)}/videos/${encodeURIComponent(
+      videoId
+    )}/export-multi-platform/download`,
 
   // Queue
   getQueue: () => requestJson<QueueState>("/api/queue"),

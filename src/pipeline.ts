@@ -1,9 +1,11 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {
   BOBOT_KRITERIA_PERAN,
   buatKonfigurasiDefault,
   terapkanOverride,
+  terapkanPresetGayaEdit,
   terapkanPresetKualitas,
   terapkanPresetRitme,
 } from "./config.js";
@@ -422,14 +424,18 @@ function pilihKlipGlobalOptimal(params: {
   const hasDetailAndDemo =
     Boolean(videoRoles?.includes("detail")) && Boolean(videoRoles?.includes("demo"));
 
+  const seedAntiDup = cfg.variasi_anti_duplikat
+    ? String(cfg.anti_duplikat_seed || "default")
+    : "";
+
   const scoredMatrix: ScoredCandidate[][] = slots.map((slotInfo, slotIdx) => {
     const butuh = Number(slotInfo.akhir) - Number(slotInfo.mulai);
     const eligible = analyzedUnits.filter(
       (u) => u.durasi * cfg.slowmo_maks >= butuh - 1e-6
     );
     const pool = eligible.length ? eligible : analyzedUnits;
-    const list = pool.map((u) =>
-      skorUnitDasar({
+    const list = pool.map((u) => {
+      const scored = skorUnitDasar({
         slotIdx,
         slotInfo,
         unit: u,
@@ -438,8 +444,20 @@ function pilihKlipGlobalOptimal(params: {
         videoRole: videoRoles?.[u.video],
         filenameTokens: videoFilenameTokens[u.video] || [],
         strategiHook,
-      })
-    );
+      });
+      if (seedAntiDup) {
+        const h = crypto
+          .createHash("sha256")
+          .update(`${seedAntiDup}:${slotIdx}:${scored.video}:${scored.bin}`)
+          .digest();
+        const amp = slotIdx === 0 ? 0.012 : 0.006;
+        const jit = ((h[0] % 11) - 5) * amp;
+        scored.skor_detail.total = Number(
+          Math.max(0.05, scored.skor_detail.total + jit).toFixed(4)
+        );
+      }
+      return scored;
+    });
     list.sort((a, b) => b.skor_detail.total - a.skor_detail.total);
     return list;
   });
@@ -565,6 +583,18 @@ function pilihKlipGlobalOptimal(params: {
         base.mulai = Number((unitObj.a + shift).toFixed(4));
       }
       base.skor_detail.total = Number(Math.max(0.05, base.skor_detail.total - 0.25 * prevUse).toFixed(4));
+    } else if (seedAntiDup && slots[i].peran_alur !== "Hook") {
+      const unitObj = analyzedUnits.find((u) => u.unit === base.unit);
+      if (unitObj && unitObj.durasi > base.panjang + 0.65) {
+        const h = crypto
+          .createHash("sha256")
+          .update(`${seedAntiDup}:shift:${i}:${base.video}`)
+          .digest();
+        const extraShift = Math.min(unitObj.durasi - base.panjang - 0.1, 0.15 * ((h[0] % 3) + 1));
+        if (extraShift > 0.05) {
+          base.mulai = Number((base.mulai + extraShift).toFixed(4));
+        }
+      }
     }
     return base;
   });
@@ -604,10 +634,19 @@ export async function jalankanPipeline(params: {
 
   const infoProyek = muatInfoProyek(folderAbs);
   if (params.preset) terapkanPresetProyek(infoProyek, params.preset);
+  const gayaEditAktif =
+    params.cliOverrides?.gaya_edit ?? infoProyek.pengaturan?.gaya_edit ?? cfg.gaya_edit;
+  if (gayaEditAktif && gayaEditAktif !== "custom") {
+    terapkanPresetGayaEdit(cfg, gayaEditAktif);
+  }
   terapkanOverride(cfg, infoProyek.pengaturan);
   if (params.cliOverrides) terapkanOverride(cfg, params.cliOverrides);
   terapkanPresetRitme(cfg, cfg.ritme_editing);
   terapkanPresetKualitas(cfg, cfg.render_quality_preset);
+  if (!cfg.anti_duplikat_seed) {
+    cfg.anti_duplikat_seed =
+      infoProyek.pengaturan?.anti_duplikat_seed || path.basename(folderAbs);
+  }
   if (params.cliOverrides?.jumlah_worker_render != null) {
     const w = Number(params.cliOverrides.jumlah_worker_render);
     if (Number.isFinite(w)) cfg.jumlah_worker_render = Math.max(1, Math.min(4, Math.round(w)));
@@ -632,7 +671,9 @@ export async function jalankanPipeline(params: {
   const fileAudio = voTrim.audioEfektif;
   const durAudio = voTrim.durasiEfektif;
 
-  const bgmDipilih = cariBgm(folderAbs, cfg, params.bgm);
+  const bgmDipilih = cariBgm(folderAbs, cfg, params.bgm, {
+    seed: cfg.anti_duplikat_seed || path.basename(folderAbs),
+  });
   const [beatsBgm, bgmStartOffset] = await Promise.all([
     cfg.beat_sync_bgm ? deteksiBeatBgm(bgmDipilih, folderCache) : Promise.resolve([]),
     bgmDipilih && cfg.bgm_auto_energy_start

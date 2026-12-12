@@ -187,6 +187,7 @@ export function muatInfoProyek(folderProyek: string): InfoProyek {
     "kategori_produk",
     "daftar_bukti",
     "hook_text",
+    "hook_text_override",
     "cta_text",
     "cta_alasan",
     "bahasa",
@@ -232,13 +233,18 @@ export function muatInfoProyek(folderProyek: string): InfoProyek {
     }
   }
 
+  const hookOverride =
+    typeof data.hook_text_override === "string" && data.hook_text_override.trim()
+      ? data.hook_text_override.trim()
+      : null;
+
   return {
     folder: absFolder,
     nama,
     nama_produk: namaProduk,
     kategori_produk: kategori,
     daftar_bukti: daftarBuktiFinal,
-    hook_text: data.hook_text || null,
+    hook_text: hookOverride || data.hook_text || null,
     cta_text: data.cta_text || null,
     cta_alasan: data.cta_alasan || null,
     bahasa: data.bahasa || null,

@@ -5,10 +5,12 @@ import type {
   CtaSfxPreset,
   CtaWarnaTema,
   EditStylePreset,
+  EfekLayoutBukti,
   FontGaya,
   HookAnimasi,
   HookGaya,
   HookWarna,
+  PresetRecommendation,
   RitmeEditing,
   SubtitleUkuranPreset,
   TransisiGaya,
@@ -192,3 +194,69 @@ export const TRANSISI_GAYA_OPTIONS: Array<{ value: TransisiGaya; label: string }
   { value: "key_flash", label: "Kilat Segmen Kunci (Hook/Solusi/CTA)" },
   { value: "soft_dissolve", label: "Dissolve Lembut Segmen Kunci" },
 ];
+
+export const EFEK_LAYOUT_BUKTI_OPTIONS: Array<{
+  value: EfekLayoutBukti;
+  label: string;
+  hint: string;
+}> = [
+  { value: "normal", label: "Normal Penuh", hint: "Satu klip penuh 9:16" },
+  { value: "pip_bukti", label: "PiP Bukti (Inset)", hint: "Tambahkan klip sudut atas saat Bukti" },
+  { value: "split_before_after", label: "Split Before–After", hint: "Layar terbagi atas-bawah saat Bukti" },
+];
+
+export function recommendEditStylePreset(input: {
+  preset?: string | null;
+  voDurasi?: number | null;
+  namaProduk?: string | null;
+}): PresetRecommendation {
+  const kat = String(input.preset || "umum").trim().toLowerCase();
+  const dur =
+    typeof input.voDurasi === "number" && Number.isFinite(input.voDurasi) ? input.voDurasi : null;
+  const produkLower = String(input.namaProduk || "").toLowerCase();
+
+  let chosen: Exclude<EditStylePreset, "custom"> = "review_jujur";
+  let alasan = "Cocok untuk review jujur dengan ritme seimbang dan CTA jelas.";
+
+  if (dur !== null && dur > 0 && dur <= 16) {
+    chosen = "flash_promo";
+    alasan = `VO singkat (${dur.toFixed(1)}s) paling efektif memakai potongan cepat, hook kontras tinggi, dan CTA flash.`;
+  } else if (
+    kat === "skincare" ||
+    /serum|cream|toner|lip|parfum|hijab|gamis|dress|estetik/.test(produkLower)
+  ) {
+    if (kat === "skincare" && dur !== null && dur >= 28) {
+      chosen = "problem_solusi";
+      alasan =
+        "Skincare dengan durasi penjelas panjang optimal memakai alur Problem → Solusi agar bukti terlihat meyakinkan.";
+    } else {
+      chosen = "estetik_premium";
+      alasan = "Kategori kecantikan/estetik menonjol dengan warna clean bright dan dissolve lembut.";
+    }
+  } else if (kat === "elektronik" || kat === "rumah" || kat === "rumah_tangga") {
+    chosen = "problem_solusi";
+    alasan =
+      "Produk fungsional/gadget paling kuat memakai Problem → Solusi untuk menonjolkan fitur & bukti pemakaian.";
+  } else if (kat === "fashion") {
+    if (dur !== null && dur <= 22) {
+      chosen = "flash_promo";
+      alasan =
+        "Fashion berdurasi ringkas cocok dengan ritme cepat dan warna vivid agar detail bahan langsung mencuri perhatian.";
+    } else {
+      chosen = "review_jujur";
+      alasan =
+        "Fashion dengan review bahan & fitting paling nyaman ditonton dengan tone hangat dan dual-card CTA.";
+    }
+  } else if (dur !== null && dur >= 32) {
+    chosen = "ugc_natural";
+    alasan = `VO panjang (${dur.toFixed(1)}s) terasa paling organik dan tidak melelahkan dengan gaya UGC Natural.`;
+  }
+
+  const def = EDIT_STYLE_PRESETS.find((p) => p.id === chosen) || EDIT_STYLE_PRESETS[0];
+  return {
+    preset_id: chosen,
+    nama: def.nama,
+    alasan,
+  };
+}
+

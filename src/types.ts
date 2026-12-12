@@ -53,6 +53,8 @@ export type FontGaya = "tebal_modern" | "rounded" | "minimalis";
 export type WatermarkPosisi = "kiri_atas" | "kanan_atas" | "bawah_kanan";
 export type OutputNamingFormat = "id" | "order_title" | "product_title" | "date_product";
 export type RenderQualityPreset = "cepat_720p" | "standar_1080p" | "tinggi_1080p";
+export type BgmMood = "enerjik" | "santai" | "estetik";
+export type EfekLayoutBukti = "normal" | "pip_bukti" | "split_before_after";
 
 export interface WordTiming {
   kata: string;
@@ -195,6 +197,11 @@ export interface KonfigurasiData {
   promo_badge_text: string;
   variasi_anti_duplikat: boolean;
   anti_duplikat_seed?: string;
+  auto_trim_edge_blur: boolean;
+  seamless_loop: boolean;
+  efek_layout_bukti: EfekLayoutBukti;
+  efek_spotlight_bukti: boolean;
+  custom_preset_id?: string;
 }
 
 export interface InfoProyek {
@@ -347,6 +354,10 @@ export interface OverlayInfo {
   vo_mastering?: boolean;
   promo_badge_text?: string;
   variasi_anti_duplikat?: boolean;
+  seamless_loop?: boolean;
+  subtitle_highlight_bukti?: boolean;
+  efek_layout_bukti?: EfekLayoutBukti;
+  efek_spotlight_bukti?: boolean;
 }
 
 export interface Rencana {
@@ -511,6 +522,7 @@ export interface VideoUnitMeta {
   notes?: string;
   strategi_hook?: StrategiHook;
   strategi_cta?: StrategiCta;
+  gaya_edit?: EditStylePreset;
   variant_of?: string | null;
   is_variant?: boolean;
   hook_text_override?: string | null;
@@ -582,6 +594,13 @@ export interface CampaignConfig {
   vo_mastering?: boolean;
   promo_badge_text?: string;
   variasi_anti_duplikat?: boolean;
+  auto_trim_edge_blur?: boolean;
+  subtitle_highlight_bukti?: boolean;
+  seamless_loop?: boolean;
+  efek_layout_bukti?: EfekLayoutBukti;
+  efek_spotlight_bukti?: boolean;
+  custom_preset_id?: string;
+  bgm_moods?: Record<string, BgmMood>;
   smart_classifier_hints?: SmartClassifierHints;
   order: number;
   archived?: boolean;
@@ -704,4 +723,79 @@ export interface QueueState {
   jobs: QueueJob[];
   updated_at: string;
 }
+
+export interface CustomEditPreset {
+  id: string;
+  name: string;
+  deskripsi?: string;
+  created_at: string;
+  updated_at: string;
+  settings: Partial<CampaignConfig> & {
+    ritme_editing?: RitmeEditing;
+    profil_warna?: ColorLookPreset;
+    transisi_gaya?: TransisiGaya;
+    efek_vignette?: boolean;
+    efek_layout_bukti?: EfekLayoutBukti;
+    efek_spotlight_bukti?: boolean;
+    seamless_loop?: boolean;
+    auto_trim_edge_blur?: boolean;
+    subtitle_highlight_bukti?: boolean;
+    hook_gaya_teks?: "box_kontras" | "outline";
+    hook_animasi_mode?: "instant_pop" | "ketik_cepat" | "statis";
+    hook_warna_tekanan?: "kuning" | "merah";
+    subtitle_ukuran?: SubtitleUkuranPreset;
+    subtitle_posisi?: SubtitlePosisi;
+    font_gaya?: FontGaya;
+    cta_gaya_visual?: CtaGayaVisual;
+    cta_warna_tema?: CtaWarnaTema;
+    cta_animasi?: CtaAnimasi;
+    cta_sfx_preset?: CtaSfxPreset;
+    progress_bar_aktif?: boolean;
+    proof_callout_aktif?: boolean;
+    bgm_aktif?: boolean;
+    bgm_volume?: number;
+    sfx_aktif?: boolean;
+    vo_mastering?: boolean;
+    pacing_speed_lift?: number;
+  };
+}
+
+export interface ExportPackageMetadata {
+  campaign_id: string;
+  video_id: string;
+  video_title: string;
+  platform_target: PlatformTarget;
+  title_hook: string;
+  caption: string;
+  hashtags: string[];
+  caption_txt: string;
+  cta_text: string;
+  cover_file: string | null;
+  cover_url: string | null;
+  video_file: string | null;
+  generated_at: string;
+}
+
+export interface MultiPlatformExportItem {
+  platform: Exclude<PlatformTarget, "universal">;
+  platform_label: string;
+  video_file: string;
+  cover_file: string | null;
+  caption_file: string;
+  cta_text: string;
+  title_hook: string;
+  caption: string;
+  hashtags: string[];
+  durasi_total: number;
+}
+
+export interface MultiPlatformExportResult {
+  campaign_id: string;
+  video_id: string;
+  video_title: string;
+  exported_at: string;
+  items: MultiPlatformExportItem[];
+  zip_download_url: string;
+}
+
 

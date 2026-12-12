@@ -6,18 +6,23 @@ import {
   Edit3,
   Film,
   FolderArchive,
+  GitBranch,
+  PackageCheck,
   Play,
   Search,
+  Share2,
   Sparkles,
   Trash2,
 } from "lucide-react";
 import { api } from "../api";
+import { EDIT_STYLE_PRESETS } from "../presets";
 import type {
   CampaignDetailResponse,
   QueueMode,
   QueueState,
   VideoUnitSummary,
 } from "../types";
+import { ExportPackageModal, MultiPlatformExportModal } from "./ExportModals";
 import { fmtDur, MiniEqualizer, Modal, VideoStatusBadge } from "./UiPrimitives";
 
 interface VideoListTabProps {
@@ -28,6 +33,16 @@ interface VideoListTabProps {
   onOpenQueue: () => void;
   notify: (msg: string, tone?: "info" | "success" | "error") => void;
 }
+
+const HOOK_STRATEGY_OPTIONS = [
+  { value: "pain_callout", label: "Pain Callout (Masalah)" },
+  { value: "curiosity_gap", label: "Curiosity Gap (Penasaran)" },
+  { value: "bukti_ekstrem", label: "Bukti Visual Ekstrem" },
+  { value: "larangan", label: "Larangan / Warning" },
+  { value: "before_after", label: "Before → After" },
+  { value: "value_anchor", label: "Value / Harga Coret" },
+  { value: "auto", label: "Otomatis" },
+];
 
 export const VideoListTab: React.FC<VideoListTabProps> = ({
   detail,
@@ -42,6 +57,18 @@ export const VideoListTab: React.FC<VideoListTabProps> = ({
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [playerVideo, setPlayerVideo] = useState<VideoUnitSummary | null>(null);
+  const [variantSource, setVariantSource] = useState<VideoUnitSummary | null>(null);
+  const [variantCount, setVariantCount] = useState<2 | 3>(2);
+  const [variantHooks, setVariantHooks] = useState<
+    Array<{ hookText: string; strategy: string }>
+  >([
+    { hookText: "", strategy: "pain_callout" },
+    { hookText: "", strategy: "curiosity_gap" },
+    { hookText: "", strategy: "bukti_ekstrem" },
+  ]);
+  const [creatingVariants, setCreatingVariants] = useState(false);
+  const [pkgVideo, setPkgVideo] = useState<VideoUnitSummary | null>(null);
+  const [multiVideo, setMultiVideo] = useState<VideoUnitSummary | null>(null);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -111,6 +138,48 @@ export const VideoListTab: React.FC<VideoListTabProps> = ({
       notify(err.message, "error");
     }
   };
+
+  const handleOpenVariantModal = (v: VideoUnitSummary) => {
+    setVariantSource(v);
+    setVariantCount(2);
+    setVariantHooks([
+      { hookText: "", strategy: "pain_callout" },
+      { hookText: "", strategy: "curiosity_gap" },
+      { hookText: "", strategy: "bukti_ekstrem" },
+    ]);
+  };
+
+  const handleCreateVariants = async () => {
+    if (!variantSource) return;
+    setCreatingVariants(true);
+    try {
+      const slice = variantHooks.slice(0, variantCount).map((vh, i) => ({
+        title: `${variantSource.title} [Hook ${String.fromCharCode(66 + i)}]`,
+        hook_text_override: vh.hookText.trim() || null,
+        strategi_hook: vh.strategy,
+      }));
+      const res = await api.createHookVariants(campaign.id, variantSource.id, {
+        count: variantCount,
+        variants: slice,
+      });
+      notify(
+        `${res.created.length} variasi Hook A/B dibuat dari '${variantSource.title}'.`,
+        "success"
+      );
+      setVariantSource(null);
+      onRefresh();
+    } catch (err: any) {
+      notify(err.message, "error");
+    } finally {
+      setCreatingVariants(false);
+    }
+  };
+
+  const presetLabelMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const p of EDIT_STYLE_PRESETS) map.set(p.id, p.nama);
+    return map;
+  }, []);
 
   return (
     <div className="flex-1 flex flex-col gap-4">
@@ -205,12 +274,16 @@ export const VideoListTab: React.FC<VideoListTabProps> = ({
               <span className="flex-1">Video & Bahan</span>
               <span className="w-32 hidden sm:block">Durasi / Slot</span>
               <span className="w-36">Status</span>
-              <span className="w-40 text-right">Aksi</span>
+              <span className="w-56 text-right">Aksi</span>
             </div>
 
             {filtered.map((v, idx) => {
               const activeJob = jobMap.get(v.proyek_key);
               const clipCount = v.detail_files.length + v.demo_files.length + v.umum_files.length;
+              const canCreateVariant =
+                v.has_vo && (v.has_detail || v.has_demo || v.umum_files.length > 0);
+              const presetBadge =
+                v.gaya_edit && v.gaya_edit !== "custom" ? presetLabelMap.get(v.gaya_edit) : null;
               return (
                 <div
                   key={v.id}
@@ -242,15 +315,29 @@ export const VideoListTab: React.FC<VideoListTabProps> = ({
                   </button>
 
                   <div className="min-w-0 flex-1">
-                    <button
-                      type="button"
-                      onClick={() => onEditVideo(v.id)}
-                      className="text-[13px] font-semibold text-slate-900 dark:text-slate-100 hover:text-indigo-500 truncate text-left cursor-pointer block max-w-full"
-                    >
-                      {v.title}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => onEditVideo(v.id)}
+                        className="text-[13px] font-semibold text-slate-900 dark:text-slate-100 hover:text-indigo-500 truncate text-left cursor-pointer max-w-full"
+                      >
+                        {v.title}
+                      </button>
+                      {v.is_variant && (
+                        <span className="px-1.5 py-0.5 rounded border border-violet-500/30 bg-violet-500/12 text-violet-700 dark:text-violet-300 text-[10px] font-semibold inline-flex items-center gap-1 shrink-0">
+                          <GitBranch className="w-2.5 h-2.5" />
+                          Varian Hook
+                        </span>
+                      )}
+                      {presetBadge && (
+                        <span className="px-1.5 py-0.5 rounded border border-indigo-500/25 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 text-[10px] font-medium shrink-0">
+                          {presetBadge}
+                        </span>
+                      )}
+                    </div>
                     <div className="text-[11.5px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
                       {v.vo_file || "Tanpa VO"} · {clipCount} klip bahan
+                      {v.hook_text_override ? ` · Hook: "${v.hook_text_override}"` : ""}
                       {v.peringatan.length > 0 && !v.has_output ? ` · ${v.peringatan[0]}` : ""}
                     </div>
                     {activeJob && (
@@ -283,7 +370,7 @@ export const VideoListTab: React.FC<VideoListTabProps> = ({
                     <VideoStatusBadge status={v.status} />
                   </div>
 
-                  <div className="w-40 flex items-center justify-end gap-1 shrink-0">
+                  <div className="w-56 flex items-center justify-end gap-1 shrink-0">
                     {v.has_output && (
                       <button
                         type="button"
@@ -292,6 +379,36 @@ export const VideoListTab: React.FC<VideoListTabProps> = ({
                         className="h-8 w-8 rounded-lg flex items-center justify-center text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 cursor-pointer"
                       >
                         <Play className="w-4 h-4" />
+                      </button>
+                    )}
+                    {(v.has_rencana || v.has_output) && (
+                      <>
+                        <button
+                          type="button"
+                          title="Paket Siap Upload (Cover, Judul Hook & Caption)"
+                          onClick={() => setPkgVideo(v)}
+                          className="h-8 w-8 rounded-lg flex items-center justify-center text-amber-600 dark:text-amber-300 hover:bg-amber-500/12 cursor-pointer"
+                        >
+                          <PackageCheck className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          title="Ekspor Multi-Platform Sekaligus"
+                          onClick={() => setMultiVideo(v)}
+                          className="h-8 w-8 rounded-lg flex items-center justify-center text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/12 cursor-pointer"
+                        >
+                          <Share2 className="w-4 h-4" />
+                        </button>
+                      </>
+                    )}
+                    {canCreateVariant && (
+                      <button
+                        type="button"
+                        title="Buat Variasi Hook A/B"
+                        onClick={() => handleOpenVariantModal(v)}
+                        className="h-8 w-8 rounded-lg flex items-center justify-center text-violet-600 dark:text-violet-300 hover:bg-violet-500/12 cursor-pointer"
+                      >
+                        <GitBranch className="w-4 h-4" />
                       </button>
                     )}
                     <button
@@ -360,6 +477,105 @@ export const VideoListTab: React.FC<VideoListTabProps> = ({
         </div>
       )}
 
+      {/* A/B Hook Variants Generator Modal */}
+      <Modal
+        open={Boolean(variantSource)}
+        onClose={() => !creatingVariants && setVariantSource(null)}
+        title={`Buat Variasi Hook A/B`}
+        subtitle={
+          variantSource
+            ? `Sumber: ${variantSource.title} · Menggunakan VO & klip yang sama untuk uji retensi 3 detik pertama.`
+            : undefined
+        }
+        maxWidthClass="max-w-lg"
+        footer={
+          <>
+            <button
+              type="button"
+              disabled={creatingVariants}
+              onClick={() => setVariantSource(null)}
+              className="h-9 px-3.5 rounded-lg border border-[var(--cc-border-strong)] text-[12.5px] font-medium cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={creatingVariants}
+              onClick={() => void handleCreateVariants()}
+              className="h-9 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <GitBranch className="w-3.5 h-3.5" />
+              {creatingVariants ? "Membuat Variasi..." : `Buat ${variantCount} Variasi Hook`}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <label className="text-[12px] font-semibold text-slate-700 dark:text-slate-200">
+              Jumlah Variasi Tambahan
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              {([2, 3] as const).map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setVariantCount(n)}
+                  className={`h-9 rounded-lg border text-[12.5px] font-semibold cursor-pointer transition-colors ${
+                    variantCount === n
+                      ? "border-indigo-500 bg-indigo-500/14 text-indigo-700 dark:text-indigo-200"
+                      : "border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-slate-600 dark:text-slate-300"
+                  }`}
+                >
+                  {n} Variasi Hook (Total {n + 1} versi)
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
+            {variantHooks.slice(0, variantCount).map((vh, idx) => (
+              <div
+                key={idx}
+                className="p-3 rounded-lg border border-[var(--cc-border)] bg-[var(--cc-elevated)]/40 space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[12px] font-semibold text-indigo-600 dark:text-indigo-300">
+                    Variasi {String.fromCharCode(66 + idx)}
+                  </span>
+                  <select
+                    value={vh.strategy}
+                    onChange={(e) => {
+                      const next = [...variantHooks];
+                      next[idx] = { ...next[idx], strategy: e.target.value };
+                      setVariantHooks(next);
+                    }}
+                    className="h-7 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-panel)] text-[11px]"
+                  >
+                    {HOOK_STRATEGY_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <input
+                  type="text"
+                  value={vh.hookText}
+                  onChange={(e) => {
+                    const next = [...variantHooks];
+                    next[idx] = { ...next[idx], hookText: e.target.value };
+                    setVariantHooks(next);
+                  }}
+                  placeholder={`Teks hook pembuka Variasi ${String.fromCharCode(66 + idx)} (kosongkan = otomatis dari skrip)`}
+                  className="w-full h-8 px-2.5 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-panel)] text-[12px]"
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      </Modal>
+
       {/* Video Output Player & Download Modal */}
       <Modal
         open={Boolean(playerVideo)}
@@ -406,6 +622,26 @@ export const VideoListTab: React.FC<VideoListTabProps> = ({
           </div>
         )}
       </Modal>
+
+      <ExportPackageModal
+        open={Boolean(pkgVideo)}
+        campaignId={campaign.id}
+        videoId={pkgVideo?.id || ""}
+        videoTitle={pkgVideo?.title || ""}
+        defaultPlatform={campaign.platform_target}
+        onClose={() => setPkgVideo(null)}
+        notify={notify}
+      />
+
+      <MultiPlatformExportModal
+        open={Boolean(multiVideo)}
+        campaignId={campaign.id}
+        videoId={multiVideo?.id || ""}
+        videoTitle={multiVideo?.title || ""}
+        onClose={() => setMultiVideo(null)}
+        onExportDone={onRefresh}
+        notify={notify}
+      />
     </div>
   );
 };

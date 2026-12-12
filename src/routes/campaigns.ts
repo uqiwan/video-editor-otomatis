@@ -2,8 +2,8 @@ import { Router, type Request, type Response } from "express";
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
-import { EKSTENSI_AUDIO } from "../config.js";
-import { stripAudioFromVideoLossless } from "../ffmpeg.js";
+import { EKSTENSI_AUDIO, rekomendasikanPresetGayaEdit } from "../config.js";
+import { klasifikasiMoodBgm, stripAudioFromVideoLossless } from "../ffmpeg.js";
 import { bersihkanNamaFile } from "../project.js";
 import {
   addAvailableAssetsToVideo,
@@ -12,14 +12,20 @@ import {
   campaignDir,
   commitPreparedUploadToBankBahan,
   createCampaign,
+  createHookVariants,
   createVideoUnitFromEntries,
   deleteBankBahanAsset,
+  deleteCustomEditPreset,
   deleteProjectTemplate,
+  exportVideoMultiPlatform,
+  exportVideoPaketSiapUpload,
   getSession,
   getStudioSettings,
   getVideoNeighbors,
+  getVideoPaketCoverPath,
   listCampaignVideos,
   listCampaigns,
+  listCustomEditPresets,
   listProjectTemplates,
   loadCampaignConfig,
   loadLedger,
@@ -29,8 +35,12 @@ import {
   releaseOrDeleteVideoUnit,
   reorderCampaignVideos,
   resolveCampaignVideoOutputs,
+  resolveMultiPlatformZipEntries,
+  resolveVideoPaketZipEntries,
+  saveCustomEditPreset,
   saveProjectTemplate,
   saveSession,
+  setCampaignBgmMood,
   slugAman,
   summarizeCampaign,
   updateCampaign,
@@ -116,6 +126,52 @@ const createCampaignSchema = z.object({
   autopair_min_detail: z.coerce.number().optional(),
   autopair_min_demo: z.coerce.number().optional(),
   autopair_rasio_durasi: z.coerce.number().optional(),
+  gaya_edit: z
+    .enum(["custom", "flash_promo", "review_jujur", "problem_solusi", "ugc_natural", "estetik_premium"])
+    .optional(),
+  profil_warna: z.enum(["natural_crisp", "clean_bright", "warm_cozy", "vivid_promo"]).optional(),
+  transisi_gaya: z.enum(["none", "key_flash", "soft_dissolve"]).optional(),
+  efek_vignette: z.boolean().optional(),
+  vo_mastering: z.boolean().optional(),
+  promo_badge_text: z.string().optional(),
+  variasi_anti_duplikat: z.boolean().optional(),
+  auto_trim_edge_blur: z.boolean().optional(),
+  subtitle_highlight_bukti: z.boolean().optional(),
+  seamless_loop: z.boolean().optional(),
+  efek_layout_bukti: z.enum(["normal", "pip_bukti", "split_before_after"]).optional(),
+  efek_spotlight_bukti: z.boolean().optional(),
+  custom_preset_id: z.string().optional(),
+});
+
+const bgmMoodSchema = z.object({
+  filename: z.string().trim().min(1),
+  mood: z.enum(["enerjik", "santai", "estetik"]),
+});
+
+const hookVariantsSchema = z.object({
+  count: z.coerce.number().int().min(1).max(3).optional(),
+  variants: z
+    .array(
+      z.object({
+        title: z.string().optional(),
+        hook_text_override: z.string().nullable().optional(),
+        strategi_hook: z
+          .enum([
+            "auto",
+            "pain_callout",
+            "larangan",
+            "bukti_ekstrem",
+            "curiosity_gap",
+            "before_after",
+            "value_anchor",
+          ])
+          .optional(),
+        gaya_edit: z
+          .enum(["custom", "flash_promo", "review_jujur", "problem_solusi", "ugc_natural", "estetik_premium"])
+          .optional(),
+      })
+    )
+    .optional(),
 });
 
 const createVideoSchema = z.object({
@@ -147,6 +203,23 @@ const templateSaveSchema = z.object({
   name: z.string().trim().min(1, "Nama template tidak boleh kosong."),
   campaign_id: z.string().optional(),
   settings: z.record(z.string(), z.any()).optional(),
+});
+
+const customPresetSaveSchema = z.object({
+  id: z.string().optional(),
+  name: z.string().trim().min(1, "Nama preset tidak boleh kosong."),
+  deskripsi: z.string().optional(),
+  settings: z.record(z.string(), z.any()).default({}),
+});
+
+const exportPackageSchema = z.object({
+  platform_target: z.enum(["universal", "tiktok", "shopee", "reels", "shorts"]).optional(),
+});
+
+const multiPlatformExportSchema = z.object({
+  platforms: z
+    .array(z.enum(["tiktok", "shopee", "reels", "shorts"]))
+    .min(1, "Pilih minimal 1 platform."),
 });
 
 const moveBucketSchema = z.object({
@@ -341,6 +414,54 @@ export function createCampaignsRouter(): Router {
   );
 
   router.get(
+    "/api/presets/custom",
+    asyncHandler((_req: Request, res: Response) => {
+      kirimJson(res, 200, { presets: listCustomEditPresets(appState.folderUtama) });
+    })
+  );
+
+  router.post(
+    "/api/presets/custom",
+    asyncHandler(async (req: Request, res: Response) => {
+      const body = parseWithSchema(customPresetSaveSchema, req.body || {});
+      const saved = await withProjectLock("custom_presets", () =>
+        saveCustomEditPreset(
+          {
+            id: body.id,
+            name: body.name,
+            deskripsi: body.deskripsi,
+            settings: body.settings,
+          },
+          appState.folderUtama
+        )
+      );
+      kirimJson(res, 200, saved);
+    })
+  );
+
+  router.delete(
+    "/api/presets/custom/:id",
+    asyncHandler(async (req: Request, res: Response) => {
+      const pid = String(req.params.id || "");
+      await withProjectLock("custom_presets", () =>
+        deleteCustomEditPreset(pid, appState.folderUtama)
+      );
+      kirimJson(res, 200, { ok: true });
+    })
+  );
+
+  router.get(
+    "/api/presets/recommend",
+    asyncHandler((req: Request, res: Response) => {
+      const preset = getQueryString(req.query.preset) || "umum";
+      const namaProduk = getQueryString(req.query.nama_produk) || "";
+      const voDurRaw = Number(getQueryString(req.query.vo_durasi));
+      const voDurasi = Number.isFinite(voDurRaw) && voDurRaw > 0 ? voDurRaw : null;
+      kirimJson(res, 200, rekomendasikanPresetGayaEdit({ preset, voDurasi, namaProduk }));
+    })
+  );
+
+  router.get(
     "/api/campaigns",
     asyncHandler((_req: Request, res: Response) => {
       const campaigns = listCampaigns(appState.folderUtama, false, appState.folderOutput);
@@ -425,14 +546,31 @@ export function createCampaignsRouter(): Router {
             .filter((n) => EKSTENSI_AUDIO.has(path.extname(n).toLowerCase()))
             .sort()
         : [];
+      const bgmItems = bgmFiles.map((filename) => ({
+        filename,
+        ...klasifikasiMoodBgm(filename, campaign.bgm_moods),
+      }));
       const autoPairPrev = previewAutoPair({ campaignId: cid }, appState.folderUtama);
       kirimJson(res, 200, {
         campaign,
         ledger: ledger.entries,
         videos,
         bgm_files: bgmFiles,
+        bgm_items: bgmItems,
         auto_pair_preview: autoPairPrev,
       });
+    })
+  );
+
+  router.patch(
+    "/api/campaigns/:id/bgm/mood",
+    asyncHandler(async (req: Request, res: Response) => {
+      const cid = String(req.params.id || "");
+      const body = parseWithSchema(bgmMoodSchema, req.body || {});
+      const bgm_moods = await withProjectLock(`camp:${cid}`, () =>
+        setCampaignBgmMood(cid, body.filename, body.mood, appState.folderUtama)
+      );
+      kirimJson(res, 200, { ok: true, bgm_moods });
     })
   );
 
@@ -688,6 +826,28 @@ export function createCampaignsRouter(): Router {
   );
 
   router.post(
+    "/api/campaigns/:id/videos/:vid/hook-variants",
+    asyncHandler(async (req: Request, res: Response) => {
+      const cid = String(req.params.id || "");
+      const vid = String(req.params.vid || "");
+      const body = parseWithSchema(hookVariantsSchema, req.body || {});
+      const created = await withProjectLock(`camp:${cid}`, () =>
+        createHookVariants(
+          {
+            campaignId: cid,
+            sourceVideoId: vid,
+            count: body.count,
+            variants: body.variants,
+          },
+          appState.folderUtama,
+          appState.folderOutput
+        )
+      );
+      kirimJson(res, 200, { ok: true, created });
+    })
+  );
+
+  router.post(
     "/api/campaigns/:id/videos/:vid/assets",
     asyncHandler(async (req: Request, res: Response) => {
       const cid = String(req.params.id || "");
@@ -726,6 +886,115 @@ export function createCampaignsRouter(): Router {
         200,
         getVideoNeighbors(cid, vid, appState.folderUtama, appState.folderOutput)
       );
+    })
+  );
+
+  router.post(
+    "/api/campaigns/:id/videos/:vid/export-package",
+    asyncHandler(async (req: Request, res: Response) => {
+      const cid = String(req.params.id || "");
+      const vid = String(req.params.vid || "");
+      const body = parseWithSchema(exportPackageSchema, req.body || {});
+      const pkg = await withProjectLock(`camp:${cid}`, () =>
+        exportVideoPaketSiapUpload({
+          campaignId: cid,
+          videoId: vid,
+          platformOverride: body.platform_target || null,
+          wsRoot: appState.folderUtama,
+          outputDir: appState.folderOutput,
+        })
+      );
+      kirimJson(res, 200, pkg);
+    })
+  );
+
+  router.get(
+    "/api/campaigns/:id/videos/:vid/export-package/cover",
+    asyncHandler((req: Request, res: Response) => {
+      const cid = String(req.params.id || "");
+      const vid = String(req.params.vid || "");
+      const platform = getQueryString(req.query.platform) || "universal";
+      const coverPath = getVideoPaketCoverPath(cid, vid, platform, appState.folderUtama);
+      if (!coverPath) {
+        kirimJson(res, 404, { error: "Cover thumbnail belum tersedia." });
+        return;
+      }
+      res.setHeader("Cache-Control", "no-store");
+      res.sendFile(coverPath);
+    })
+  );
+
+  router.get(
+    "/api/campaigns/:id/videos/:vid/export-package/download",
+    asyncHandler(async (req: Request, res: Response) => {
+      const cid = String(req.params.id || "");
+      const vid = String(req.params.vid || "");
+      const platform = getQueryString(req.query.platform) || "universal";
+      const entries = resolveVideoPaketZipEntries(
+        cid,
+        vid,
+        platform,
+        appState.folderUtama,
+        appState.folderOutput
+      );
+      if (!entries.length) {
+        kirimJson(res, 404, { error: "Paket upload belum tersedia. Buat paket terlebih dahulu." });
+        return;
+      }
+      const zipName = `${slugAman(vid, vid)}_${slugAman(platform, "universal")}_paket.zip`;
+      res.setHeader("Content-Type", "application/zip");
+      res.setHeader("Content-Disposition", `attachment; filename="${zipName}"`);
+      res.setHeader("Cache-Control", "no-store");
+      if (req.method === "HEAD") {
+        res.status(200).end();
+        return;
+      }
+      res.status(200);
+      await streamZipStoreArchive(entries, res);
+      res.end();
+    })
+  );
+
+  router.post(
+    "/api/campaigns/:id/videos/:vid/export-multi-platform",
+    asyncHandler(async (req: Request, res: Response) => {
+      const cid = String(req.params.id || "");
+      const vid = String(req.params.vid || "");
+      const body = parseWithSchema(multiPlatformExportSchema, req.body || {});
+      const result = await withProjectLock(`camp:${cid}`, () =>
+        exportVideoMultiPlatform({
+          campaignId: cid,
+          videoId: vid,
+          platforms: body.platforms,
+          wsRoot: appState.folderUtama,
+          outputDir: appState.folderOutput,
+        })
+      );
+      kirimJson(res, 200, result);
+    })
+  );
+
+  router.get(
+    "/api/campaigns/:id/videos/:vid/export-multi-platform/download",
+    asyncHandler(async (req: Request, res: Response) => {
+      const cid = String(req.params.id || "");
+      const vid = String(req.params.vid || "");
+      const entries = resolveMultiPlatformZipEntries(cid, vid, appState.folderUtama);
+      if (!entries.length) {
+        kirimJson(res, 404, { error: "Hasil ekspor multi-platform belum tersedia." });
+        return;
+      }
+      const zipName = `${slugAman(vid, vid)}_multi_platform.zip`;
+      res.setHeader("Content-Type", "application/zip");
+      res.setHeader("Content-Disposition", `attachment; filename="${zipName}"`);
+      res.setHeader("Cache-Control", "no-store");
+      if (req.method === "HEAD") {
+        res.status(200).end();
+        return;
+      }
+      res.status(200);
+      await streamZipStoreArchive(entries, res);
+      res.end();
     })
   );
 

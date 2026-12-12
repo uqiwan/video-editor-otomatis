@@ -160,6 +160,18 @@ const overlaySchema = z.object({
   hook_gaya_teks: z.any().optional(),
   strategi_hook: z.any().optional(),
   mode_bingkai: z.any().optional(),
+  gaya_edit: z.any().optional(),
+  profil_warna: z.any().optional(),
+  transisi_gaya: z.any().optional(),
+  efek_vignette: z.boolean().optional(),
+  vo_mastering: z.boolean().optional(),
+  promo_badge_text: z.string().nullable().optional(),
+  variasi_anti_duplikat: z.boolean().optional(),
+  seamless_loop: z.boolean().optional(),
+  subtitle_highlight_bukti: z.boolean().optional(),
+  efek_layout_bukti: z.any().optional(),
+  efek_spotlight_bukti: z.boolean().optional(),
+  auto_trim_edge_blur: z.boolean().optional(),
 });
 
 const proyekBodySchema = z.object({
@@ -786,6 +798,18 @@ export function createEditorMediaRouter(): Router {
           hookGayaTeks: body.hook_gaya_teks,
           strategiHook: body.strategi_hook,
           modeBingkai: body.mode_bingkai,
+          gayaEdit: body.gaya_edit,
+          profilWarna: body.profil_warna,
+          transisiGaya: body.transisi_gaya,
+          efekVignette: body.efek_vignette,
+          voMastering: body.vo_mastering,
+          promoBadgeText: body.promo_badge_text,
+          variasiAntiDuplikat: body.variasi_anti_duplikat,
+          seamlessLoop: body.seamless_loop,
+          subtitleHighlightBukti: body.subtitle_highlight_bukti,
+          efekLayoutBukti: body.efek_layout_bukti,
+          efekSpotlightBukti: body.efek_spotlight_bukti,
+          autoTrimEdgeBlur: body.auto_trim_edge_blur,
         });
         simpanRencana(rencana, rencanaPath);
         return validasiSinkronDanAlur(rencana);

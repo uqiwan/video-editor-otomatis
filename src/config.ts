@@ -7,6 +7,7 @@ import type {
   CtaGayaVisual,
   CtaSfxPreset,
   CtaWarnaTema,
+  CustomEditPreset,
   EditStylePreset,
   FontGaya,
   KonfigurasiData,
@@ -304,6 +305,11 @@ export function buatKonfigurasiDefault(overrides?: Record<string, any> | null): 
     promo_badge_text: "",
     variasi_anti_duplikat: false,
     anti_duplikat_seed: "",
+    auto_trim_edge_blur: true,
+    seamless_loop: false,
+    efek_layout_bukti: "normal",
+    efek_spotlight_bukti: false,
+    custom_preset_id: "",
   };
 
   if (overrides) {
@@ -603,4 +609,94 @@ export function terapkanPresetGayaEdit(
   cfg.sfx_aktif = p.sfx_aktif;
   cfg.vo_mastering = p.vo_mastering;
 }
+
+export function terapkanCustomPresetGayaEdit(
+  cfg: KonfigurasiData,
+  customPreset?: CustomEditPreset | null
+): void {
+  if (!customPreset || !customPreset.settings) return;
+  const s = customPreset.settings;
+  cfg.custom_preset_id = customPreset.id;
+  cfg.gaya_edit = "custom";
+  if (s.ritme_editing) {
+    cfg.ritme_editing = s.ritme_editing;
+    terapkanPresetRitme(cfg, s.ritme_editing);
+  }
+  if (typeof s.pacing_speed_lift === "number") cfg.pacing_speed_lift = s.pacing_speed_lift;
+  if (s.profil_warna) cfg.profil_warna = s.profil_warna;
+  if (s.transisi_gaya) cfg.transisi_gaya = s.transisi_gaya;
+  if (typeof s.efek_vignette === "boolean") cfg.efek_vignette = s.efek_vignette;
+  if (s.efek_layout_bukti) cfg.efek_layout_bukti = s.efek_layout_bukti;
+  if (typeof s.efek_spotlight_bukti === "boolean") cfg.efek_spotlight_bukti = s.efek_spotlight_bukti;
+  if (typeof s.seamless_loop === "boolean") cfg.seamless_loop = s.seamless_loop;
+  if (typeof s.auto_trim_edge_blur === "boolean") cfg.auto_trim_edge_blur = s.auto_trim_edge_blur;
+  if (typeof s.subtitle_highlight_bukti === "boolean") cfg.subtitle_highlight_bukti = s.subtitle_highlight_bukti;
+  if (s.hook_gaya_teks) cfg.hook_gaya_teks = s.hook_gaya_teks;
+  if (s.hook_animasi_mode) cfg.hook_animasi_mode = s.hook_animasi_mode;
+  if (s.hook_warna_tekanan) cfg.hook_warna_tekanan = s.hook_warna_tekanan;
+  if (s.subtitle_ukuran) cfg.subtitle_ukuran_font = ukuranFontDariPreset(s.subtitle_ukuran);
+  if (s.subtitle_posisi) cfg.subtitle_posisi = s.subtitle_posisi;
+  if (s.font_gaya) cfg.font_gaya = s.font_gaya;
+  if (s.cta_gaya_visual) cfg.cta_gaya_visual = s.cta_gaya_visual;
+  if (s.cta_warna_tema) cfg.cta_warna_tema = s.cta_warna_tema;
+  if (s.cta_animasi) cfg.cta_animasi = s.cta_animasi;
+  if (s.cta_sfx_preset) cfg.cta_sfx_preset = s.cta_sfx_preset;
+  if (typeof s.progress_bar_aktif === "boolean") cfg.retention_progress_bar = s.progress_bar_aktif;
+  if (typeof s.proof_callout_aktif === "boolean") cfg.retention_proof_callout = s.proof_callout_aktif;
+  if (typeof s.bgm_aktif === "boolean") cfg.bgm_aktif = s.bgm_aktif;
+  if (typeof s.bgm_volume === "number") cfg.bgm_volume = s.bgm_volume;
+  if (typeof s.sfx_aktif === "boolean") cfg.sfx_aktif = s.sfx_aktif;
+  if (typeof s.vo_mastering === "boolean") cfg.vo_mastering = s.vo_mastering;
+}
+
+export function rekomendasikanPresetGayaEdit(input: {
+  preset?: string | null;
+  voDurasi?: number | null;
+  namaProduk?: string | null;
+}): {
+  preset_id: Exclude<EditStylePreset, "custom">;
+  nama: string;
+  alasan: string;
+} {
+  const kat = String(input.preset || "umum").trim().toLowerCase();
+  const dur = typeof input.voDurasi === "number" && Number.isFinite(input.voDurasi) ? input.voDurasi : null;
+  const produkLower = String(input.namaProduk || "").toLowerCase();
+
+  let chosen: Exclude<EditStylePreset, "custom"> = "review_jujur";
+  let alasan = "Cocok untuk review jujur dengan ritme seimbang dan CTA jelas.";
+
+  if (dur !== null && dur > 0 && dur <= 16) {
+    chosen = "flash_promo";
+    alasan = `VO singkat (${dur.toFixed(1)}s) paling efektif memakai potongan cepat, hook kontras tinggi, dan CTA flash.`;
+  } else if (kat === "skincare" || /serum|cream|toner|lip|parfum|hijab|gamis|dress|estetik/.test(produkLower)) {
+    if (kat === "skincare" && dur !== null && dur >= 28) {
+      chosen = "problem_solusi";
+      alasan = "Skincare dengan durasi penjelas panjang optimal memakai alur Problem → Solusi agar bukti terlihat meyakinkan.";
+    } else {
+      chosen = "estetik_premium";
+      alasan = "Kategori kecantikan/estetik menonjol dengan warna clean bright dan dissolve lembut.";
+    }
+  } else if (kat === "elektronik" || kat === "rumah_tangga") {
+    chosen = "problem_solusi";
+    alasan = "Produk fungsional/gadget paling kuat memakai Problem → Solusi untuk menonjolkan fitur & bukti pemakaian.";
+  } else if (kat === "fashion") {
+    if (dur !== null && dur <= 22) {
+      chosen = "flash_promo";
+      alasan = "Fashion berdurasi ringkas cocok dengan ritme cepat dan warna vivid agar detail bahan langsung mencuri perhatian.";
+    } else {
+      chosen = "review_jujur";
+      alasan = "Fashion dengan review bahan & fitting paling nyaman ditonton dengan tone hangat dan dual-card CTA.";
+    }
+  } else if (dur !== null && dur >= 32) {
+    chosen = "ugc_natural";
+    alasan = `VO panjang (${dur.toFixed(1)}s) terasa paling organik dan tidak melelahkan dengan gaya UGC Natural.`;
+  }
+
+  return {
+    preset_id: chosen,
+    nama: PRESET_GAYA_EDIT[chosen].nama,
+    alasan,
+  };
+}
+
 

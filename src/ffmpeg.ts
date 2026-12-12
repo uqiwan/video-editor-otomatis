@@ -10,6 +10,8 @@ import {
   FOLDER_UTAMA,
 } from "./config.js";
 import type {
+  BgmMood,
+  EditStylePreset,
   FfmpegCapabilities,
   InfoVideo,
   KonfigurasiData,
@@ -175,7 +177,22 @@ export async function deteksiInfoVideo(videoPath: string): Promise<InfoVideo> {
     ]);
     data = JSON.parse(stdout || "{}");
   } catch {
-    data = {};
+    try {
+      const { stdout } = await jalankanPerintah("ffprobe", [
+        "-v",
+        "error",
+        "-select_streams",
+        "v:0",
+        "-show_entries",
+        "stream=width,height,color_transfer,color_primaries,color_space,color_range,pix_fmt,bits_per_raw_sample:stream_tags=rotate",
+        "-of",
+        "json",
+        videoPath,
+      ]);
+      data = JSON.parse(stdout || "{}");
+    } catch {
+      data = {};
+    }
   }
 
   const streams = data.streams || [];
@@ -184,13 +201,23 @@ export async function deteksiInfoVideo(videoPath: string): Promise<InfoVideo> {
   let h = Number(st.height || 1920);
   const sideList: any[] = st.side_data_list || [];
   const sideTypes = sideList.map((sd) => String(sd.side_data_type || "").toLowerCase());
+  let rotated90 = false;
   for (const sd of sideList) {
     if (sd.rotation != null) {
       const rot = Number(sd.rotation);
       if (Number.isFinite(rot) && Math.abs(rot) % 180 === 90) {
-        [w, h] = [h, w];
+        rotated90 = true;
       }
     }
+  }
+  if (!rotated90 && st.tags?.rotate != null) {
+    const rot = Number(st.tags.rotate);
+    if (Number.isFinite(rot) && Math.abs(rot) % 180 === 90) {
+      rotated90 = true;
+    }
+  }
+  if (rotated90) {
+    [w, h] = [h, w];
   }
 
   const trc = String(st.color_transfer || "").trim().toLowerCase();
@@ -736,10 +763,72 @@ export async function siapkanSfxOverlay(
   return { sfxKetik, sfxTing, sfxHookPop, sfxCtaWhoosh, sfxCtaClick, sfxCtaSparkle };
 }
 
+export function moodBgmUntukGayaEdit(gaya?: EditStylePreset | string | null): BgmMood {
+  const k = String(gaya || "").toLowerCase();
+  if (k === "flash_promo" || k === "problem_solusi") return "enerjik";
+  if (k === "estetik_premium") return "estetik";
+  return "santai";
+}
+
+export function klasifikasiMoodBgm(
+  filename: string,
+  customMoods?: Record<string, BgmMood> | null
+): { mood: BgmMood; manual: boolean } {
+  const base = path.basename(filename);
+  if (customMoods && typeof customMoods === "object") {
+    const direct = customMoods[base] ?? customMoods[filename];
+    if (direct === "enerjik" || direct === "santai" || direct === "estetik") {
+      return { mood: direct, manual: true };
+    }
+    const lowerMap = Object.entries(customMoods).find(
+      ([k]) => k.toLowerCase() === base.toLowerCase()
+    );
+    if (
+      lowerMap &&
+      (lowerMap[1] === "enerjik" || lowerMap[1] === "santai" || lowerMap[1] === "estetik")
+    ) {
+      return { mood: lowerMap[1], manual: true };
+    }
+  }
+  const low = base.toLowerCase();
+  if (/(promo|flash|upbeat|energi|enerjik|hype|beat|fast|punch|viral|power|rock|dance|electro|trap)/.test(low)) {
+    return { mood: "enerjik", manual: false };
+  }
+  if (/(estetik|aesthetic|lofi|lo-fi|ambient|chill|luxury|soft|minimal|piano|cinema|cinematic|dream|warm)/.test(low)) {
+    return { mood: "estetik", manual: false };
+  }
+  return { mood: "santai", manual: false };
+}
+
+function bacaCustomBgmMoodsProyek(folderProyek: string): Record<string, BgmMood> | undefined {
+  const candPaths = [
+    path.join(path.resolve(folderProyek, "..", ".."), "_project.json"),
+    path.join(path.resolve(folderProyek), "_project.json"),
+  ];
+  for (const p of candPaths) {
+    try {
+      if (fs.existsSync(p) && fs.statSync(p).isFile()) {
+        const parsed = JSON.parse(fs.readFileSync(p, "utf8"));
+        if (parsed?.bgm_moods && typeof parsed.bgm_moods === "object") {
+          return parsed.bgm_moods as Record<string, BgmMood>;
+        }
+      }
+    } catch {
+      // ignore invalid project json
+    }
+  }
+  return undefined;
+}
+
 export function cariBgm(
   folderProyek: string,
   cfg: KonfigurasiData,
-  bgmPilihan?: string | null
+  bgmPilihan?: string | null,
+  options?: {
+    customMoods?: Record<string, BgmMood> | null;
+    preferredMood?: BgmMood | null;
+    seed?: string | null;
+  }
 ): string | null {
   if (!cfg.bgm_aktif) return null;
   if (bgmPilihan) {
@@ -753,17 +842,29 @@ export function cariBgm(
     return null;
   }
 
-  for (const loc of [path.join(folderProyek, "bgm"), cfg.bgm_folder]) {
-    if (!loc || !fs.existsSync(loc)) continue;
-    for (const nama of fs.readdirSync(loc).sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()))) {
-      if (nama.startsWith(".")) continue;
-      const p = path.join(loc, nama);
-      if (fs.statSync(p).isFile() && EKSTENSI_AUDIO.has(path.extname(nama).toLowerCase())) {
-        return path.resolve(p);
-      }
-    }
+  const allBgm = daftarSemuaBgm(folderProyek, cfg);
+  if (!allBgm.length) return null;
+
+  const customMoods = options?.customMoods ?? bacaCustomBgmMoodsProyek(folderProyek);
+  const targetMood: BgmMood | null =
+    options?.preferredMood ??
+    (cfg.gaya_edit && cfg.gaya_edit !== "custom" ? moodBgmUntukGayaEdit(cfg.gaya_edit) : null);
+
+  let pool = allBgm;
+  if (targetMood) {
+    const matched = allBgm.filter(
+      (p) => klasifikasiMoodBgm(path.basename(p), customMoods).mood === targetMood
+    );
+    if (matched.length) pool = matched;
   }
-  return null;
+
+  if (cfg.variasi_anti_duplikat && pool.length > 1) {
+    const seedKey = String(options?.seed || cfg.anti_duplikat_seed || path.basename(folderProyek));
+    const digest = crypto.createHash("sha256").update(seedKey).digest();
+    const idx = digest.readUInt32BE(0) % pool.length;
+    return pool[idx];
+  }
+  return pool[0];
 }
 
 export function daftarSemuaBgm(folderProyek: string, cfg: KonfigurasiData): string[] {
@@ -1069,9 +1170,10 @@ export async function analisisSinyalUnitVideo(params: {
     try {
       const st = fs.statSync(videoPath);
       const unitSig = unitsVideo.map((u) => `${u.a.toFixed(2)}-${u.b.toFixed(2)}`).join(",");
+      const trimFlag = cfg.auto_trim_edge_blur !== false ? 1 : 0;
       const key = crypto
         .createHash("sha256")
-        .update(`${path.resolve(videoPath)}:${st.size}:${st.mtimeMs}:${unitSig}:v4`)
+        .update(`${path.resolve(videoPath)}:${st.size}:${st.mtimeMs}:${unitSig}:v5:trim=${trimFlag}`)
         .digest("hex")
         .slice(0, 20);
       fs.mkdirSync(folderCache, { recursive: true });
@@ -1090,8 +1192,8 @@ export async function analisisSinyalUnitVideo(params: {
   const frameMetrics = await ekstrakFrameMetricsVideo(videoPath, cfg, folderCache);
 
   const hasil: VisualUnitAnalysis[] = unitsVideo.map((u) => {
-    const inUnit = frameMetrics.filter((m) => m.t >= u.a - 0.15 && m.t <= u.b + 0.15);
-    if (!inUnit.length) {
+    const inUnitRaw = frameMetrics.filter((m) => m.t >= u.a - 0.15 && m.t <= u.b + 0.15);
+    if (!inUnitRaw.length) {
       return {
         ...u,
         gerak: 0.55,
@@ -1110,6 +1212,55 @@ export async function analisisSinyalUnitVideo(params: {
       };
     }
 
+    let uA = Number(u.a);
+    let uB = Number(u.b);
+    const isEdgeBad = (m: { shake: number; sharpness: number; luma: number }): boolean =>
+      m.shake > 0.35 || m.sharpness < 0.14 || m.luma < 0.08;
+
+    if (cfg.auto_trim_edge_blur !== false && inUnitRaw.length >= 4 && uB - uA >= 1.2) {
+      const sorted = [...inUnitRaw].sort((x, y) => x.t - y.t);
+      const minDur = 0.85;
+      const maxEdgeTrim = 0.8;
+      let trimStart = uA;
+      let trimEnd = uB;
+
+      // Trim consecutive shaky/blurry/dark frames at start edge
+      for (let idx = 0; idx < sorted.length; idx++) {
+        const m = sorted[idx];
+        if (m.t < uA - 0.05) continue;
+        if (m.t - uA > maxEdgeTrim) break;
+        if (!isEdgeBad(m)) break;
+        const candidateStart = Math.min(uA + maxEdgeTrim, sorted[idx + 1]?.t ?? m.t + 0.25);
+        if (trimEnd - candidateStart >= minDur) {
+          trimStart = Math.max(trimStart, candidateStart);
+        } else {
+          break;
+        }
+      }
+
+      // Trim consecutive shaky/blurry/dark frames at end edge
+      for (let idx = sorted.length - 1; idx >= 0; idx--) {
+        const m = sorted[idx];
+        if (m.t > uB + 0.05) continue;
+        if (uB - m.t > maxEdgeTrim) break;
+        if (!isEdgeBad(m)) break;
+        const candidateEnd = Math.max(uB - maxEdgeTrim, sorted[idx - 1]?.t ?? m.t - 0.25);
+        if (candidateEnd - trimStart >= minDur) {
+          trimEnd = Math.min(trimEnd, candidateEnd);
+        } else {
+          break;
+        }
+      }
+
+      if (trimEnd - trimStart >= minDur) {
+        uA = Number(trimStart.toFixed(3));
+        uB = Number(trimEnd.toFixed(3));
+      }
+    }
+
+    const inUnitFiltered = frameMetrics.filter((m) => m.t >= uA - 0.12 && m.t <= uB + 0.12);
+    const inUnit = inUnitFiltered.length ? inUnitFiltered : inUnitRaw;
+
     const avgMotion = inUnit.reduce((a, m) => a + m.motion, 0) / inUnit.length;
     const avgLuma = inUnit.reduce((a, m) => a + m.luma, 0) / inUnit.length;
     const avgSharp = inUnit.reduce((a, m) => a + m.sharpness, 0) / inUnit.length;
@@ -1120,15 +1271,15 @@ export async function analisisSinyalUnitVideo(params: {
     const avgFy = inUnit.reduce((a, m) => a + m.fy, 0) / inUnit.length;
 
     // 1. Best dynamic & crisp action window (for Hook / Masalah / Demo)
-    let bestMotionOffset = u.a;
+    let bestMotionOffset = uA;
     let bestMotionScore = -1;
     let bestWinMotion = avgMotion;
     // 2. Best crisp & steady product-focus window (for Bukti / Solusi / Keinginan / CTA)
-    let bestSharpOffset = u.a;
+    let bestSharpOffset = uA;
     let bestSharpScore = -1;
 
-    const maxOffset = Math.max(u.a, u.b - 1.0);
-    for (let tCand = u.a; tCand <= maxOffset + 0.01; tCand += 0.25) {
+    const maxOffset = Math.max(uA, uB - 1.0);
+    for (let tCand = uA; tCand <= maxOffset + 0.01; tCand += 0.25) {
       const winFrames = inUnit.filter((m) => m.t >= tCand && m.t <= tCand + 0.65);
       if (!winFrames.length) continue;
       const wMot = winFrames.reduce((a, m) => a + m.motion, 0) / winFrames.length;
@@ -1139,14 +1290,14 @@ export async function analisisSinyalUnitVideo(params: {
       const motScore = wMot * 0.62 + wShp * 0.38 - wShk * 0.55;
       if (motScore > bestMotionScore) {
         bestMotionScore = motScore;
-        bestMotionOffset = Math.max(u.a, tCand - 0.1);
+        bestMotionOffset = Math.max(uA, tCand - 0.1);
         bestWinMotion = wMot;
       }
 
       const shpScore = wCtr * 0.55 + wShp * 0.35 - wShk * 0.65 - Math.max(0, wMot - 0.72) * 0.25;
       if (shpScore > bestSharpScore) {
         bestSharpScore = shpScore;
-        bestSharpOffset = Math.max(u.a, tCand - 0.05);
+        bestSharpOffset = Math.max(uA, tCand - 0.05);
       }
     }
 
@@ -1198,6 +1349,9 @@ export async function analisisSinyalUnitVideo(params: {
 
     return {
       ...u,
+      a: uA,
+      b: uB,
+      durasi: Number(Math.max(0.2, uB - uA).toFixed(3)),
       gerak,
       gerak_awal: gerakAwal,
       peak_motion_offset: Number(bestMotionOffset.toFixed(3)),

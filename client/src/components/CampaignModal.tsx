@@ -1,8 +1,16 @@
 import React, { useEffect, useState } from "react";
-import { BookmarkPlus, ChevronDown, ChevronRight } from "lucide-react";
+import { BookmarkPlus, ChevronDown, ChevronRight, Sparkles, Wand2, X } from "lucide-react";
 import { api } from "../api";
+import {
+  COLOR_LOOK_OPTIONS,
+  EDIT_STYLE_PRESETS,
+  EFEK_LAYOUT_BUKTI_OPTIONS,
+  recommendEditStylePreset,
+  TRANSISI_GAYA_OPTIONS,
+} from "../presets";
 import type {
   CampaignSummary,
+  ColorLookPreset,
   CtaAnimasi,
   CtaGaya,
   CtaIkon,
@@ -10,6 +18,9 @@ import type {
   CtaPosisi,
   CtaSfxPreset,
   CtaWarnaTema,
+  CustomEditPreset,
+  EditStylePreset,
+  EfekLayoutBukti,
   FontGaya,
   HookAnimasi,
   HookGaya,
@@ -20,6 +31,7 @@ import type {
   RitmeEditing,
   SubtitlePosisi,
   SubtitleUkuranPreset,
+  TransisiGaya,
   WatermarkPosisi,
 } from "../types";
 import { Modal, ToggleSwitch } from "./UiPrimitives";
@@ -57,22 +69,29 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
   const [namaProduk, setNamaProduk] = useState("");
   const [preset, setPreset] = useState("umum");
   const [platformTarget, setPlatformTarget] = useState<PlatformTarget>("universal");
+  const [gayaEdit, setGayaEdit] = useState<EditStylePreset>("problem_solusi");
   const [modeBingkai, setModeBingkai] = useState<ModeBingkai>("crop");
   const [hookText, setHookText] = useState("");
   const [ctaText, setCtaText] = useState("Cek produknya di tautan sekarang!");
+  const [promoBadgeText, setPromoBadgeText] = useState("");
 
   // Progressive disclosure advanced fields
   const [showAdvanced, setShowAdvanced] = useState(false);
-  const [hookWarna, setHookWarna] = useState<HookWarna>("kuning");
+  const [profilWarna, setProfilWarna] = useState<ColorLookPreset>("natural_crisp");
+  const [transisiGaya, setTransisiGaya] = useState<TransisiGaya>("key_flash");
+  const [efekVignette, setEfekVignette] = useState(true);
+  const [voMastering, setVoMastering] = useState(true);
+  const [varAntiDup, setVarAntiDup] = useState(false);
+  const [hookWarna, setHookWarna] = useState<HookWarna>("merah");
   const [hookGaya, setHookGaya] = useState<HookGaya>("box_kontras");
-  const [hookAnimasi, setHookAnimasi] = useState<HookAnimasi>("instant_pop");
+  const [hookAnimasi, setHookAnimasi] = useState<HookAnimasi>("ketik_cepat");
   const [varHook, setVarHook] = useState(true);
   const [ctaJenis, setCtaJenis] = useState<CtaJenis>("produk");
-  const [ctaGaya, setCtaGaya] = useState<CtaGaya>("floating_pill");
+  const [ctaGaya, setCtaGaya] = useState<CtaGaya>("center_spotlight");
   const [ctaPosisi, setCtaPosisi] = useState<CtaPosisi>("auto");
-  const [ctaWarna, setCtaWarna] = useState<CtaWarnaTema>("neutral_contrast");
+  const [ctaWarna, setCtaWarna] = useState<CtaWarnaTema>("emerald_trust");
   const [ctaIkon, setCtaIkon] = useState<CtaIkon>("auto");
-  const [ctaAnimasi, setCtaAnimasi] = useState<CtaAnimasi>("shimmer_pop");
+  const [ctaAnimasi, setCtaAnimasi] = useState<CtaAnimasi>("slide_arrow");
   const [ctaSfxPreset, setCtaSfxPreset] = useState<CtaSfxPreset>("whoosh_click");
   const [ctaAlasan, setCtaAlasan] = useState("");
   const [varCta, setVarCta] = useState(true);
@@ -95,11 +114,55 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
   const [apMinDetail, setApMinDetail] = useState(0);
   const [apMinDemo, setApMinDemo] = useState(0);
   const [apRasio, setApRasio] = useState(1.2);
+  const [autoTrimEdgeBlur, setAutoTrimEdgeBlur] = useState(true);
+  const [subHighlightBukti, setSubHighlightBukti] = useState(true);
+  const [seamlessLoop, setSeamlessLoop] = useState(false);
+  const [efekLayoutBukti, setEfekLayoutBukti] = useState<EfekLayoutBukti>("normal");
+  const [efekSpotlightBukti, setEfekSpotlightBukti] = useState(false);
+  const [customPresetId, setCustomPresetId] = useState("");
+  const [customPresets, setCustomPresets] = useState<CustomEditPreset[]>([]);
+  const [customPresetName, setCustomPresetName] = useState("");
+  const [recommendReason, setRecommendReason] = useState("");
 
   const [tplName, setTplName] = useState("");
   const [saving, setSaving] = useState(false);
 
+  const applyEditStylePreset = (presetId: EditStylePreset) => {
+    setGayaEdit(presetId);
+    setCustomPresetId("");
+    if (presetId === "custom") return;
+    const p = EDIT_STYLE_PRESETS.find((x) => x.id === presetId);
+    if (!p) return;
+    setRitme(p.ritme_editing);
+    setSpeedLift(p.pacing_speed_lift);
+    setProfilWarna(p.profil_warna);
+    setTransisiGaya(p.transisi_gaya);
+    setEfekVignette(p.efek_vignette);
+    setHookGaya(p.hook_gaya_teks);
+    setHookAnimasi(p.hook_animasi_mode);
+    setHookWarna(p.hook_warna_tekanan);
+    setSubUkuran(p.subtitle_ukuran);
+    setFontGaya(p.font_gaya);
+    setCtaGaya(p.cta_gaya_visual);
+    setCtaWarna(p.cta_warna_tema);
+    setCtaAnimasi(p.cta_animasi);
+    setCtaSfxPreset(p.cta_sfx_preset);
+    setProgressBar(p.progress_bar_aktif);
+    setProofCallout(p.proof_callout_aktif);
+    setBgmAktif(p.bgm_aktif);
+    setBgmVolume(p.bgm_volume);
+    setSfxAktif(p.sfx_aktif);
+    setVoMastering(p.vo_mastering);
+  };
+
   const applySettings = (s: Partial<CampaignSummary>) => {
+    if (s.gaya_edit) setGayaEdit(s.gaya_edit);
+    if (s.profil_warna) setProfilWarna(s.profil_warna);
+    if (s.transisi_gaya) setTransisiGaya(s.transisi_gaya);
+    if (s.efek_vignette !== undefined) setEfekVignette(s.efek_vignette);
+    if (s.vo_mastering !== undefined) setVoMastering(s.vo_mastering);
+    if (s.promo_badge_text !== undefined) setPromoBadgeText(s.promo_badge_text || "");
+    if (s.variasi_anti_duplikat !== undefined) setVarAntiDup(s.variasi_anti_duplikat);
     if (s.preset) setPreset(s.preset);
     if (s.platform_target) setPlatformTarget(s.platform_target);
     if (s.mode_bingkai) setModeBingkai(s.mode_bingkai);
@@ -139,15 +202,38 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
     if (s.autopair_min_detail !== undefined) setApMinDetail(Number(s.autopair_min_detail));
     if (s.autopair_min_demo !== undefined) setApMinDemo(Number(s.autopair_min_demo));
     if (s.autopair_rasio_durasi !== undefined) setApRasio(Number(s.autopair_rasio_durasi));
+    if (s.auto_trim_edge_blur !== undefined) setAutoTrimEdgeBlur(Boolean(s.auto_trim_edge_blur));
+    if (s.subtitle_highlight_bukti !== undefined) {
+      setSubHighlightBukti(Boolean(s.subtitle_highlight_bukti));
+    }
+    if (s.seamless_loop !== undefined) setSeamlessLoop(Boolean(s.seamless_loop));
+    if (s.efek_layout_bukti) setEfekLayoutBukti(s.efek_layout_bukti);
+    if (s.efek_spotlight_bukti !== undefined) {
+      setEfekSpotlightBukti(Boolean(s.efek_spotlight_bukti));
+    }
+    if (s.custom_preset_id !== undefined) setCustomPresetId(s.custom_preset_id || "");
   };
 
   useEffect(() => {
     if (!open) return;
     setShowAdvanced(false);
     setTplName("");
+    setCustomPresetName("");
+    setRecommendReason("");
+    api
+      .listCustomPresets()
+      .then((res) => setCustomPresets(res.presets || []))
+      .catch(() => {});
     if (editing) {
       setTitle(editing.title || "");
       setNamaProduk(editing.nama_produk || "");
+      setGayaEdit(editing.gaya_edit || "custom");
+      setAutoTrimEdgeBlur(editing.auto_trim_edge_blur !== false);
+      setSubHighlightBukti(editing.subtitle_highlight_bukti !== false);
+      setSeamlessLoop(Boolean(editing.seamless_loop));
+      setEfekLayoutBukti(editing.efek_layout_bukti || "normal");
+      setEfekSpotlightBukti(Boolean(editing.efek_spotlight_bukti));
+      setCustomPresetId(editing.custom_preset_id || "");
       applySettings(editing);
     } else {
       setTitle("");
@@ -156,47 +242,128 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
       setPlatformTarget("universal");
       setModeBingkai("crop");
       setHookText("");
-      setHookWarna("kuning");
-      setHookGaya("box_kontras");
-      setHookAnimasi("instant_pop");
-      setVarHook(true);
       setCtaText("Cek produknya di tautan sekarang!");
+      setPromoBadgeText("");
+      setVarAntiDup(false);
+      setAutoTrimEdgeBlur(true);
+      setSubHighlightBukti(true);
+      setSeamlessLoop(false);
+      setEfekLayoutBukti("normal");
+      setEfekSpotlightBukti(false);
+      setCustomPresetId("");
+      setVarHook(true);
       setCtaJenis("produk");
-      setCtaGaya("floating_pill");
       setCtaPosisi("auto");
-      setCtaWarna("neutral_contrast");
       setCtaIkon("auto");
-      setCtaAnimasi("shimmer_pop");
-      setCtaSfxPreset("whoosh_click");
       setCtaAlasan("");
       setVarCta(true);
-      setRitme("standar");
-      setSpeedLift(1.05);
-      setBgmAktif(true);
-      setBgmVolume(0.22);
-      setSfxAktif(true);
       setTrimVo(true);
       setBisukanFootage(true);
       setSubAktif(true);
-      setSubUkuran("sedang");
       setSubPosisi("standar");
-      setFontGaya("tebal_modern");
-      setProgressBar(true);
-      setProofCallout(true);
       setWatermarkText("");
       setWatermarkPosisi("kanan_atas");
       setApWajib(false);
       setApMinDetail(0);
       setApMinDemo(0);
       setApRasio(1.2);
+      applyEditStylePreset("problem_solusi");
     }
   }, [open, editing]);
+
+  const applyCustomPresetItem = (cp: CustomEditPreset) => {
+    setGayaEdit("custom");
+    setCustomPresetId(cp.id);
+    applySettings(cp.settings as Partial<CampaignSummary>);
+    notify(`Preset '${cp.name}' diterapkan.`, "info");
+  };
+
+  const handleRecommendPreset = () => {
+    const rec = recommendEditStylePreset({
+      preset,
+      namaProduk: namaProduk.trim() || title.trim(),
+    });
+    applyEditStylePreset(rec.preset_id);
+    setRecommendReason(`${rec.nama}: ${rec.alasan}`);
+    notify(`Rekomendasi: ${rec.nama}`, "info");
+  };
+
+  const handleSaveCustomPreset = async () => {
+    if (!customPresetName.trim()) {
+      notify("Masukkan nama preset gaya terlebih dahulu.", "error");
+      return;
+    }
+    try {
+      const saved = await api.saveCustomPreset({
+        name: customPresetName.trim(),
+        settings: {
+          ritme_editing: ritme,
+          pacing_speed_lift: speedLift,
+          profil_warna: profilWarna,
+          transisi_gaya: transisiGaya,
+          efek_vignette: efekVignette,
+          efek_layout_bukti: efekLayoutBukti,
+          efek_spotlight_bukti: efekSpotlightBukti,
+          seamless_loop: seamlessLoop,
+          auto_trim_edge_blur: autoTrimEdgeBlur,
+          subtitle_highlight_bukti: subHighlightBukti,
+          hook_gaya_teks: hookGaya,
+          hook_animasi_mode: hookAnimasi,
+          hook_warna_tekanan: hookWarna,
+          subtitle_ukuran: subUkuran,
+          subtitle_posisi: subPosisi,
+          font_gaya: fontGaya,
+          cta_gaya_visual: ctaGaya,
+          cta_warna_tema: ctaWarna,
+          cta_animasi: ctaAnimasi,
+          cta_sfx_preset: ctaSfxPreset,
+          progress_bar_aktif: progressBar,
+          proof_callout_aktif: proofCallout,
+          bgm_aktif: bgmAktif,
+          bgm_volume: bgmVolume,
+          sfx_aktif: sfxAktif,
+          vo_mastering: voMastering,
+        },
+      });
+      setCustomPresets((prev) => [saved, ...prev.filter((p) => p.id !== saved.id)]);
+      setCustomPresetId(saved.id);
+      setGayaEdit("custom");
+      setCustomPresetName("");
+      notify(`Preset '${saved.name}' disimpan ke Preset Saya.`, "success");
+    } catch (err: any) {
+      notify(err.message, "error");
+    }
+  };
+
+  const handleDeleteCustomPreset = async (id: string) => {
+    try {
+      await api.deleteCustomPreset(id);
+      setCustomPresets((prev) => prev.filter((p) => p.id !== id));
+      if (customPresetId === id) setCustomPresetId("");
+      notify("Preset kustom dihapus.", "info");
+    } catch (err: any) {
+      notify(err.message, "error");
+    }
+  };
 
   const collectPayload = () => ({
     title: title.trim(),
     nama_produk: namaProduk.trim() || title.trim(),
     preset,
     platform_target: platformTarget,
+    gaya_edit: gayaEdit,
+    custom_preset_id: customPresetId,
+    profil_warna: profilWarna,
+    transisi_gaya: transisiGaya,
+    efek_vignette: efekVignette,
+    efek_layout_bukti: efekLayoutBukti,
+    efek_spotlight_bukti: efekSpotlightBukti,
+    seamless_loop: seamlessLoop,
+    auto_trim_edge_blur: autoTrimEdgeBlur,
+    subtitle_highlight_bukti: subHighlightBukti,
+    vo_mastering: voMastering,
+    promo_badge_text: promoBadgeText.trim(),
+    variasi_anti_duplikat: varAntiDup,
     mode_bingkai: modeBingkai,
     hook_text_default: hookText.trim(),
     hook_warna_tekanan: hookWarna,
@@ -274,12 +441,14 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
     }
   };
 
+  const activePresetDef = EDIT_STYLE_PRESETS.find((p) => p.id === gayaEdit);
+
   return (
     <Modal
       open={open}
       onClose={onClose}
       title={editing ? `Edit Project: ${editing.title}` : "Buat Project Baru"}
-      subtitle="Isi informasi inti project terlebih dahulu. Pengaturan gaya & ritme detail dapat dibuka jika diperlukan."
+      subtitle="Pilih Preset Gaya Edit 1-klik, platform target, dan teks Hook/CTA. Parameter teknis tersedia di Pengaturan Lanjutan."
       maxWidthClass="max-w-2xl"
       footer={
         <>
@@ -328,7 +497,7 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
           </div>
         )}
 
-        {/* Core Fields */}
+        {/* 1. Core Info */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div className="space-y-1">
             <label className="text-[12px] font-semibold text-slate-700 dark:text-slate-300">
@@ -374,40 +543,131 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
             </select>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="space-y-1">
-              <label className="text-[12px] font-semibold text-slate-700 dark:text-slate-300">
-                Platform Target
-              </label>
-              <select
-                value={platformTarget}
-                onChange={(e) => setPlatformTarget(e.target.value as PlatformTarget)}
-                className="w-full h-9 px-2.5 rounded-lg border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[12.5px]"
-              >
-                <option value="universal">Universal (Mirroring Multi-Platform)</option>
-                <option value="tiktok">TikTok</option>
-                <option value="shopee">Shopee Video</option>
-                <option value="reels">IG Reels</option>
-                <option value="shorts">YT Shorts</option>
-              </select>
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-[12px] font-semibold text-slate-700 dark:text-slate-300">
-                Mode Bingkai
-              </label>
-              <select
-                value={modeBingkai}
-                onChange={(e) => setModeBingkai(e.target.value as ModeBingkai)}
-                className="w-full h-9 px-2.5 rounded-lg border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[12.5px]"
-              >
-                <option value="crop">Penuh (Crop 9:16)</option>
-                <option value="blur">Latar Blur</option>
-              </select>
-            </div>
+          <div className="space-y-1">
+            <label className="text-[12px] font-semibold text-slate-700 dark:text-slate-300">
+              Platform Target
+            </label>
+            <select
+              value={platformTarget}
+              onChange={(e) => setPlatformTarget(e.target.value as PlatformTarget)}
+              className="w-full h-9 px-2.5 rounded-lg border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[12.5px]"
+            >
+              <option value="universal">Universal (Mirroring Multi-Platform)</option>
+              <option value="tiktok">TikTok</option>
+              <option value="shopee">Shopee Video</option>
+              <option value="reels">IG Reels</option>
+              <option value="shorts">YT Shorts</option>
+            </select>
           </div>
         </div>
 
+        {/* 2. 1-Click Edit Style Presets */}
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="text-[12px] font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
+              Preset Gaya Edit (1-Klik)
+            </label>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleRecommendPreset}
+                className="h-6 px-2 rounded border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 text-[11px] font-medium text-indigo-700 dark:text-indigo-200 inline-flex items-center gap-1 cursor-pointer transition-colors"
+              >
+                <Wand2 className="w-3 h-3" />
+                Rekomendasi Preset
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setGayaEdit("custom");
+                  setCustomPresetId("");
+                }}
+                className={`h-6 px-2 rounded border text-[11px] font-medium cursor-pointer transition-colors ${
+                  gayaEdit === "custom" && !customPresetId
+                    ? "border-indigo-500 bg-indigo-500/15 text-indigo-700 dark:text-indigo-200 font-semibold"
+                    : "border-[var(--cc-border)] text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"
+                }`}
+              >
+                Kustom
+              </button>
+            </div>
+          </div>
+          {recommendReason && (
+            <div className="px-2.5 py-1.5 rounded-md border border-indigo-500/25 bg-indigo-500/8 text-[11px] text-indigo-700 dark:text-indigo-200">
+              {recommendReason}
+            </div>
+          )}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {EDIT_STYLE_PRESETS.map((p) => {
+              const active = gayaEdit === p.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => applyEditStylePreset(p.id)}
+                  className={`text-left p-2.5 rounded-lg border transition-colors cursor-pointer ${
+                    active
+                      ? "border-indigo-500 bg-indigo-500/14 ring-1 ring-indigo-500/40"
+                      : "border-[var(--cc-border)] bg-[var(--cc-canvas)] hover:border-[var(--cc-border-strong)]"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="text-[12px] font-semibold text-slate-900 dark:text-slate-100 truncate">
+                      {p.nama}
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-[var(--cc-elevated)] text-[10px] font-medium text-slate-500 dark:text-slate-300 shrink-0">
+                      {p.badge}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-2 leading-snug">
+                    {p.deskripsi}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+          {customPresets.length > 0 && (
+            <div className="pt-1 space-y-1.5">
+              <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                Preset Saya ({customPresets.length})
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {customPresets.map((cp) => {
+                  const isActive = customPresetId === cp.id && gayaEdit === "custom";
+                  return (
+                    <div
+                      key={cp.id}
+                      className={`inline-flex items-center rounded-md border text-[11.5px] transition-colors ${
+                        isActive
+                          ? "border-indigo-500 bg-indigo-500/14 text-indigo-700 dark:text-indigo-200 font-semibold"
+                          : "border-[var(--cc-border)] bg-[var(--cc-canvas)] text-slate-700 dark:text-slate-200"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => applyCustomPresetItem(cp)}
+                        className="px-2.5 py-1 cursor-pointer"
+                      >
+                        {cp.name}
+                      </button>
+                      <button
+                        type="button"
+                        title="Hapus preset saya"
+                        onClick={() => void handleDeleteCustomPreset(cp.id)}
+                        className="pr-1.5 pl-0.5 py-1 text-slate-400 hover:text-rose-500 cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* 3. Hook & CTA Core Text */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div className="space-y-1">
             <label className="text-[12px] font-semibold text-slate-700 dark:text-slate-300">
@@ -445,22 +705,106 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
           >
             <div>
               <div className="text-[12.5px] font-semibold text-slate-800 dark:text-slate-200">
-                Pengaturan Lanjutan (Gaya, Audio, Subtitle & Auto-Pair)
+                Pengaturan Lanjutan (Efek Visual, Audio, Hook/CTA & Anti-Duplikasi)
               </div>
               <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                Ritme: {ritme} · Speed: {speedLift}x · BGM: {bgmAktif ? "Aktif" : "Mati"} · Subtitle:{" "}
-                {subAktif ? subUkuran : "Mati"}
+                Gaya: {activePresetDef ? activePresetDef.nama : "Kustom"} · Warna:{" "}
+                {COLOR_LOOK_OPTIONS.find((c) => c.value === profilWarna)?.label || profilWarna} ·
+                VO Master: {voMastering ? "Aktif" : "Mati"} · Anti-Dup:{" "}
+                {varAntiDup ? "Aktif" : "Mati"}
               </div>
             </div>
             {showAdvanced ? (
-              <ChevronDown className="w-4 h-4 text-slate-500" />
+              <ChevronDown className="w-4 h-4 text-slate-500 shrink-0" />
             ) : (
-              <ChevronRight className="w-4 h-4 text-slate-500" />
+              <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
             )}
           </button>
 
           {showAdvanced && (
             <div className="p-4 space-y-4 border-t border-[var(--cc-border)]">
+              {/* Visual Look, Transition, Frame Mode & Mid-Roll Badge */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-[11.5px] font-medium text-slate-600 dark:text-slate-400">
+                    Look Warna Video
+                  </label>
+                  <select
+                    value={profilWarna}
+                    onChange={(e) => setProfilWarna(e.target.value as ColorLookPreset)}
+                    className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[12px]"
+                  >
+                    {COLOR_LOOK_OPTIONS.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label} — {c.hint}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[11.5px] font-medium text-slate-600 dark:text-slate-400">
+                    Transisi Segmen Kunci
+                  </label>
+                  <select
+                    value={transisiGaya}
+                    onChange={(e) => setTransisiGaya(e.target.value as TransisiGaya)}
+                    className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[12px]"
+                  >
+                    {TRANSISI_GAYA_OPTIONS.map((t) => (
+                      <option key={t.value} value={t.value}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[11.5px] font-medium text-slate-600 dark:text-slate-400">
+                    Badge Promo Tengah Video (Mid-Roll Trust)
+                  </label>
+                  <input
+                    type="text"
+                    value={promoBadgeText}
+                    onChange={(e) => setPromoBadgeText(e.target.value)}
+                    placeholder="Contoh: BEST SELLER · BAHAN ADEM (kosongkan = otomatis)"
+                    maxLength={40}
+                    className="w-full h-8 px-2.5 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[12px]"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[11.5px] font-medium text-slate-600 dark:text-slate-400">
+                    Mode Bingkai 9:16
+                  </label>
+                  <select
+                    value={modeBingkai}
+                    onChange={(e) => setModeBingkai(e.target.value as ModeBingkai)}
+                    className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[12px]"
+                  >
+                    <option value="crop">Penuh (Crop 9:16)</option>
+                    <option value="blur">Latar Blur</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1 sm:col-span-2">
+                  <label className="text-[11.5px] font-medium text-slate-600 dark:text-slate-400">
+                    Efek Layout Segmen Bukti
+                  </label>
+                  <select
+                    value={efekLayoutBukti}
+                    onChange={(e) => setEfekLayoutBukti(e.target.value as EfekLayoutBukti)}
+                    className="w-full h-8 px-2 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[12px]"
+                  >
+                    {EFEK_LAYOUT_BUKTI_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label} — {opt.hint}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
               {/* Ritme & Audio */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="space-y-1">
@@ -755,6 +1099,13 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
               {/* Toggles */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-[var(--cc-border)]">
                 {[
+                  { label: "Auto-Mastering VO (-14 LUFS)", checked: voMastering, set: setVoMastering },
+                  { label: "Auto-Trim Klip Goyang/Blur", checked: autoTrimEdgeBlur, set: setAutoTrimEdgeBlur },
+                  { label: "Highlight Kata Kunci Subtitle", checked: subHighlightBukti, set: setSubHighlightBukti },
+                  { label: "Spotlight Produk pada Bukti", checked: efekSpotlightBukti, set: setEfekSpotlightBukti },
+                  { label: "Mode Seamless Loop", checked: seamlessLoop, set: setSeamlessLoop },
+                  { label: "Vignette Fokus Hook/CTA", checked: efekVignette, set: setEfekVignette },
+                  { label: "Anti-Duplikasi Multi-Akun", checked: varAntiDup, set: setVarAntiDup },
                   { label: "Subtitle Otomatis", checked: subAktif, set: setSubAktif },
                   { label: "BGM Aktif", checked: bgmAktif, set: setBgmAktif },
                   { label: "Efek Suara (SFX)", checked: sfxAktif, set: setSfxAktif },
@@ -775,23 +1126,43 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
                 ))}
               </div>
 
-              {/* Save as template inline */}
-              <div className="pt-2 border-t border-[var(--cc-border)] flex items-center gap-2">
-                <input
-                  type="text"
-                  value={tplName}
-                  onChange={(e) => setTplName(e.target.value)}
-                  placeholder="Nama template baru (opsional)"
-                  className="flex-1 h-8 px-2.5 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[12px]"
-                />
-                <button
-                  type="button"
-                  onClick={handleSaveTemplate}
-                  className="h-8 px-3 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-panel)] text-[12px] font-medium inline-flex items-center gap-1.5 hover:bg-[var(--cc-elevated)] cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  <BookmarkPlus className="w-3.5 h-3.5 text-indigo-500" />
-                  Simpan Template
-                </button>
+              {/* Save as custom preset or template inline */}
+              <div className="pt-2 border-t border-[var(--cc-border)] space-y-2">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={customPresetName}
+                    onChange={(e) => setCustomPresetName(e.target.value)}
+                    placeholder="Nama preset gaya saya (opsional)"
+                    className="flex-1 h-8 px-2.5 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[12px]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveCustomPreset()}
+                    className="h-8 px-3 rounded-md border border-indigo-500/35 bg-indigo-500/12 text-[12px] font-medium text-indigo-700 dark:text-indigo-200 inline-flex items-center gap-1.5 hover:bg-indigo-500/20 cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    Simpan Preset Saya
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={tplName}
+                    onChange={(e) => setTplName(e.target.value)}
+                    placeholder="Nama template project baru (opsional)"
+                    className="flex-1 h-8 px-2.5 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-elevated)] text-[12px]"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSaveTemplate}
+                    className="h-8 px-3 rounded-md border border-[var(--cc-border-strong)] bg-[var(--cc-panel)] text-[12px] font-medium inline-flex items-center gap-1.5 hover:bg-[var(--cc-elevated)] cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <BookmarkPlus className="w-3.5 h-3.5 text-indigo-500" />
+                    Simpan Template
+                  </button>
+                </div>
               </div>
             </div>
           )}
